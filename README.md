@@ -7,7 +7,7 @@
 
 Cosa v5 termostatınızı Home Assistant üzerinden yerel ağda yönetin. Isıtma kontrolü için Cosa hesabı gerekmez. Kontrol ünitesinin saat eşitlemesi için [internet erişimi ve yerel saat seçeneklerini](docs/tamamen-yerel.md) inceleyin.
 
-**[Kurulum](docs/kurulum.md)** · **[Kullanım kılavuzu](docs/kullanim.md)** · [English](README.en.md)
+**[Wiki – Ana kullanım kılavuzu](https://github.com/trkenankement/cosa-termostat/wiki)** · **[Kurulum](docs/kurulum.md)** · **[Kullanım kılavuzu](docs/kullanim.md)** · [English](README.en.md)
 
 ## Özellikler
 

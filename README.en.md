@@ -7,7 +7,9 @@
 
 Control your Cosa v5 thermostat over your local network with Home Assistant. Heating control requires no Cosa account. The device may still contact an internet time server. See [local clock options](docs/tamamen-yerel.md).
 
-[Türkçe](README.md) · Panel, dialogs and card are in Turkish and English. The pages under `docs/` are in Turkish.
+**[Wiki – User guide (Turkish)](https://github.com/trkenankement/cosa-termostat/wiki)** · [Türkçe](README.md) · [Setup guide (Turkish)](docs/kurulum.md) · [User manual (Turkish)](docs/kullanim.md)
+
+Panel, dialogs and card are in Turkish and English. The pages under `docs/` are in Turkish.
 
 ## Features
 
