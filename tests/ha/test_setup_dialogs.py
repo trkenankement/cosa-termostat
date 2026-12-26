@@ -86,6 +86,22 @@ async def running_entry(hass, **options):
     return entry
 
 
+# ---- the Home Assistant time zone -----------------------------------------
+
+
+@pytest.mark.parametrize('zone', ['Europe/Istanbul', 'Europe/Berlin', 'America/New_York', 'UTC'])
+async def test_fresh_setup_uses_home_assistants_time_zone(hass, ports, zone):
+    """A new thermostat inherits the installer's HA zone, not the host's zone."""
+    from custom_components.cosa_termostat.device_store import DeviceStore
+    from custom_components.cosa_termostat.private import entry_directory
+
+    hass.config.time_zone = zone
+    entry = await add_entry(hass)
+    path = await hass.async_add_executor_job(entry_directory, hass.config.config_dir, entry.data['storage'])
+    profile = await hass.async_add_executor_job(DeviceStore(path).load)
+    assert profile['template']['config']['endpoint']['timeZone'] == zone
+
+
 # ---- the Cosa address -----------------------------------------------------
 
 
