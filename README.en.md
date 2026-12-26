@@ -1,0 +1,68 @@
+# COSA Termostat
+
+[![Tests](https://github.com/trkenankement/cosa-termostat/actions/workflows/tests.yml/badge.svg?branch=main&event=push)](https://github.com/trkenankement/cosa-termostat/actions/workflows/tests.yml)
+[![Release](https://img.shields.io/github/v/release/trkenankement/cosa-termostat?label=release)](https://github.com/trkenankement/cosa-termostat/releases/latest)
+[![Marketplace](https://img.shields.io/badge/Marketplace-Custom%20repository-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+Control your Cosa v5 thermostat over your local network with Home Assistant. Heating control requires no Cosa account. The device may still contact an internet time server. See [local clock options](docs/tamamen-yerel.md).
+
+[Türkçe](README.md) · Panel, dialogs and card are in Turkish and English. The pages under `docs/` are in Turkish.
+
+## Features
+
+- **Temperature and profiles:** set the target temperature; switch between Home, Sleep, Away and Custom.
+- **Weekly program:** edit the heating hours on a phone or a computer. Start from ready-made programs and keep your own as templates.
+- **Ventilation and open windows:** heating rests while a window is open and then carries on.
+- **Statistics:** heating time, comfort and a comparison with last year.
+- **[Heat report and bills](docs/isi-karnesi.md):** how well your home holds heat, and how much of the difference between two gas bills came from the weather.
+- **[Radiator water recommendation](docs/petek-suyu-sicakligi.md):** a boiler setting that fits the weather and your home. If your boiler is connected to Home Assistant, it can be [written by itself](docs/otomatik-yazma.md).
+- **Dashboard card and thermostat dialog:** the same controls from anywhere in Home Assistant.
+- **[Automations](docs/ornekler.md):** the thermostat is an ordinary `climate` entity.
+
+## How it works
+
+The boiler control unit normally connects to the manufacturer's server. COSA Termostat moves that connection to Home Assistant's local address (MQTT over TLS, port 8883).
+
+- **The device keeps deciding about the heating.** Home Assistant sends the target and the program; the control unit still runs the boiler. The thermostat can run its own schedule while Home Assistant is offline. Schedules managed by Home Assistant require it to be running.
+- **The device's firmware is not changed.** Only the address it connects to is. You can [go back to the official app](docs/kurulum.md#resmî-uygulamaya-dönmek) at any time.
+- **The official app shows the device as offline.** Remote access goes through Home Assistant.
+
+## Requirements
+
+- A Cosa v5 control unit and thermostat in heating mode
+- Home Assistant 2026.12.0 or newer with a fixed IP address
+- 2.4 GHz Wi-Fi for the device
+- A weather integration or an outdoor temperature sensor for the water recommendation and the savings estimate
+
+## Install
+
+1. In Home Assistant open **Settings → Marketplace → Add from link** and enter `https://github.com/trkenankement/cosa-termostat`.
+2. Install **COSA Termostat** and restart Home Assistant if asked.
+3. Open **Settings → Devices & services → Add integration → COSA Termostat** and choose **Set up a new or reset Cosa**.
+4. In the same dialog choose **Send the Wi-Fi details to the Cosa**. The dialog tells you when the Cosa has connected.
+
+To look around without a device, choose **Try the simulation first (no device needed)** in step 3.
+
+Detailed steps and troubleshooting: [setup guide](docs/kurulum.md). To keep the device off the internet: [fully local use](docs/tamamen-yerel.md).
+
+## Good to know
+
+- Works with Cosa v5 (`KKU1_230V`, firmware 3.4.0). Other models and firmware have not been tried.
+- The child lock can only be changed in the thermostat's own menu (P04); COSA Termostat shows its state.
+- The statistics show how long the thermostat asked for heat. That is neither the time the burner was on nor the gas used.
+- Savings and efficiency figures are estimates.
+
+## Contributing
+
+Reports, tries with another Cosa model, better translations and code are all welcome. The [contributing guide](CONTRIBUTING.md) (Turkish) says where to start; feel free to write in English. [Open an issue](https://github.com/trkenankement/cosa-termostat/issues/new/choose) for bugs and ideas, and use the [private way](SECURITY.md) for security problems.
+
+## Disclaimer
+
+COSA Termostat is an independent project. It is not an official product of Cosa or Nuvia and has no connection with them. "Cosa" and "Nuvia" are trademarks of their owners and are used only to name the device. The repository contains no software, certificate, key or logo of the manufacturer.
+
+You are responsible for the changes you make to your heating system, and they may affect the manufacturer's warranty. The safety devices of the boiler and the control unit are not switched off.
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+*.pem
+*.key
+*.pcap*
+private-*
+*bootstrap*.json
+cosa_termostat_private/
+.storage/
+*.xapk
+*.apk
+*setup.log
+*mqtt-test.log
+node_modules/

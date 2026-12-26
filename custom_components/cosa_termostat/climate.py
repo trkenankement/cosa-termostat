@@ -1,0 +1,95 @@
+"""Heating-only climate control. No off/cooling command is invented."""
+
+from homeassistant.components.climate import ClimateEntity, ClimateEntityFeature, HVACMode, HVACAction
+from homeassistant.const import UnitOfTemperature, ATTR_TEMPERATURE
+from .entity import CosaEntity, invalid
+from .protocol_core import protocol as p
+
+PARALLEL_UPDATES = 0  # the controller sends one command at a time
+
+
+async def async_setup_entry(hass, entry, async_add_entities):
+    async_add_entities([CosaClimate(entry)])
+
+
+class CosaClimate(CosaEntity, ClimateEntity):
+    # native_* temperature properties (Home Assistant 2026.11+, the old names
+    # stop working in 2027.11); the minimum supported release is 2026.12.
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_hvac_modes = [HVACMode.HEAT]
+    _attr_min_temp = p.MIN_TEMP
+    _attr_max_temp = p.MAX_TEMP
+    _attr_target_temperature_step = p.TEMP_STEP
+    # Always both: without the feature Home Assistant refuses the call itself and
+    # says that the thermostat has no target temperature, instead of the reason.
+    _attr_supported_features = ClimateEntityFeature.PRESET_MODE | ClimateEntityFeature.TARGET_TEMPERATURE
+
+    # Home Assistant fills the window that opens on a tap with this element of frontend/dashboard-card.js.
+    # Without a connection the attribute is missing and its own window appears.
+    _attr_extra_state_attributes = {'custom_ui_more_info': 'cosa-termostat-details'}
+    _unrecorded_attributes = frozenset({'custom_ui_more_info'})
+
+    def __init__(self, entry):
+        super().__init__(entry, 'climate', None)
+        # Name stays the device name; the key only translates preset names.
+        self._attr_translation_key = 'thermostat'
+
+    @property
+    def hvac_mode(self):
+        return HVACMode.HEAT if self.snap else None
+
+    @property
+    def hvac_action(self):
+        if self.snap is None:
+            return None
+        return HVACAction.HEATING if self.runtime.controller.live.health.get('combiState') == 'on' else HVACAction.IDLE
+
+    def _current(self):
+        return self.runtime.sensor('temperature')
+
+    @property
+    def current_humidity(self):
+        return self.runtime.sensor('humidity')
+
+    def _target(self):
+        return self.snap.target if self.snap else None
+
+    native_current_temperature = property(_current)
+    native_target_temperature = property(_target)
+
+    @property
+    def preset_modes(self):
+        # Ventilation is shown while it runs; it is started with its own button.
+        running = ['ventilation'] if self.preset_mode == 'ventilation' else []
+        return [*p.PROFILES, 'schedule', *running]
+
+    @property
+    def preset_mode(self):
+        snap = self.snap
+        if snap is None:
+            return None
+        if snap.mode == 'manual':
+            return snap.option
+        return snap.mode if snap.mode in ('schedule', 'ventilation') else None
+
+    async def async_set_hvac_mode(self, hvac_mode):
+        if hvac_mode != HVACMode.HEAT or self.snap is None:
+            raise invalid('heating_only')
+        # Already heating configuration; no actuator write.
+
+    async def async_set_temperature(self, **kwargs):
+        # HA may pass extra keys (e.g. hvac_mode); only heating is supported.
+        mode = kwargs.get('hvac_mode')
+        if ATTR_TEMPERATURE not in kwargs or self.snap is None or (mode is not None and mode != HVACMode.HEAT):
+            raise invalid('target_needed')
+        await self.command('manual_target', value=kwargs[ATTR_TEMPERATURE])
+
+    async def async_set_preset_mode(self, preset_mode):
+        if preset_mode == 'schedule':
+            await self.command('schedule')
+        elif preset_mode in p.PROFILES:
+            await self.command('manual', profile=preset_mode)
+        elif preset_mode == 'ventilation':
+            return  # offered only while it already runs
+        else:
+            raise invalid('unknown_choice')
