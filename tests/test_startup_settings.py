@@ -6,6 +6,7 @@ one of the end-to-end tests, in every kind that is possible on the real device.
 
 import asyncio
 from contextlib import suppress
+from datetime import datetime
 import itertools
 import json
 import os
@@ -15,6 +16,7 @@ import tempfile
 import time
 import unittest
 from unittest import mock
+from zoneinfo import ZoneInfo
 
 from custom_components.cosa_termostat.const import PHYSICAL
 from custom_components.cosa_termostat.ha_runtime import create_runtime
@@ -537,9 +539,11 @@ class WaitingTargetTests(StartupCase):
 
     async def test_refused_when_it_would_change_another_profile(self):
         home_week, sleep_week, custom_week = (['2' * 96] * 7, ['3' * 96] * 7, ['5' * 96] * 7)
-        half_custom = [*custom_week[:6], '2' * 96]
-        now = time.localtime()
-        later = (now.tm_hour * 4 + now.tm_min // 15 + 48) % 96  # never the slot that is running
+        # The synthetic thermostat uses Istanbul time, regardless of the runner's timezone.
+        now = datetime.now(ZoneInfo('Europe/Istanbul'))
+        half_custom = custom_week.copy()
+        half_custom[(now.weekday() + 3) % 7] = '2' * 96  # never the day that is running
+        later = (now.hour * 4 + now.minute // 15 + 48) % 96  # never the slot that is running
         custom_later = ['3' * later + '5' + '3' * (95 - later)] * 7
         for before, after in ((home_week, custom_week), (custom_week, home_week), (custom_week, custom_later)):
             with self.subTest(before=before[0][:1], after=after[0][:1]):
@@ -548,8 +552,6 @@ class WaitingTargetTests(StartupCase):
                 self.assertEqual(len(home.device.commands), 1)
         for before, after in ((home_week, sleep_week), (custom_week, half_custom)):
             with self.subTest('same meaning', after=after[0][:1]):
-                if after is half_custom and time.localtime().tm_wday == 6:
-                    continue  # Sunday is the day that changes
                 home, call = await self.crossing(before, after)
                 self.assertEqual(call.result().result, 'confirmed')
                 await home.in_sync()
