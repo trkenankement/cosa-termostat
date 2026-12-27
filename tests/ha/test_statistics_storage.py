@@ -120,6 +120,7 @@ async def test_storage_options_apply_while_running(hass, monkeypatch):
     statistics_ha.tick(runtime)
     assert runtime.statistics.retention == 7 * 86400
     assert runtime.statistics.last is None
+    assert runtime.statistics.heating is None  # no start is invented when recording goes on again
     assert runtime.flow_advisor.storage_data()['cold'] == []
     await statistics_ha.close(runtime)
 
@@ -410,3 +411,30 @@ async def test_unreadable_history_is_not_loaded_into_a_closing_entry(hass, monke
     monkeypatch.undo()
     await statistics_ha.load_again(runtime)
     assert getattr(runtime, 'statistics', None) is None
+
+
+async def test_a_confirmed_clock_counts_the_present_run_once(hass, monkeypatch):
+    """The start seen on the separate timeline is not counted again after the merge."""
+    now, elapsed = time.time(), time.monotonic()
+    old = (int(now) // 3600 - 8 * 24) * 3600
+    stats = statistics_ha.LocalStatistics(now=old)
+    for stamp in (old, old + 60):
+        stats.observe(stamp, (21.0, 22.0, False, 'manual', 'home', False))
+    await Store(hass, 1, 'cosa_termostat_stats.merge', private=True).async_save(stats.data())
+    snap = SimpleNamespace(target=22, mode='manual', option='home', open_window_state=False)
+    runtime = FakeRuntime(simulation=False, closed=False, snapshot=lambda: snap, sensor=lambda _: 21)
+    runtime.controller = SimpleNamespace(live=SimpleNamespace(health={'combiState': 'on'}))
+    entry = SimpleNamespace(entry_id='merge', options={})
+    await statistics_ha.attach(hass, entry, runtime)
+    second = 0
+    monkeypatch.setattr(statistics_ha, 'time', lambda: now + second)
+    monkeypatch.setattr(statistics_ha, 'monotonic', lambda: elapsed + second)
+    for second in range(30):
+        statistics_ha.tick(runtime)
+    assert runtime.statistics_shadow is not None
+    assert statistics_ha.confirm_clock(runtime, runtime.shadow_offset)
+    for second in range(30, 60):
+        statistics_ha.tick(runtime)
+    assert runtime.statistics.heating is True
+    assert sum(row[6] for row in runtime.statistics.hours.values()) == 1
+    await statistics_ha.close(runtime)

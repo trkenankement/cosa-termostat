@@ -625,7 +625,7 @@ const TABLE = {
     below: ['Hedefin altında kalma', 'Below target'],
     above: ['Hedefin üstüne çıkma', 'Above target'],
     deviation: ['Ortalama sapma', 'Mean deviation'],
-    cycle: ['Ortalama tam çevrim süresi', 'Mean demand cycle'],
+    cycle: ['Ortalama çevrim süresi', 'Mean demand cycle'],
     recorded: ['Kayıtlı süre', 'Recorded time'],
     comfortNote: [
       'Dışarıda, havalandırma ve kaydı olmayan süreler konfor hesabına katılmaz. Oda ısıtma olmadan hedefin üstünde kalırsa konfor düşmez.',

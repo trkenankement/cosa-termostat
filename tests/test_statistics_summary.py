@@ -34,7 +34,7 @@ class SummaryValuesTests(unittest.TestCase):
         recorded(hour(1, 31, 13), 1800, 600, 20)
         recorded(hour(2, 1, 0), 3600, 1800, 22, 2)
         recorded(hour(2, 1, 12), 900, 0, 24)
-        expected = (1800, 1800, round((1800 * 20 + 3600 * 22 + 900 * 24) / 6300, 2), 2, None)
+        expected = (1800, 1800, round((1800 * 20 + 3600 * 22 + 900 * 24) / 6300, 2), 2, 900)
         self.assertEqual(s.summary_values('Europe/Istanbul', now), expected)
         report = s.summary(1, 0.5, 'Europe/Istanbul', now)
         self.assertEqual((report['heat'], report['starts']), (expected[0], expected[3]))
@@ -68,14 +68,15 @@ class SummaryValuesTests(unittest.TestCase):
         s.observe(self.t + 180, self.on)
         self.assertEqual(s.summary_values('UTC', self.t + 180)[3], 1)
 
-    def test_summary_cycle_duration_uses_exactly_the_panel_safeguards(self):
+    def test_summary_mean_run_is_the_mean_of_the_panel(self):
         s = self.stats
         row = [0.0] * SIZE
         row[0], row[1], row[4] = 3600, 1800, 21 * 3600
         s.hours[self.t] = row
         now = self.t + 3600
-        for cycles, duration, expected in ((3, 1800, 600), (2, 1800, None), (3, 200, None), (3, 5000, None)):
-            with self.subTest(cycles=cycles, duration=duration):
-                row[7], row[8] = cycles, duration
+        # Without a start the demand already went on before the first hour.
+        for starts, expected in ((0, 1800), (1, 1800), (2, 900), (3, 600)):
+            with self.subTest(starts=starts):
+                row[6] = starts
                 self.assertEqual(s.summary(1, 0.5, 'UTC', now)['cycle'], expected)
                 self.assertEqual(s.summary_values('UTC', now)[4], expected)

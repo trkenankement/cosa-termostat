@@ -120,8 +120,11 @@ Kendi programınızı da **Şu anki programı şablon olarak kaydet** ile saklay
 İstatistikler için yeni bir veritabanı, yardımcı, otomasyon veya ölçüm oluşturulmaz. Aşağıdaki beş isteğe bağlı sensör mevcut COSA saatlik istatistiklerini dakikada bir okur:
 
 - **Bugünkü ısıtma talep süresi** ve **Bu ayki ısıtma talep süresi**: Home Assistant'ın zaman dilimindeki takvim günü/ayı içinde ölçülen talep saniyeleridir, gerçek brülör çalışma süresi değildir.
-- **Bugünkü ısıtma talebi başlangıç sayısı**: Takvim gününde gözlenen kapalı → açık ısıtma talebi geçişlerinin sayısıdır. Brülör ateşleme sayısı değildir; bağlantı yokken geçiş varsayılmaz.
-- **Bugünkü ortalama ısıtma talebi çevrim süresi**: Tamamlanan talep çevrimlerinin ortalamasıdır. En az üç tamamlanmış çevrim ve toplam sürenin gözlenen ısıtma talebini temsil etmesi gerekir; aksi halde değer gösterilmez. Brülör yanma süresi değildir.
+- **Bugünkü ısıtma talebi başlangıç sayısı**: Takvim gününde gözlenen kapalı → açık ısıtma talebi geçişlerinin sayısıdır. Brülör ateşleme sayısı değildir; bağlantı kesilmeden önce kapalı, bağlantı gelince açıksa ısıtma arada başlamıştır ve bir başlangıç sayılır.
+- **Bugünkü ortalama ısıtma talebi çevrim süresi**: Bugünkü ısıtma talep süresinin çevrim sayısına bölümüdür. Alt ya da üst süre sınırı yoktur; bir dakikalık tek çalışma da bir dakika olarak görünür. Brülör yanma süresi değildir.
+  - Kısa ya da uzun bir kesintiden önce ve sonra ısıtma açıksa aynı çevrim sürer. Görülmeyen süre eklenmez. Home Assistant'ın yeniden başlaması da böyledir.
+  - Gece yarısını aşan ısıtma yeni günde de bir çevrim sayılır ve yalnız o güne düşen süresiyle hesaba girer. Başlangıç sayısını artırmaz.
+  - Süren çevrim, ancak öbürlerinin ortalamasını aşınca hesaba girer. Böylece yeni bir ısıtma başladığında ortalama birden düşmez.
 - **Son 24 saat ortalama oda sıcaklığı**: Ölçülen süreye göre ağırlıklı ortalamadır. Saatlik kayıtların kapsamı nedeniyle 24 saat penceresinin başlangıcındaki kısmi saat dahil edilmez; eksik ölçüm tahmin edilmez.
 
 Normal yeniden başlatmada mevcut istatistiklerden hesaplanır. Kayıtlı veri yoksa sensör kullanılamıyor görünür; gerçekten ölçülen sıfır ısıtma talebi ise 0'dır. Kesinti süresi, kaybolmuş ölçümler veya silinmiş geçmiş uydurulmaz.

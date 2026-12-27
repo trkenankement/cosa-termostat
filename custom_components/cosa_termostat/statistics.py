@@ -15,8 +15,6 @@ SIGNED = (4, 5, OUTDOOR)  # room, target and outdoor sums may be negative
 LONGEST_RANGE = 1096  # days that one answer can cover: three years
 UNLIMITED = 36500  # days; stored for the choice without a limit
 MAX_GAP = 90
-MIN_CYCLES = 3
-MIN_CYCLE_SHARE = 0.8
 PREVIOUS = {1: 'yesterday', 'year': 'last_year'}  # running period -> the complete one before it
 WARM_FROM = 1.0  # C below the target from which a warm-up is timed
 WARM_AT = 0.2  # C below the target that counts as warm
@@ -25,16 +23,25 @@ WARMUPS = 300  # the latest ones are kept
 ENOUGH = 3600  # s of records, and half of the time, before a part is compared
 
 
-def mean_cycle(heat, cycles, cycle_seconds):
-    """Only a representative set of completed, observed heat-demand cycles."""
-    if (
-        cycles >= MIN_CYCLES
-        and heat > 0
-        and MIN_CYCLE_SHARE * heat <= cycle_seconds
-        and MIN_CYCLE_SHARE * cycle_seconds <= heat
-    ):
-        return cycle_seconds / cycles
-    return None
+def mean_run(rows, running=0.0):
+    """Mean heat demand per run: all the observed demand over the number of runs.
+
+    Averaging only the runs seen from start to end would lose the long ones:
+    they are the likeliest to be interrupted. ``rows``: hours in order.
+    ``running``: seconds of the run that goes on now. It is not finished, so it
+    counts only once it is longer than the mean of the others.
+    """
+    heat = sum(row[1] for row in rows)
+    runs = sum(row[6] for row in rows)
+    first = next((row for row in rows if row[1] > 0), None)
+    if first is None:
+        return None
+    if not first[6]:
+        runs += 1  # it already went on when the range began
+    mean = heat / runs
+    if running and runs > 1:
+        mean = max(mean, (heat - min(running, heat)) / (runs - 1))
+    return mean
 
 
 def numeric(value, low, high):
@@ -107,6 +114,10 @@ class LocalStatistics:
         self._rewind_start = None
         self.last = None
         self.cycle_start = None
+        # The last reported state and the observed seconds of its run. Unlike
+        # ``last`` they outlive a lost connection and a restart.
+        self.heating = None
+        self.run = 0.0
         self.dirty = False
         self.warmups = []
         self.warming = None  # the warm-up that goes on now
@@ -114,6 +125,8 @@ class LocalStatistics:
         if isinstance(kept, list):
             self.warmups = [list(row) for row in kept[-WARMUPS:] if _valid_warmup(row, now)]
         version = stored.get('version') if isinstance(stored, dict) else None
+        if version == 2 and type(stored.get('heating')) is bool and numeric(stored.get('run'), 0, 1e9):
+            self.heating, self.run = stored['heating'], stored['run']
         if version == 2 and isinstance(stored.get('hours'), dict):
             # A restart during a small backwards clock correction must not
             # discard the already observed part of the next UTC bucket.
@@ -154,6 +167,8 @@ class LocalStatistics:
         return {
             'version': 2,
             'through': self.through,
+            'heating': self.heating,
+            'run': round(self.run, 2),
             'since': since,
             'hours': {str(k): [round(x, 2) for x in v] for k, v in self.hours.items() if k >= since},
             'warmups': [[None if x is None else round(x, 1) for x in row] for row in self.warmups],
@@ -189,14 +204,16 @@ class LocalStatistics:
         if not _valid(sample):
             self.last = self.cycle_start = None
             return
-        if self.last is None:
-            self.last = (now, sample, outdoor)
-            return
-        start, old, old_outdoor = self.last
-        dt = now - start
-        if dt <= 0 or dt > MAX_GAP:
+        before, self.heating = self.heating, sample[2]
+        if self.last is None or not 0 < now - self.last[0] <= MAX_GAP:
+            if sample[2] and not before:
+                self.run = 0.0
+                if before is False:
+                    self._hour(now)[6] += 1  # it began while nothing was observed
+                    self.dirty = True
             self.last, self.cycle_start = (now, sample, outdoor), None
             return
+        start, old, old_outdoor = self.last
         # Commit every observed interval in memory. Deferring unchanged
         # samples loses up to a minute at shutdown or when the next sample
         # is missing. Disk writes remain batched by statistics_ha.tick.
@@ -265,7 +282,9 @@ class LocalStatistics:
             seconds = until - start
             row = self._hour(start)
             row[0] += seconds
-            row[1] += seconds if heat else 0
+            if heat:
+                row[1] += seconds
+                self.run += seconds
             row[4] += room * seconds
             row[5] += target * seconds
             if outdoor is not None:
@@ -276,10 +295,11 @@ class LocalStatistics:
             start = until
 
     def _switched(self, now, heating):
-        """Count observed heat-demand starts and complete demand cycles."""
+        """Count the starts. Complete cycles are kept for an older version after a rollback."""
         row = self._hour(now)
         if heating:
             row[6] += 1
+            self.run = 0.0
             self.cycle_start = now
         elif self.cycle_start is not None:
             row[7] += 1
@@ -322,7 +342,7 @@ class LocalStatistics:
         return midnight(first), min(now, midnight(last + timedelta(days=1)))
 
     def summary_values(self, zone, now):
-        """Today/month heat demand seconds, mean room temperature 24 h, starts and representative cycle duration.
+        """Today/month heat demand seconds, mean room temperature 24 h, starts and mean demand per run.
 
         Only observed time counts. Like the panel, exclude a partially preceding
         UTC-hour bucket: its sub-hour measurements were not saved. Do not
@@ -335,7 +355,8 @@ class LocalStatistics:
         today = datetime.fromtimestamp(now, tz).date()
         first_day = datetime.combine(today, datetime.min.time(), tzinfo=tz).timestamp()
         first_month = datetime.combine(today.replace(day=1), datetime.min.time(), tzinfo=tz).timestamp()
-        day_valid = day_heat = day_starts = day_cycles = day_cycle_seconds = 0.0
+        day_valid = day_heat = day_starts = 0.0
+        day_rows = []
         month_valid = month_heat = room_valid = room_sum = 0.0
         # At most the current month, or 24 hours at the start of a month.
         # No scan of the old years or copying the history on each update.
@@ -346,8 +367,7 @@ class LocalStatistics:
                 continue
             if hour >= first_day:
                 day_starts += row[6]
-                day_cycles += row[7]
-                day_cycle_seconds += row[8]
+                day_rows.append(row)
             if not row[0]:
                 continue
             valid, heat = row[0], row[1]
@@ -360,7 +380,7 @@ class LocalStatistics:
             if hour >= now - 86400:
                 room_valid += valid
                 room_sum += row[4]
-        cycle = mean_cycle(day_heat, day_cycles, day_cycle_seconds)
+        cycle = mean_run(day_rows, self.run if self.heating else 0)
         return (
             round(day_heat) if day_valid else None,
             round(month_heat) if month_valid else None,
@@ -396,15 +416,13 @@ class LocalStatistics:
         if tolerance not in TOLERANCES:
             raise ValueError('unsupported statistics range')
         tz = _zone(zone)
+        present = now
         first, now = self.bounds(days, zone, now, start, end)
         # Exclude a partially preceding UTC bucket in fractional-offset zones.
         hours = [(h, r) for h, r in sorted(self.hours.items()) if first <= h < now]
         total = [sum(r[i] for _, r in hours) for i in range(SIZE)]
         valid, heat, eligible, error, room, target, starts, cycles, cycle_seconds = total[:BASE]
-        # A restart loses the beginning of a cycle. A cycle ending in this
-        # period may also include time before it. Reject unrepresentative totals,
-        # but not a demand that merely ran a little over midnight.
-        cycle = mean_cycle(heat, cycles, cycle_seconds)
+        cycle = mean_run([r for _, r in hours], self.run if self.heating and now == present else 0)
         offset = BASE + TOLERANCES.index(tolerance) * 3
         # A heating thermostat cannot cool: a home that is warm by itself is not a loss of comfort.
         above = sum(_time_above(r, offset) for _, r in hours)

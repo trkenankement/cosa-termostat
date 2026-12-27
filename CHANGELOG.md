@@ -1,5 +1,11 @@
 # Sürüm notları
 
+## Yayımlanmamış
+
+- Ortalama çevrim süresi artık ilk ısıtmadan itibaren görünür. En az üç çevrim koşulu kaldırıldı; bir dakikalık çalışma da sayılır.
+- Bağlantı kısa süre kesilince ya da Home Assistant yeniden başlayınca süren çevrim ortalamadan düşmez.
+- Bağlantı yokken başlayan ısıtma da başlangıç sayısına eklenir.
+
 ## 2026.2
 
 - Kurulumda eski Cosa Local kaydı ve yerel bağlantı sorunları için yönlendirme eklendi. Ayarlardan değişiklikleri kaydetmeden geri dönülebilir.

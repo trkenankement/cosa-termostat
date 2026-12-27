@@ -1,6 +1,7 @@
 """Pure local statistics: no device, network or fabricated historical backfill."""
 
 from datetime import datetime, timezone
+import json
 import math
 import unittest
 from zoneinfo import ZoneInfo
@@ -29,13 +30,13 @@ class StatisticsTests(unittest.TestCase):
         self.assertEqual(r['comfort'], 0.5)
         self.assertEqual(r['mae'], 0.5)
 
-    def test_incomplete_cycles_do_not_stand_for_the_period(self):
+    def test_an_interrupted_run_counts_with_its_observed_time(self):
         s = self.stats
         for t, state in [(0, self.off), (10, self.on), (26, self.off), (40, self.on), (100, self.on), (101, None)]:
             s.observe(self.t + t, state)
         result = s.summary(1, 0.5, 'UTC', now=self.t + 120)
         self.assertEqual(result['heat'], 76)
-        self.assertIsNone(result['cycle'])
+        self.assertEqual(result['cycle'], 38)
 
     def test_calendar_ranges_group_correctly_when_only_one_day_has_elapsed(self):
         zone = 'Europe/Istanbul'
@@ -60,25 +61,6 @@ class StatisticsTests(unittest.TestCase):
         ):
             with self.subTest(days=days), self.assertRaises(ValueError):
                 s.summary(days, 0.5, zone, now, start=start, end=end)
-
-    def test_cycle_sample_and_duration_guards(self):
-        s = self.stats
-        for i in range(3):
-            s.observe(self.t + 120 * i, self.off)
-            s.observe(self.t + 120 * i + 60, self.on)
-        s.observe(self.t + 360, self.off)
-
-        def mean():
-            return s.summary(1, 0.5, 'UTC', now=self.t + 600)['cycle']
-
-        self.assertEqual(mean(), 60)
-        s.observe(self.t + 420, self.on)
-        s.observe(self.t + 480, self.on)
-        self.assertIsNone(mean())  # 180 of 240 seconds
-        s.hours[self.t][8] = 290  # a demand that began shortly before the period
-        self.assertIsNotNone(mean())
-        s.hours[self.t][8] = 360  # cycle from before the period
-        self.assertIsNone(mean())
 
     def test_two_restarts_during_steady_demand_keep_only_observed_seconds(self):
         s = self.stats
@@ -267,6 +249,103 @@ class StatisticsTests(unittest.TestCase):
 
 def at(text, zone, fold=0):
     return datetime.fromisoformat(text).replace(tzinfo=ZoneInfo(zone), fold=fold).timestamp()
+
+
+class RunTests(unittest.TestCase):
+    """Mean demand per run, second by second as in Home Assistant."""
+
+    zone = 'Europe/Istanbul'
+    midnight = datetime(2026, 12, 27, tzinfo=ZoneInfo('Europe/Istanbul')).timestamp()
+
+    def setUp(self):
+        self.stats = LocalStatistics(now=self.midnight - 86400)
+
+    def feed(self, *parts):
+        """(start, end, heating), seconds from midnight; None: no connection."""
+        for start, end, heating in parts:
+            for second in range(start, end):
+                sample = None if heating is None else (21.0, 22.0, heating, 'schedule', 'home', False)
+                self.stats.observe(self.midnight + second, sample)
+            self.end = self.midnight + end - 1
+
+    def restart(self):
+        stored = json.loads(json.dumps(self.stats.data()))
+        self.stats = LocalStatistics(stored, now=self.end + 1)
+
+    def values(self):
+        """(heat, starts, mean run); the panel shows the same mean as the sensor."""
+        heat, _, _, starts, mean = self.stats.summary_values(self.zone, self.end)
+        panel = self.stats.summary(1, 0.5, self.zone, self.end)['cycle']
+        self.assertEqual(mean, None if panel is None else round(panel))
+        return heat, starts, mean
+
+    def test_one_minute_is_one_run_of_one_minute(self):
+        self.feed((0, 60, False), (60, 120, True), (120, 180, False))
+        self.assertEqual(self.values(), (60, 1, 60))
+
+    def test_a_day_without_heating_has_no_mean(self):
+        self.feed((0, 300, False))
+        self.assertEqual(self.values(), (0, 0, None))
+
+    def test_a_lost_connection_does_not_split_or_drop_a_run(self):
+        for gap in (1, 50, 7200):
+            with self.subTest(gap=gap):
+                self.setUp()
+                again = 660 + gap
+                self.feed((0, 60, False), (60, 660, True), (660, again, None), (again, again + 601, True))
+                self.feed((again + 601, again + 700, False))
+                # The last second before the gap has no end, so it is not counted.
+                self.assertEqual(self.values(), (1200, 1, 1200))
+
+    def test_a_run_that_ends_or_begins_unseen(self):
+        self.feed((0, 60, False), (60, 361, True), (361, 400, None), (400, 500, False), (500, 540, None))
+        self.assertEqual(self.values(), (300, 1, 300))
+        self.feed((540, 1140, True), (1140, 1200, False))
+        self.assertEqual(self.values(), (900, 2, 450))
+
+    def test_an_unknown_first_state_is_not_a_start(self):
+        self.feed((3600, 3900, True), (3900, 4000, False))
+        self.assertEqual(self.values(), (300, 0, 300))
+
+    def test_restarts_keep_the_run(self):
+        self.feed((0, 60, False), (60, 361, True))
+        self.restart()
+        self.feed((400, 700, True), (700, 760, False))
+        self.assertEqual(self.values(), (600, 1, 600))
+        self.restart()
+        self.feed((800, 1100, True), (1100, 1160, False))  # it began while Home Assistant was off
+        self.assertEqual(self.values(), (900, 2, 450))
+
+    def test_a_run_over_midnight_counts_with_its_part_of_the_day(self):
+        self.feed((-1800, -900, False), (-900, 3600, True), (3600, 7200, False))
+        self.assertEqual(self.values(), (3600, 0, 3600))
+        self.feed((7200, 9000, True), (9000, 9060, False))
+        self.assertEqual(self.values(), (5400, 1, 2700))
+        self.assertEqual(self.stats.summary('yesterday', 0.5, self.zone, self.end)['cycle'], 900)
+
+    def test_a_new_run_does_not_pull_the_mean_down(self):
+        self.feed((0, 60, False), (60, 1260, True), (1260, 1320, False), (1320, 1380, True))
+        self.assertEqual(self.values()[1:], (2, 1200))
+        self.feed((1380, 4320, True))  # longer than the mean of the others
+        self.assertEqual(self.values()[1:], (2, 2100))
+        self.feed((4320, 4380, False))
+        self.assertEqual(self.values(), (4200, 2, 2100))
+
+    def test_the_present_run_does_not_change_yesterday(self):
+        self.feed((-7200, -7000, False), (-7000, -6400, True), (-6400, -5000, False), (-5000, -4700, True))
+        self.feed((-4700, 600, False), (600, 660, True))
+        self.assertEqual(self.stats.summary('yesterday', 0.5, self.zone, self.end)['cycle'], 450)
+
+    def test_a_file_of_an_older_version(self):
+        self.feed((0, 60, False), (60, 120, True), (120, 180, False))
+        stored = self.stats.data()
+        for bad in ({}, {'heating': 1, 'run': 5}, {'heating': True, 'run': 'x'}, {'heating': True, 'run': math.nan}):
+            with self.subTest(bad=bad):
+                old = {k: v for k, v in stored.items() if k not in ('heating', 'run')} | bad
+                self.stats = LocalStatistics(old, now=self.end + 1)
+                self.assertIsNone(self.stats.heating)
+                self.feed((200, 260, True))
+                self.assertEqual(self.values()[1], 1)
 
 
 class RecordedDaysTests(unittest.TestCase):
