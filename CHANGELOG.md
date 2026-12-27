@@ -1,6 +1,6 @@
 # Sürüm notları
 
-## Yayımlanmamış
+## 2026.3
 
 - Ortalama çevrim süresi artık ilk ısıtmadan itibaren görünür. En az üç çevrim koşulu kaldırıldı; bir dakikalık çalışma da sayılır.
 - Bağlantı kısa süre kesilince ya da Home Assistant yeniden başlayınca süren çevrim ortalamadan düşmez.
