@@ -176,6 +176,54 @@ async def test_defaults_added_by_saving_mean_the_same_as_before(hass, loopback, 
     assert flow.settings(entry.options) == before
 
 
+@pytest.mark.parametrize('step', ['native', 'pair', 'services', 'outdoor', 'gas', 'flow', 'control', 'history'])
+async def test_back_to_main_menu_discards_options(hass, loopback, step):
+    """The same open Configure dialog returns to its menu, without an operation."""
+    entry = await add_entry(hass, '127.0.0.2')
+    hass.config_entries.async_update_entry(entry, options=ALL_OPTIONS)
+    before = exact(entry.options)
+    profile = await hass.async_add_executor_job(files, hass, entry)
+    entry.runtime_data.backend.close_pairing()
+    form = await open_step(hass, entry, step)
+    values = unchanged_input(form['data_schema'])
+    assert values['options_action'] == 'apply'
+    values.update(
+        {
+            'native': WIFI,
+            'pair': {'confirm': True},
+            'services': {'dns': True, 'clock': True},
+            'outdoor': {'outdoor_entity': 'sensor.other_temperature'},
+            'gas': {'gas_enabled': False},
+            'flow': {'flow_min_flow': 50.0},
+            'control': {'ha_schedule': True},
+            'history': {'history_days': '7'},
+        }[step]
+    )
+    values['options_action'] = 'back'
+    menu = await hass.config_entries.options.async_configure(form['flow_id'], values)
+    assert menu['type'] is FlowResultType.MENU and menu['step_id'] == 'init_waiting'
+    assert menu['flow_id'] == form['flow_id']
+    assert step in menu['menu_options']
+    assert exact(entry.options) == before
+    assert await hass.async_add_executor_job(files, hass, entry) == profile
+    assert not entry.runtime_data.backend.pairing
+    assert running(hass)[0:2] == ([], {})
+    form = await hass.config_entries.options.async_configure(menu['flow_id'], {'next_step_id': step})
+    assert form['type'] is FlowResultType.FORM
+    assert unchanged_input(form['data_schema'])['options_action'] == 'apply'
+    hass.config_entries.options.async_abort(form['flow_id'])
+
+
+async def test_back_from_unfilled_wifi_form(hass, loopback):
+    entry = await add_entry(hass, '127.0.0.2')
+    pairing = entry.runtime_data.backend.pairing
+    form = await open_step(hass, entry, 'native')
+    menu = await hass.config_entries.options.async_configure(form['flow_id'], {'options_action': 'back'})
+    assert menu['type'] is FlowResultType.MENU
+    assert entry.runtime_data.backend.pairing == pairing
+    hass.config_entries.options.async_abort(menu['flow_id'])
+
+
 # ---- cancel and failure ---------------------------------------------------
 
 

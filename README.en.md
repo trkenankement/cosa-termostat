@@ -48,6 +48,14 @@ To look around without a device, choose **Try the simulation first (no device ne
 
 Detailed steps and troubleshooting: [setup guide](docs/kurulum.md). To keep the device off the internet: [fully local use](docs/tamamen-yerel.md).
 
+## Local clock and port 80
+
+For fully local use, keep Cosa's internet access blocked while allowing local access to Home Assistant. The thermostat can use its own clock without the optional local clock service. The Device clock offset sensor shows the difference from Home Assistant in seconds (positive means the device is ahead); a difference of around one minute alone is not a failure. A measured offset greater than five minutes, or a missing clock for ten minutes, is reported under Repairs.
+
+The optional local clock service requires TCP port 80 to be available on the configured Home Assistant address. It cannot share that address and port with Home Assistant's web server. Modern Home Assistant OS installations may already use port 80. Do not stop the web server, open the device's internet access or forward a port to enable the clock. Leave the service off. If you already added a local name rewrite for the clock, remove only that clock-related rewrite, not the device's other local records. If exact weekly switching times are important, use **Configure → Weekly program and manual mode** to let Home Assistant run the schedule; while Home Assistant is off, no new scheduled transitions occur. This does not set the device's physical clock.
+
+If the port is actually free and you choose the optional local clock service, enter the Cosa's own IP under **Configure → Local name and clock service** and confirm the service starts before arranging a device-specific local name rewrite as described in the [local guide](docs/tamamen-yerel.md#2-saati-home-assistanttan-vermek). Do not use the integration's local name service as your entire network's DNS server.
+
 ## Good to know
 
 - Works with Cosa v5 (`KKU1_230V`, firmware 3.4.0). Other models and firmware have not been tried.

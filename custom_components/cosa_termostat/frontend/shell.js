@@ -132,7 +132,9 @@ function messageText(panel, message) {
   const { view, t: { shell, noDevice } } = panel;
   if (message === 'notLoaded' && !panel.isLoaded) return whyNotLoaded(panel).title;
   const isGone = message === 'unavailable' && view && view.status?.connected !== true;
-  if (isGone) return hasNotConnected(view) ? noDevice.notConnected : noDevice.offline;
+  if (isGone) return hasNotConnected(view)
+    ? (view.health.previously_connected === true ? noDevice.reconnecting : noDevice.notConnected)
+    : noDevice.offline;
   return shell.failure[message] ?? shell[message] ?? '';
 }
 

@@ -4,11 +4,6 @@ on:
   push:
   pull_request:
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Publish this version from main, exactly as in manifest.json (without a v)'
-        type: string
-        required: true
 
 permissions:
   contents: read
@@ -38,6 +33,8 @@ jobs:
         run: ruff check . && ruff format --check .
       - name: Types of the protocol core
         run: mypy
+      - name: Version sequence and year rollover
+        run: bash tools/test_prepare_version.sh
       - name: Unit tests
         run: python -m pytest -q tests --ignore=tests/ha --ignore=tests/browser
       - name: Panel JavaScript
@@ -116,6 +113,30 @@ jobs:
         with:
           category: integration
 
+  prepare:
+    name: Prepare next version on dev
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.repository == 'trkenankement/cosa-termostat'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Number pending release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false) | .tag_name' > "$RUNNER_TEMP/published-tags"
+          bash tools/prepare_version.sh < "$RUNNER_TEMP/published-tags"
+          git add CHANGELOG.md custom_components/cosa_termostat/manifest.json
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Prepare $(jq -r .version custom_components/cosa_termostat/manifest.json)"
+          git push origin HEAD:refs/heads/dev
+
   release:
     name: Publish validated version
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.event.repository.private == false
@@ -124,8 +145,6 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
-    env:
-      VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -134,8 +153,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          VERSION=$(jq -er .version custom_components/cosa_termostat/manifest.json)
           [[ "$VERSION" =~ ^[0-9]{4}[.][1-9][0-9]*$ ]]
-          test "$(jq -r .version custom_components/cosa_termostat/manifest.json)" = "$VERSION"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           test "$(grep -m1 '^## ' CHANGELOG.md)" = "## $VERSION"
           awk -v title="## $VERSION" '/^## / {if (found) exit; found=($0==title); next} found' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           grep -q '^-' "$RUNNER_TEMP/notes.md"

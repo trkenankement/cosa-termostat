@@ -21,6 +21,16 @@ Home Assistant'ta **Ayarlar → Marketplace → Bağlantıdan ekle** yolundan `h
 
 "COSA Termostat (Simülasyon)" adlı bir kayıt oluşur ve panelin başında **Simülasyon** etiketi görünür. Sahte ev ısınır, soğur ve programı izler. Değişiklikleriniz kombiye gitmez; istatistikler örnek olarak uydurulmuştur. İşiniz bitince kaydı **⋮ → Sil** ile silin.
 
+## Cosa Local'dan geçiş
+
+Eski `cosa_local` kurulumu bulunan evlerde **Mevcut Cosa Local kurulumundan geçiş** seçeneği bilgi verir; hiçbir kaydı veya dosyayı değiştirmez. Şimdilik otomatik geçiş desteklenmez.
+
+- Aynı IP adresini yazmak, eski cihaz kimliği, eşleme ve bağlantı bilgilerini yeni kayda taşımaz. Yeni kurulum yeni kimlik üretir. Eski cihazın IP adresini bilmek tek başına yeterli değildir.
+- Mevcut çalışan kurulumu koruyun. Eski kaydı silmeyin; Cosa'yı sıfırlamayın. Tek adreste iki entegrasyonu aynı anda çalıştırmak bağlantı çakışmasına neden olabilir. Önce tam, şifreli bir Home Assistant yedeği alın.
+- Yeni bir eşlemeye geçmeyi ayrı olarak seçerseniz, olası kesinti için uygun bir zaman belirleyin. Eski entegrasyonu yalnız devre dışı bırakın (silmeyin); yeni cihazı kurup bağlantı ve ısıtma ayarlarını doğrulamadan eski kaydı kaldırmayın. Eşleme yeniden yapıldıysa eski kaydı açmak tek başına geri dönüş sağlamayabilir; yedek ve cihazın önceki bağlantı ayarları gerekir.
+- Yeni kaydın varlık ve cihaz kimlikleri eski kayıttan farklı olabilir. **Ayarlar → Cihazlar ve hizmetler → Varlıklar** altında eski/yeni varlık kimliklerini karşılaştırın. Kontrol paneli kartları, otomasyon tetikleyicileri ve eylemleri, betikler, şablonlar, enerji ve geçmiş görünümlerindeki referansları tek tek kontrol edin; eski varlığı kaldırmadan önce yeni varlığın doğru cihazı yönettiğini doğrulayın. Eski geçmişin otomatik birleşmesi garanti edilmez.
+- Gizli bağlantı dosyalarını elle kopyalamayın; kişisel erişim değerlerini hata bildirimlerine eklemeyin.
+
 ## Cosa'yı kurmak
 
 1. **Ayarlar → Cihazlar ve hizmetler → Entegrasyon ekle → COSA Termostat** yolunu açın ve **Yeni ya da sıfırlanmış Cosa kur** seçeneğini seçin.
@@ -70,7 +80,7 @@ Bütün ayarlar **Ayarlar → Cihazlar ve hizmetler → COSA Termostat → Yapı
 | Petek suyu sıcaklığı | [Öneri hesabı](petek-suyu-sicakligi.md) ve isteğe bağlı [kombiye yazma](otomatik-yazma.md) |
 | Haftalık program ve manuel mod | [Programı Home Assistant yürütsün](tamamen-yerel.md#3-programı-home-assistant-yürütsün) |
 | Gaz ve faturalar | [Enerji sayfasındaki gaz kaynağı](isi-karnesi.md#gaz-kaynağı) |
-| İstatistik ve depolama | [Kayıt aralığı ve saklama süresi](kullanim.md#kayıtların-saklanması) |
+| İstatistik ve depolama | [Diske yazma aralığı ve saklama süresi](kullanim.md#kayıtların-saklanması) |
 | Cosa'ya Wi-Fi bilgilerini gönder | İlk bağlantı; Wi-Fi ya da Home Assistant'ın adresi değişince yeniden |
 | Cosa'nın bağlanmasına izin ver | Cosa bu adrese zaten yönlendirilmiş, ama bağlantısı kabul edilmiyorsa |
 | Yerel ad ve saat hizmeti | Yalnız [saati Home Assistant'tan vermek](tamamen-yerel.md#2-saati-home-assistanttan-vermek) isterseniz |
@@ -105,7 +115,7 @@ Yedeği başka bir makineye yüklerseniz ya da modem Home Assistant'a yeni bir a
 | "Cosa henüz bağlanmadı" | Kontrol ünitesinin elektriğini kesip verin. Cosa ve Home Assistant aynı ev ağında olmalı; misafir ağı olmaz. |
 | Cosa'nın IP adresi değişti, artık bağlanmıyor | **Yapılandır → Yerel ad ve saat hizmeti** sayfasında adresi düzeltin ya da silin. |
 | Cosa bağlanamıyor, günlükte "device login refused" | **Yapılandır → Cosa'nın bağlanmasına izin ver** adımını yapın ve pencereyi bağlanana kadar açık bırakın. |
-| Onarımlar: "Cosa'nın yerel hizmeti çalışmıyor" | Yazan portu başka bir program kullanıyor. O programı durdurun ya da **Yapılandır → Yerel ad ve saat hizmeti** sayfasında hizmeti kapatın. Termostat bu sırada çalışır. |
+| Onarımlar: "Cosa'nın yerel hizmeti çalışmıyor" | 53 (yerel ad) veya 80 (yerel saat) portu açılamıyor. **Yapılandır → Yerel ad ve saat hizmeti** sayfasında ilgili isteğe bağlı hizmeti kapatın. Home Assistant web arayüzüyle saat hizmeti aynı adres ve portu paylaşamaz. Termostat çalışır; [kendi saati veya Home Assistant programı](tamamen-yerel.md#saat) kullanılabilir. |
 | Onarımlar: Cosa'nın saati yanlış ya da yok | Termostatın saatini düzeltin ya da termostatı ve kontrol ünitesini yeniden başlatın. Kalıcı çözüm için [saat seçeneklerine](tamamen-yerel.md#saat) bakın. |
 | Petek suyu önerisi görünmüyor | **Yapılandır → Dış sıcaklık kaynağı** sayfasında "Şu anda kullanılan" satırı boşsa bir kaynak seçin. |
 | Panelde ayarın doğrulanmadığı yazıyor | Termostattan onay gelmedi; COSA Termostat komutu kendiliğinden tekrarlamaz. Önce termostatın ekranına bakın, sonra paneldeki düğmeyle termostatın durumunu yeniden okutun. |

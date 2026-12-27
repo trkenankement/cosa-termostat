@@ -1,5 +1,13 @@
 # Sürüm notları
 
+## 2026.2
+
+- Kurulumda eski Cosa Local kaydı ve yerel bağlantı sorunları için yönlendirme eklendi. Ayarlardan değişiklikleri kaydetmeden geri dönülebilir.
+- Aynı gaz tüketiminin kWh ve m³ kayıtları birlikte kullanılabilir. Eksik ölçümlerde dönüşüm yapılır.
+- İstatistiklerde gün, hafta, ay ve yıl arasında gezinme ve son seçimi hatırlama eklendi.
+- Isıtma talebi ve oda sıcaklığı için isteğe bağlı beş sensör eklendi. Bağlantı durumu ve diske yazma aralığı açıklamaları güncellendi.
+- Havalandırma bitişinde güncel cihaz saati için en fazla beş dakikalık fark telafi edilir.
+
 ## 2026.1
 
 Cosa v5 termostatı Home Assistant'tan, tamamen yerel ağda yönetin. Isıtma kontrolü için Cosa hesabı gerekmez.

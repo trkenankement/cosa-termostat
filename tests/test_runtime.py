@@ -405,6 +405,21 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.control(rollback={}, rollbackAt='')
         self.assertIsNone(self.c.live.ventilation_estimate)
 
+    async def test_five_minute_clock_offset_preserves_the_requested_ha_end(self):
+        self.c.now = lambda: datetime(2026, 12, 25, 12, 25, 23, tzinfo=timezone.utc)
+        for offset, expected in ((300, '2026-12-25T12:45:23.000Z'), (-300, '2026-12-25T12:35:23.000Z')):
+            with self.subTest(offset=offset):
+                self.c.ventilation_offset = lambda now: offset
+                self.transport.callback = lambda _: self.control(
+                    mode='ventilation',
+                    rollback={'mode': 'manual', 'option': 'home'},
+                    rollbackAt=self.transport.sent[-1][2]['updates']['rollbackAt'],
+                )
+                await self.c.execute('ventilation_on')
+                self.assertEqual(self.transport.sent[-1][2]['updates']['rollbackAt'], expected)
+                self.assertEqual(self.c.live.ventilation_estimate, '2026-12-25T12:40:23.000Z')
+                self.control(rollback={}, rollbackAt='')
+
     async def test_ventilation_estimate_lost_on_reconnect(self):
         self.transport.callback = lambda _: self.control(
             mode='ventilation', rollback={'mode': 'manual', 'option': 'home'}, rollbackAt='2026-12-05T22:24:00Z'

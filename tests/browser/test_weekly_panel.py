@@ -670,7 +670,7 @@ class DashboardTests(unittest.TestCase):
         expect(self.page.locator('#stats-comparison')).to_have_count(
             0
         )  # a running month beside a whole one would mislead
-        self.page.get_by_text('Tarih seç', exact=True).click()
+        self.page.get_by_text('Özel', exact=True).click()
         self.page.locator('#stats-start').fill('2025-11-01')
         self.page.locator('#stats-end').fill('2025-11-03')
         self.page.locator('#stats-custom').click()
@@ -690,7 +690,7 @@ class DashboardTests(unittest.TestCase):
             window.stats={available:true,heat:60,series:[{label:'2026-05-01',seconds:60,valid:60,room:20,target:21}]};
             const original=fakeHass.callWS;
             fakeHass.callWS=msg=>{
-                if(msg.type!=='cosa_termostat/statistics'||msg.days!==30)return original(msg);
+                if(msg.type!=='cosa_termostat/statistics'||msg.days!=='calendar_month')return original(msg);
                 return new Promise((resolve,reject)=>{
                     window.finishRange=()=>resolve({available:true,heat:120,
                         series:[{label:'2026-05-02',seconds:120,valid:120,room:21,target:22}]});

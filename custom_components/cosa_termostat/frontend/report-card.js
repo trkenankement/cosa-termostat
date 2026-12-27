@@ -6,8 +6,8 @@ import { SETTINGS } from './no-device.js';
 const HARDLY = 0.01; // a change of less than 1 % says nothing
 
 /** An amount of gas in the unit in which it is entered on the Energy page. */
-function amount(format, { unit, per_kwh: perKwh }, kwh) {
-  const value = kwh * perKwh;
+function amount(format, { unit, kind, per_kwh: perKwh, per_m3: perM3 }, kwh, m3) {
+  const value = kind === 'volume' && Number.isFinite(m3) && Number.isFinite(perM3) ? m3 * perM3 : kwh * perKwh;
   return format.number(value, unit, Math.abs(value) >= 100 ? 0 : Math.abs(value) >= 1 ? 1 : 2);
 }
 
@@ -90,7 +90,7 @@ function waterNote(gas, format, source, { kwh_per_day: perDay, source: known }) 
 function periodTable(panel, { periods, gas: source }) {
   const { t: { gas }, format } = panel;
   const hasCost = periods.some(period => period.cost);
-  const other = ({ m3, kwh }) => source.unit === 'kWh' ? format.number(m3, 'm³') : format.number(kwh, 'kWh', 0);
+  const other = ({ m3, kwh }) => (source.kind === 'energy' || source.unit === 'kWh') ? format.number(m3, 'm³') : format.number(kwh, 'kWh', 0);
   return foldable(panel, 'gas', gas.periods(periods.length),
     h('table', { id: 'gas-periods' },
       h('thead', null, h('tr', null,
@@ -98,11 +98,14 @@ function periodTable(panel, { periods, gas: source }) {
       h('tbody', null, [...periods].reverse().map(period => {
         return h('tr', { key: period.span[0] },
           h('th', { scope: 'row' }, format.span(period.span), h('span.small.partly', null, period.span[1].slice(0, 4))),
-          h('td', null, amount(format, source, period.kwh), source.converted && h('span.small.partly', null, other(period))),
+          h('td', null, amount(format, source, period.kwh, period.m3), source.converted && h('span.small.partly', null, other(period)),
+            source.companion && h('span.small.partly', null, period.exact ? gas.measured : gas.estimated)),
           hasCost && h('td', null, format.money(period.cost, source.currency)),
           h('td', null, format.celsius(period.outdoor)));
       }))),
-    h('p.small', null, source.converted
+    h('p.small', null, source.companion
+      ? gas[`companion_${source.companion.status}`](source.name, source.companion.name, format.number(source.factor, 'kWh', 2))
+      : source.converted
       ? gas.source(source.name || gas.example, format.number(source.factor, 'kWh', 2))
       : gas.sourceOnly(source.name)));
 }

@@ -86,6 +86,43 @@ class GasPeriodTests(unittest.TestCase):
         self.assertEqual(self.periods({}), [])
         self.assertEqual(self.periods({date(2026, 12, 1): 0.0, date(2026, 12, 2): -5.0}), [])
 
+    def test_paired_records_prefer_both_actual_units_and_cost_once(self):
+        first = date(2026, 12, 10)
+        second, third = first + timedelta(days=1), first + timedelta(days=2)
+        kwh = {first: 15, second: 22, third: 30}
+        m3 = {first: 1.2, second: 2.4, third: 2.0}
+        costs = {day: 5 for day in kwh}
+        result = gas.paired_periods(kwh, costs, False, 10, self.today, companion=m3)
+        self.assertEqual(len(result), 1)
+        period = result[0]
+        self.assertAlmostEqual(period.m3, 5.6)
+        self.assertEqual((period.kwh, period.cost, period.exact), (67, 15, True))
+        self.assertEqual(result, gas.paired_periods(m3, costs, True, 10, self.today, companion=kwh))
+
+    def test_paired_records_estimate_only_missing_values_and_exclude_today(self):
+        first = date(2026, 12, 10)
+        second, third = first + timedelta(days=1), first + timedelta(days=2)
+        kwh = {first: 15, second: 22, self.today: 500}
+        m3 = {first: 1.2, third: 2}
+        costs = {day: 5 for day in (first, second, third, self.today)}
+        result = gas.paired_periods(kwh, costs, False, 10, self.today, companion=m3)
+        self.assertEqual(len(result), 1)
+        period = result[0]
+        self.assertAlmostEqual(period.m3, 5.4)
+        self.assertEqual((period.kwh, period.cost, period.exact), (57, 15, False))
+        self.assertEqual((period.first, period.end), (first, third + timedelta(days=1)))
+
+    def test_sparse_bills_match_identical_spans_only(self):
+        days = [date(2026, month, 14) for month in (10, 11, 12)]
+        kwh = dict(zip(days, (400, 800, 1500)))
+        m3 = dict(zip(days, (40, 80, 120)))
+        result = gas.paired_periods(kwh, {days[-1]: 1800}, False, 10, self.today, companion=m3)
+        self.assertEqual((result[-1].m3, result[-1].kwh, result[-1].cost, result[-1].exact), (120, 1500, 1800, True))
+        shifted = {day + timedelta(days=1): amount for day, amount in m3.items()}
+        result = gas.paired_periods(kwh, {}, False, 10, self.today, companion=shifted)
+        self.assertEqual(sum(period.kwh for period in result), 2700)
+        self.assertFalse(any(period.exact for period in result))
+
 
 class CoolingTests(unittest.TestCase):
     def test_time_constant_of_a_known_home(self):

@@ -1,5 +1,10 @@
 /* The look of the statistics: periods, columns and their table. */
 export const STATISTICS = `
+.calendarNavigation { display: grid; grid-template-columns: var(--touch) minmax(0, 1fr) var(--touch); gap: var(--space-2); align-items: center; max-width: 480px; }
+.calendarNavigation button { padding: 0; min-width: 0; font-size: 1.5rem; }
+.calendarRange { text-align: center; overflow-wrap: anywhere; }
+.calendarRange small { display: block; font-size: var(--font-small); }
+.periodChoices button { min-width: var(--touch); }
 .statColumns { display: grid; gap: var(--space-3); min-width: 0; }
 .statColumns > * { min-width: 0; }
 @container page (min-width: 900px) {

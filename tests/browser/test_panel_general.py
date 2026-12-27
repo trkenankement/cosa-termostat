@@ -344,6 +344,24 @@ def test_a_new_thermostat_is_told_how_to_connect(open_panel, language, title, fo
     expect(page.locator('#target-dial')).to_be_visible()
 
 
+@pytest.mark.parametrize(
+    ('language', 'title'),
+    [('tr', 'Termostatın bağlanması bekleniyor'), ('en', 'Waiting for the thermostat to reconnect')],
+)
+def test_a_known_thermostat_waits_for_reconnection_not_first_setup(open_panel, language, title):
+    page = open_panel(
+        setup=FULL + 'online=false;health.connected_at=null;health.previously_connected=true;', language=language
+    )
+    card = page.locator('#no-device')
+    expect(card.locator('h2')).to_have_text(title)
+    expect(card).not_to_contain_text('İlk kez bağlıyorsanız')
+    expect(card).not_to_contain_text('If you connect it for the first time')
+    expect(page.locator('#open-settings')).to_have_count(0)
+    page.evaluate('online=true;health.connected_at=1766480000')
+    page.locator('#device-retry').click()
+    expect(page.locator('#target-dial')).to_be_visible()
+
+
 def test_a_lost_thermostat_says_since_when(open_panel):
     page = open_panel(setup=FULL + "online=false;health.problem='disconnected';health.problem_at=1766480000;")
     card = page.locator('#no-device')
@@ -367,7 +385,7 @@ def test_choices_are_remembered_in_this_browser(open_panel):
     expect(page.locator('#stats-30')).to_have_attribute('aria-pressed', 'true')
     expect(page.locator('#tolerance-1')).to_have_attribute('aria-pressed', 'true')
     page.wait_for_function("sent('statistics').length")
-    assert page.evaluate("sent('statistics').map(r=>[r.days,r.tolerance])") == [[30, 1]]
+    assert page.evaluate("sent('statistics').map(r=>[r.days,r.tolerance])") == [['calendar_month', 1]]
     tab(page, 'device')
     expect(page.locator('#dial-step')).to_have_value('0.5')
     tab(page, 'general')

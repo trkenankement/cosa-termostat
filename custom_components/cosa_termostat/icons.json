@@ -42,6 +42,11 @@
     "sensor": {
       "clock_offset": {"default": "mdi:clock-alert-outline"},
       "flow_temperature": {"default": "mdi:heating-coil"},
+      "heating_today": {"default": "mdi:calendar-today"},
+      "heating_month": {"default": "mdi:calendar-month"},
+      "heating_starts_today": {"default": "mdi:counter"},
+      "heating_cycle_today": {"default": "mdi:timer-outline"},
+      "room_mean_24h": {"default": "mdi:home-thermometer-outline"},
       "mode": {
         "default": "mdi:thermostat",
         "state": {"manual": "mdi:hand-back-right-outline", "schedule": "mdi:calendar-clock", "ventilation": "mdi:fan"}

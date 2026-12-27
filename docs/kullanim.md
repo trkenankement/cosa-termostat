@@ -60,6 +60,7 @@ Termostat kartı, pencere ve otomasyonlar da aynı kurala uyar.
 
 - Süreyi **Cihaz** sekmesinden değiştirebilirsiniz: 15, 30, 45, 60, 75 ya da 90 dakika.
 - Havalandırma sırasında sıcaklık, profil ve program değiştirilemez.
+- Cihazın kendi saatinden bu bağlantıda alınan, yeterince yeni ve mutlak farkı 5 dakikayı aşmayan ölçüm, yalnız havalandırmanın bitiş zamanına uygulanır. Bu, cihazın saatini değiştirmez. Fark bilinmiyorsa, daha büyükse veya başka bir bağlantıya aitse telafi yapılmaz.
 - Düğmeye basılamıyorsa nedeni yanında yazar. Çoğu zaman **Cihaz** sekmesinde **Açık pencere algılama**'yı açmak yeter.
 
 **Açık pencere algılama** açıksa, pencereyi haber vermeden açtığınızda termostat bunu kendisi fark edip ısıtmayı durdurur. Pencere kapanınca ısıtma kaldığı yerden devam eder.
@@ -100,7 +101,7 @@ Kendi programınızı da **Şu anki programı şablon olarak kaydet** ile saklay
 
 ## Geçmiş ve istatistikler
 
-**İstatistik** sekmesinin üstünden dönemi seçin: **Bugün**, **Dün**, **7 gün**, **30 gün**, **365 gün**, **Bu yıl** ya da **Tarih seç**.
+**İstatistik** sekmesinin üstünden dönemi seçin: **Gün**, **Hafta**, **Ay**, **Yıl** veya **Özel**. Önceki ve sonraki oklar takvim dönemini değiştirir. Hafta pazartesi başlar; ay ve yıl takvime göre hesaplanır. Devam eden dönem yalnız bugüne kadar olan kayıtları kapsar. Gün saatlik, hafta ve ay günlük, yıl aylık gösterilir. Seçilen dönem ve geçmişteki konumu aynı tarayıcıda hatırlanır.
 
 | Bölüm | Ne söyler? |
 | --- | --- |
@@ -109,10 +110,36 @@ Kendi programınızı da **Şu anki programı şablon olarak kaydet** ile saklay
 | **Verim ve tasarruf** | Kombinin tahmini verimi, odayı 1 °C düşürmenin ve programın kazancı. [Hesaptır](verim-ve-tasarruf.md), sayaç ölçümü değildir |
 | **Ayrıntılar** | Sapma, çevrim süresi, kayıtlı süre |
 
-- **Bu yıl**, bu yılı geçen yılla ay ay karşılaştırır: günde ortalama ısıtma, dış sıcaklık ve oda. Süren ay, geçen yılın aynı gününe kadar olan kısmıyla karşılaştırılır.
-- **Tarih seç** bir seferde en çok 3 yılı gösterir. Daha eski kayıtlar silinmez, başka bir aralıkla açılır.
+- **Yıl** görünümünde içinde bulunduğunuz yıl, geçen yılla ay ay karşılaştırılır: günde ortalama ısıtma, dış sıcaklık ve oda. Süren ay, geçen yılın aynı gününe kadar olan kısmıyla karşılaştırılır.
+- **Özel** bölümünde başlangıç ve bitiş seçilir; bir seferde en çok 3 yıl gösterilir. Daha eski kayıtlar silinmez, başka bir aralıkla açılır.
 - Yeterli kayıt yoksa sayı yerine neyin eksik olduğu yazar. İlk günlerde bu normaldir.
 - En altta seçili dönemi CSV olarak indirebilir ya da bütün kayıtları silebilirsiniz. Silmek geri alınamaz; petek suyu için öğrenilenler korunur.
+
+### Ana ekranda ayrı özet değerleri
+
+İstatistikler için yeni bir veritabanı, yardımcı, otomasyon veya ölçüm oluşturulmaz. Aşağıdaki beş isteğe bağlı sensör mevcut COSA saatlik istatistiklerini dakikada bir okur:
+
+- **Bugünkü ısıtma talep süresi** ve **Bu ayki ısıtma talep süresi**: Home Assistant'ın zaman dilimindeki takvim günü/ayı içinde ölçülen talep saniyeleridir, gerçek brülör çalışma süresi değildir.
+- **Bugünkü ısıtma talebi başlangıç sayısı**: Takvim gününde gözlenen kapalı → açık ısıtma talebi geçişlerinin sayısıdır. Brülör ateşleme sayısı değildir; bağlantı yokken geçiş varsayılmaz.
+- **Bugünkü ortalama ısıtma talebi çevrim süresi**: Tamamlanan talep çevrimlerinin ortalamasıdır. En az üç tamamlanmış çevrim ve toplam sürenin gözlenen ısıtma talebini temsil etmesi gerekir; aksi halde değer gösterilmez. Brülör yanma süresi değildir.
+- **Son 24 saat ortalama oda sıcaklığı**: Ölçülen süreye göre ağırlıklı ortalamadır. Saatlik kayıtların kapsamı nedeniyle 24 saat penceresinin başlangıcındaki kısmi saat dahil edilmez; eksik ölçüm tahmin edilmez.
+
+Normal yeniden başlatmada mevcut istatistiklerden hesaplanır. Kayıtlı veri yoksa sensör kullanılamıyor görünür; gerçekten ölçülen sıfır ısıtma talebi ise 0'dır. Kesinti süresi, kaybolmuş ölçümler veya silinmiş geçmiş uydurulmaz.
+
+Beş sensör varsayılan olarak kapalıdır: **Ayarlar → Cihazlar ve hizmetler → COSA Termostat → Cihaz → Varlıklar** bölümünde istediklerinizi etkinleştirip ayrı ayrı panonuza ekleyin. Home Assistant'ın kendi Recorder geçmişi etkin sensörlerin durumlarını kaydedebilir. Sensörlerde uzun vadeli istatistik sınıfı yoktur; ham durum geçmişini de istemiyorsanız Recorder yapılandırmanızın mevcut include/exclude kurallarına bu beş gerçek varlık kimliğini dahil etmeyecek şekilde ayarlayın ([Recorder belgeleri](https://www.home-assistant.io/integrations/recorder/#configure-filter)). Entegrasyon Recorder ayarlarını kendiliğinden değiştirmez. Mevcut Recorder yapılandırmasına, gerçek varlık kimliklerinizi kullanarak örneğin şunları ekleyebilirsiniz (ayrı bir ikinci `recorder:` bölümü oluşturmayın):
+
+```yaml
+recorder:
+  exclude:
+    entities:
+      - sensor.cosa_termostat_bugunku_isitma_talep_suresi
+      - sensor.cosa_termostat_bu_ayki_isitma_talep_suresi
+      - sensor.cosa_termostat_son_24_saat_ortalama_oda_sicakligi
+      - sensor.cosa_termostat_bugunku_isitma_talebi_baslangic_sayisi
+      - sensor.cosa_termostat_bugunku_ortalama_isitma_talebi_cevrim_suresi
+```
+
+Bu kimlikler örnektir. Mevcut yapılandırmanız bir varlık listesini (`include`) kullanıyorsa bu beş varlığı o listeye eklememek de yeterlidir.
 
 ### Isı karnesi ve faturalar
 
@@ -135,10 +162,10 @@ Kayıtları Home Assistant kendi içinde saklar. Bir yıl yaklaşık 1,5 MB yer 
 | --- | --- | --- |
 | İstatistik topla | Açık / kapalı | Açık |
 | Dış sıcaklığı da kaydet | Açık / kapalı | Açık |
-| Kayıt aralığı | 15, 30, 60, 120 dakika | 15 dakika |
+| Diske yazma aralığı | 15, 30, 60, 120 dakika | 15 dakika |
 | Saklama süresi | 7, 30, 90, 180 gün, sınırsız | Sınırsız |
 
-- Kayıt aralığı uzadıkça elektrik kesintisinde kaybolabilecek son ölçümler artar.
+- Diske yazma aralığı ölçüm sıklığını değiştirmez. Gözlemler bellekte birikir; normal kapanışta bekleyen kayıtlar yazılır. Ani kesintide son başarılı yazımdan beri biriken ölçümler (normal koşullarda yaklaşık seçilen aralık kadar) kaybolabilir. Disk yazma hatası veya gecikme varsa kayıp daha fazla olabilir.
 - Saklama süresini kısaltırsanız eski kayıtlar silinir. Önce hangi tarihten öncesinin silineceği yazar ve onayınız istenir.
 - Dış sıcaklık kaydını kapatırsanız tasarruf tahmini için kayıt birikmez.
 - Kaydı Home Assistant'tan silerseniz istatistikler de silinir.
@@ -216,6 +243,7 @@ Programı Home Assistant yürütüyorsa, o kapalıyken program ilerlemez ve son 
 | **Son ayar doğrulanmadı** | Termostattan onay gelmedi; ayarlar kısa süre kilitlenir. Bekleyin ya da **Termostattan doğrula**'ya basın. Komut kendiliğinden yeniden gönderilmez |
 | **… uygulanmadı** | Ekrandaki değer termostatın şimdiki durumudur. İsterseniz yeniden deneyin |
 | **Termostata ulaşılamıyor** | Kontrol ünitesinin elektriğini ve Wi-Fi'ı kontrol edin. Bağlanınca sayfa kendiliğinden açılır |
+| **Termostatın bağlanması bekleniyor** | Daha önce bağlanmış cihaz için yeniden kurulum gerekmez; kontrol ünitesinin elektriğini ve Wi-Fi bağlantısını kontrol edin |
 | **Termostat bağlandı, bilgileri bekleniyor** | Birkaç dakika bekleyin. Sürerse termostatın pilini kontrol edin |
 | **Açık pencere algılandı, ısıtma durdu** | Pencereyi kapatın, ısıtma kendiliğinden sürer |
 | **Kaydedilmemiş taslağınız geri yüklendi** | Program değişikliğiniz duruyor. **Kaydet**'e basın ya da **Vazgeç** deyin |

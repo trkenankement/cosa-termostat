@@ -7,12 +7,21 @@
         "menu_options": {
           "fresh": "Yeni ya da sıfırlanmış Cosa kur",
           "simulation": "Önce simülasyonla dene (cihaz gerekmez)",
-          "network_check": "Ağımı kontrol et (kayıt oluşturmaz)"
+          "network_check": "Ağımı kontrol et (kayıt oluşturmaz)",
+          "legacy_setup": "Mevcut Cosa Local kurulumundan geçiş"
+        }
+      },
+      "legacy_setup": {
+        "title": "Cosa Local kurulumu bulundu",
+        "description": "Cihazınız eski Cosa Local kaydına eşlenmiş olabilir. Yeni kurulum eski cihaz kimliğini ve bağlantı bilgilerini devralmaz; yalnız IP adresini girmek yeterli değildir.\n\nOtomatik geçiş henüz desteklenmiyor. Eski kaydı silmeyin, cihazı sıfırlamayın ve iki kaydı aynı adreste aynı anda çalıştırmayın. Yeni bir eşleme yapmadan önce tam, şifreli bir Home Assistant yedeği alın. Geçiş sonrası kontrol paneli ve otomasyonlardaki eski varlıkları ayrıca gözden geçirmek gerekir.\n\nBu ekran hiçbir kayıt veya ayarı değiştirmez.",
+        "menu_options": {
+          "user": "Kurulum seçeneklerine dön",
+          "network_check": "Ağımı kontrol et"
         }
       },
       "fresh": {
         "title": "Yeni ya da sıfırlanmış Cosa kur",
-        "description": "İki adım var:\n\n1. Aşağıdaki adresi onaylayın; kayıt oluşur.\n2. Aynı pencerede Cosa'ya Wi-Fi bilgilerinizi gönderin.\n\nTermostat kendi programını ve ayarlarını korur. Termostat ile kombi kontrol ünitesi birbirine eşli olmalıdır; üniteyi kuran kişi bunu yapmıştır.",
+        "description": "İki adım var:\n\n1. Aşağıdaki adresi onaylayın; kayıt oluşur.\n2. Aynı pencerede Cosa'ya Wi-Fi bilgilerinizi gönderin.\n\nTermostat kendi programını ve ayarlarını korur. Termostat ile kombi kontrol ünitesi birbirine eşli olmalıdır; üniteyi kuran kişi bunu yapmıştır.\n\nBu adım yeni cihaz kimliği oluşturur; eski Cosa Local eşlemesini yalnız IP adresini girerek devralmaz.",
         "data": {
           "host": "Home Assistant'ın IP adresi",
           "device_ip": "Cosa'nın IP adresi (isteğe bağlı)",
@@ -83,7 +92,7 @@
       "invalid_address": "Ev ağınızdaki bir adres yazın, örneğin 192.168.1.50.",
       "own_address": "Bu, Home Assistant'ın kendi adresi. Cosa'nın adresini yazın ya da alanı boş bırakın.",
       "address_in_other_entry": "Bu adres başka bir COSA Termostat kaydında yazılı. Her Cosa için tek kayıt olur; adresi kontrol edin.",
-      "port_busy": "Yerel ad ya da saat hizmetinin portunu bu adreste başka bir program kullanıyor. O programı durdurun ya da hizmeti **Yapılandır → Yerel ad ve saat hizmeti** altında kapatın.",
+      "port_busy": "Bu adreste yerel ad hizmetinin (53) veya saat hizmetinin (80) portu açılamıyor. İlgili isteğe bağlı hizmeti **Yapılandır → Yerel ad ve saat hizmeti** altında kapatıp tekrar deneyin. Home Assistant'ın web arayüzünü durdurmanız gerekmez.",
       "address_not_on_host": "Bu adres Home Assistant'ın çalıştığı makineye ait değil. Doğru adresi Ayarlar → Sistem → Ağ sayfasında görebilirsiniz.",
       "address_check_failed": "Home Assistant bu adresi kontrol edemedi. Adresi kontrol edip tekrar deneyin.",
       "mqtt_port_busy": "Cosa'nın bağlandığı 8883 numaralı portu bu adreste başka bir program kullanıyor; çoğu zaman bu, Mosquitto eklentisidir. O programı kapatın ya da portunu değiştirin.",
@@ -161,27 +170,37 @@
           "password": "Wi-Fi şifresi",
           "open_network": "Ağımın şifresi yok",
           "bssid": "Modemin Wi-Fi adresi (BSSID)",
-          "confirm": "Cosa'nın ışığı hızlı yanıp sönüyor"
+          "confirm": "Cosa'nın ışığı hızlı yanıp sönüyor",
+          "options_action": "İşlem"
         },
         "data_description": {
           "ssid": "Cosa yalnız 2,4 GHz ağlara bağlanır. Büyük ve küçük harflere dikkat edin.",
           "password": "Bir kez kullanılır, saklanmaz.",
           "open_network": "Yalnız Wi-Fi ağınız şifresizse işaretleyin.",
-          "bssid": "aa:bb:cc:dd:ee:ff biçiminde 12 haneli bir adrestir. Listede ağınız varsa onu seçin. Yoksa modemin arayüzünde 2,4 GHz kablosuz ağ sayfasına bakın ya da o ağa bağlı bir Windows bilgisayarda Komut İstemi'ne netsh wlan show interfaces yazın; BSSID satırında yazar."
+          "bssid": "aa:bb:cc:dd:ee:ff biçiminde 12 haneli bir adrestir. Listede ağınız varsa onu seçin. Yoksa modemin arayüzünde 2,4 GHz kablosuz ağ sayfasına bakın ya da o ağa bağlı bir Windows bilgisayarda Komut İstemi'ne netsh wlan show interfaces yazın; BSSID satırında yazar.",
+          "options_action": "Ana menüye dönmek için Geri'yi seçin ve Gönder'e basın. Bu sayfadaki değişiklikler kaydedilmez."
         }
       },
       "pair": {
         "title": "Cosa'nın bağlanmasına izin ver",
         "description": "Cosa'nın kaydedilmiş adresinden yapacağı bir sonraki bağlantı 10 dakika boyunca kabul edilir. Kontrol ünitesinin elektriğini kesip vermek bağlantıyı hızlandırır.\n\nBu sürede bağlanan olmazsa eski bağlantı bilgisi geçerli kalır.",
         "data": {
-          "confirm": "10 dakika boyunca izin ver"
+          "confirm": "10 dakika boyunca izin ver",
+          "options_action": "İşlem"
+        },
+        "data_description": {
+          "options_action": "Ana menüye dönmek için Geri'yi seçin ve Gönder'e basın. Bu sayfadaki değişiklikler kaydedilmez."
         }
       },
       "pair_unbound": {
         "title": "Cosa'nın bağlanmasına izin ver",
         "description": "Cosa'nın IP adresi kayıtlı değil. Bu yüzden 10 dakika boyunca bu kayda bağlanan ilk cihaz Cosa'nız sayılır. Yalnız kendi Cosa'nızın kabul edilmesi için önce **Yerel ad ve saat hizmeti** sayfasında IP adresini yazmanız önerilir.\n\nKontrol ünitesinin elektriğini kesip vermek bağlantıyı hızlandırır. Bu sürede bağlanan olmazsa eski bağlantı bilgisi geçerli kalır.",
         "data": {
-          "confirm": "10 dakika boyunca bağlanan ilk cihaza güven"
+          "confirm": "10 dakika boyunca bağlanan ilk cihaza güven",
+          "options_action": "İşlem"
+        },
+        "data_description": {
+          "options_action": "Ana menüye dönmek için Geri'yi seçin ve Gönder'e basın. Bu sayfadaki değişiklikler kaydedilmez."
         }
       },
       "not_connected": {
@@ -190,21 +209,24 @@
         "menu_options": {
           "native": "Cosa'ya Wi-Fi bilgilerini gönder",
           "pair": "Cosa'nın bağlanmasına izin ver",
-          "connect_later": "Daha sonra yapacağım"
+          "connect_later": "Daha sonra yapacağım",
+          "back": "Ana menüye geri dön"
         }
       },
       "services": {
         "title": "Yerel ad ve saat hizmeti",
-        "description": "Bu iki hizmet yalnız Cosa'nın internetini kapattıysanız ve modeminiz ad sorularını Home Assistant'a yönlendiriyorsa gerekir. Emin değilseniz ikisini de kapalı bırakın.",
+        "description": "Bu iki hizmet isteğe bağlıdır. İnternet erişimini kapatsanız da termostat kendi saatini kullanabilir. Yerel saat hizmeti 80 numaralı portun boş olmasını gerektirir; Home Assistant'ın web arayüzüyle aynı portu paylaşamaz. Açacaksanız yalnız Cosa'nın IP adresine izin verin. Emin değilseniz iki hizmeti de kapalı bırakın.",
         "data": {
           "device_ip": "Cosa'nın IP adresi (isteğe bağlı)",
           "dns": "Yerel ad hizmeti (DNS, port 53)",
-          "clock": "Yerel saat hizmeti (port 80)"
+          "clock": "Yerel saat hizmeti (port 80)",
+          "options_action": "İşlem"
         },
         "data_description": {
           "device_ip": "Yazarsanız bağlantıyı ve bu hizmetleri yalnız bu cihaz kullanabilir. Boş bırakırsanız hizmetler ev ağınızdaki her cihaza yanıt verir. Zaten bağlı olan Cosa iki durumda da bağlı kalır.",
           "dns": "Yalnız Cosa'nın kullandığı adları yanıtlar; başka hiçbir soruyu iletmez.",
-          "clock": "Cosa'ya Home Assistant'ın saatini bildirir."
+          "clock": "Cosa'ya Home Assistant'ın saatini bildirir.",
+          "options_action": "Ana menüye dönmek için Geri'yi seçin ve Gönder'e basın. Bu sayfadaki değişiklikler kaydedilmez."
         }
       },
       "control": {
@@ -212,21 +234,25 @@
         "description": "İkisi de isteğe bağlıdır ve yalnız Home Assistant çalışırken işler.",
         "data": {
           "manual_guard": "Elektrik kesilince manuel moda geri dön",
-          "ha_schedule": "Haftalık programı Home Assistant yürütsün"
+          "ha_schedule": "Haftalık programı Home Assistant yürütsün",
+          "options_action": "İşlem"
         },
         "data_description": {
           "manual_guard": "Bazı kesintilerden sonra Cosa kendi istasyon moduna geçer. Açıksa Home Assistant onu son manuel ayara geri getirir.",
-          "ha_schedule": "Cosa'nın saati yanlış gidiyorsa açın: program Home Assistant'ın saatine göre uygulanır. Yukarıdaki korumayı da içerir."
+          "ha_schedule": "Cosa'nın saati yanlış gidiyorsa açın: program Home Assistant'ın saatine göre uygulanır. Yukarıdaki korumayı da içerir.",
+          "options_action": "Ana menüye dönmek için Geri'yi seçin ve Gönder'e basın. Bu sayfadaki değişiklikler kaydedilmez."
         }
       },
       "outdoor": {
         "title": "Dış sıcaklık kaynağı",
         "description": "Petek suyu önerisi ve verimlilik hesabı dış sıcaklığı kullanır. Kaynak yalnız okunur; kombide hiçbir şey değişmez.\n\nŞu anda kullanılan: {source}",
         "data": {
-          "outdoor_entity": "Dış sıcaklık kaynağı (isteğe bağlı)"
+          "outdoor_entity": "Dış sıcaklık kaynağı (isteğe bağlı)",
+          "options_action": "İşlem"
         },
         "data_description": {
-          "outdoor_entity": "Bir hava durumu ya da dış sıcaklık sensörü. Boş bırakırsanız ve Home Assistant'ta tek bir hava durumu varsa o kullanılır. Hiç yoksa ya da birden fazla varsa buradan seçin; yoksa bu hesaplar yapılamaz."
+          "outdoor_entity": "Bir hava durumu ya da dış sıcaklık sensörü. Boş bırakırsanız ve Home Assistant'ta tek bir hava durumu varsa o kullanılır. Hiç yoksa ya da birden fazla varsa buradan seçin; yoksa bu hesaplar yapılamaz.",
+          "options_action": "Ana menüye dönmek için Geri'yi seçin ve Gönder'e basın. Bu sayfadaki değişiklikler kaydedilmez."
         }
       },
       "gas": {
@@ -236,13 +262,17 @@
           "gas_enabled": "Gaz verisini kullan",
           "gas_statistic": "Gaz kaynağı (isteğe bağlı)",
           "gas_dates": "Fatura kaydının tarihi neyi gösterir?",
-          "gas_kwh_per_m3": "1 m³ gazın enerjisi"
+          "gas_kwh_per_m3": "1 m³ gazın enerjisi",
+          "gas_companion_statistic": "Aynı gaza ait ikinci istatistik (isteğe bağlı)",
+          "options_action": "İşlem"
         },
         "data_description": {
           "gas_enabled": "Kapatırsanız ısı karnesi yalnız Cosa kayıtlarıyla hesaplanır.",
           "gas_statistic": "Enerji sayfasındaki gaz kaynakları. Tek kaynak varsa boş bıraksanız da o kullanılır. Listede yoksa önce **Ayarlar → Panolar → Enerji → Gaz tüketimi** bölümüne ekleyin.",
           "gas_dates": "Yalnız elle girilen faturalar için. Panelde faturaların tarihleri yanlış görünüyorsa değiştirin.",
-          "gas_kwh_per_m3": "m³ ile kWh arasında çevirmek için. Türkiye için 10,64 uygundur; faturanızda başka bir değer varsa onu yazın."
+          "gas_kwh_per_m3": "Yalnız iki ölçümden biri eksikse m³ ile kWh arasında çevirmek için. Türkiye için 10,64 uygundur; faturanızda başka bir değer varsa onu yazın.",
+          "gas_companion_statistic": "Ana kaynak kWh ise aynı tüketimin m³ kaydını, m³ ise kWh kaydını seçin. Enerji panosuna ikinci kaynak eklemeyin. Seçilen istatistiğin aynı gaz tüketimini ve tarihleri gösterdiğinden emin olun.",
+          "options_action": "Ana menüye dönmek için Geri'yi seçin ve Gönder'e basın. Bu sayfadaki değişiklikler kaydedilmez."
         }
       },
       "flow": {
@@ -253,14 +283,16 @@
           "flow_min_flow": "En düşük su sıcaklığı",
           "flow_max_flow": "En yüksek su sıcaklığı",
           "flow_learn": "Öneri zamanla evinize göre ayarlansın",
-          "flow_output_entity": "Kombinin su sıcaklığı varlığı (isteğe bağlı)"
+          "flow_output_entity": "Kombinin su sıcaklığı varlığı (isteğe bağlı)",
+          "options_action": "İşlem"
         },
         "data_description": {
           "flow_emitter": "Peteklerde ve yerden ısıtmada su sıcaklığı farklı hesaplanır.",
           "flow_min_flow": "20 ile 60 °C arası. Açma kapama ile çalışan kombide 38 °C önerilir.",
           "flow_max_flow": "30 ile 80 °C arası. Yerden ısıtmada 45 °C üzerine çıkılmaz.",
           "flow_learn": "Oda sık sık soğuk ya da fazla sıcak kalırsa öneri yavaş yavaş değişir.",
-          "flow_output_entity": "Yalnız kombiniz Home Assistant'a ayrıca bağlıysa (ör. OpenTherm) seçin: öneri bu varlığa kendiliğinden yazılır."
+          "flow_output_entity": "Yalnız kombiniz Home Assistant'a ayrıca bağlıysa (ör. OpenTherm) seçin: öneri bu varlığa kendiliğinden yazılır.",
+          "options_action": "Ana menüye dönmek için Geri'yi seçin ve Gönder'e basın. Bu sayfadaki değişiklikler kaydedilmez."
         },
         "sections": {
           "flow_advanced": {
@@ -297,11 +329,14 @@
         "data": {
           "history_enabled": "İstatistik topla",
           "history_outdoor": "Dış sıcaklığı da kaydet",
-          "history_minutes": "Kayıt aralığı",
-          "history_days": "Saklama süresi"
+          "history_minutes": "Diske yazma aralığı",
+          "history_days": "Saklama süresi",
+          "options_action": "İşlem"
         },
         "data_description": {
-          "history_days": "Süreyi kısaltırsanız eski kayıtlar silinir; silinecek kayıt varsa önce size sorulur."
+          "history_minutes": "Ölçüm sıklığını değiştirmez; gözlemler sürekli bellekte birikir. Bu süre yalnız diske yazma aralığıdır. Ani elektrik kesintisinde normal koşullarda son başarılı yazımdan beri biriken ölçümler (yaklaşık bu süre) kaybolabilir. Disk hatası veya gecikme varsa kayıp daha fazla olabilir. Normal kapanışta bekleyen kayıtlar yazılır.",
+          "history_days": "Süreyi kısaltırsanız eski kayıtlar silinir; silinecek kayıt varsa önce size sorulur.",
+          "options_action": "Ana menüye dönmek için Geri'yi seçin ve Gönder'e basın. Bu sayfadaki değişiklikler kaydedilmez."
         }
       },
       "history_confirm": {
@@ -309,7 +344,8 @@
         "description": "{date} öncesindeki bütün istatistik kayıtları silinir. Bu işlem geri alınamaz. Saklamak isterseniz önce panelin İstatistik sekmesinden CSV olarak indirin.\n\nHenüz hiçbir şey değişmedi. Bu pencereyi kapatırsanız her şey olduğu gibi kalır.",
         "menu_options": {
           "history_apply": "Kaydet ve eski kayıtları sil",
-          "history": "Silmeden geri dön"
+          "history": "Silmeden geri dön",
+          "back": "Değişiklikleri at ve ana menüye dön"
         }
       }
     },
@@ -322,7 +358,8 @@
       "invalid_address": "Ev ağınızdaki bir adres yazın, örneğin 192.168.1.50.",
       "own_address": "Bu, Home Assistant'ın kendi adresi. Cosa'nın adresini yazın ya da alanı boş bırakın.",
       "address_in_other_entry": "Bu adres başka bir COSA Termostat kaydında yazılı. Her Cosa için tek kayıt olur; adresi kontrol edin.",
-      "port_busy": "Bu portu başka bir program kullanıyor; 80 için bir web sunucusu, 53 için AdGuard ya da Pi-hole olabilir. Bu hizmeti kapalı bırakın ya da önce o programı durdurun.",
+      "dns_port_unavailable": "Bu adreste 53 numaralı port açılamıyor. AdGuard Home veya Pi-hole kullanıyorsanız yerel ad hizmetini kapalı bırakın; gerekirse yalnız Cosa'ya özel bir ad kaydı kullanın.",
+      "clock_port_unavailable": "Bu adreste 80 numaralı port açılamıyor. Home Assistant web arayüzü bu portu kullanıyor olabilir. Saat hizmetini kapalı bırakın; termostatın kendi saatini veya Haftalık program ve manuel mod ayarını kullanın.",
       "invalid_wifi": "Wi-Fi adını yazın. Ad en fazla 32 karakter olabilir; Türkçe harfler iki karakter sayılır.",
       "invalid_wifi_password": "Wi-Fi şifresi en fazla 64 karakter olabilir. Şifreyi yeniden yazın.",
       "retype_password": "Şifreyi yeniden yazın; güvenlik için saklanmadı.",
@@ -350,7 +387,8 @@
       "flow_outdoor_too_high": "İleri ayarlar: Bu değerlerle hesap yapılamıyor. En soğuk gün için daha düşük bir sıcaklık yazın ya da güneş, insan ve cihazların ısısını azaltın.",
       "invalid_hand_range": "En düşük ve en yüksek sıcaklık arasında, 30 ile 80 °C içinde en az bir tam derece olmalıdır. Yerden ısıtmada üst sınır 45 °C'dir.",
       "invalid_flow_output": "Bu varlık kullanılamıyor. Kombinize ait, °C gösteren ve sınırları yukarıdaki sıcaklıklarla örtüşen bir varlık seçin.",
-      "own_outdoor_source": "Bu değer Cosa'nın kendisinden geliyor, dış sıcaklık değildir. Bir hava durumu ya da dışarıdaki bir sensörü seçin."
+      "own_outdoor_source": "Bu değer Cosa'nın kendisinden geliyor, dış sıcaklık değildir. Bir hava durumu ya da dışarıdaki bir sensörü seçin.",
+      "invalid_gas_companion": "Ana gaz kaynağıyla aynı tüketimi gösteren, diğer birime (m³ veya kWh) ait toplamlı bir istatistik seçin."
     },
     "abort": {
       "entry_unavailable": "COSA Termostat şu anda çalışmıyor. Ayarlar → Onarımlar sayfasında bir bildirim olup olmadığına bakın, sonra COSA Termostat’ı yeniden yükleyin.",
@@ -406,6 +444,21 @@
       },
       "flow_temperature": {
         "name": "Önerilen petek suyu sıcaklığı"
+      },
+      "heating_today": {
+        "name": "Bugünkü ısıtma talep süresi"
+      },
+      "heating_month": {
+        "name": "Bu ayki ısıtma talep süresi"
+      },
+      "room_mean_24h": {
+        "name": "Son 24 saat ortalama oda sıcaklığı"
+      },
+      "heating_starts_today": {
+        "name": "Bugünkü ısıtma talebi başlangıç sayısı"
+      },
+      "heating_cycle_today": {
+        "name": "Bugünkü ortalama ısıtma talebi çevrim süresi"
       }
     },
     "binary_sensor": {
@@ -498,7 +551,7 @@
     },
     "service_port_busy": {
       "title": "Cosa'nın yerel hizmeti çalışmıyor (port {ports})",
-      "description": "Bu portu başka bir program kullanıyor: {ports}. 80 numarayı bir web sunucusu, 53 numarayı AdGuard ya da Pi-hole kullanıyor olabilir. Termostatınız çalışmaya devam eder, ama Cosa bu hizmeti kullanamaz.\n\nO programı durdurun ya da Ayarlar → Cihazlar ve hizmetler → COSA Termostat → Yapılandır → **Yerel ad ve saat hizmeti** sayfasında hizmeti kapatın. Bildirim, COSA Termostat yeniden yüklenince kalkar."
+      "description": "Yerel hizmetlerden biri portu açamadı: {ports}. 80 numarayı Home Assistant'ın web arayüzü, 53 numarayı AdGuard Home veya Pi-hole kullanıyor olabilir. Termostatınız çalışmaya devam eder.\n\nYapılandır → Yerel ad ve saat hizmeti sayfasında ilgili isteğe bağlı hizmeti kapatın. Saat için termostatın kendi saatini kullanabilir veya haftalık programı Home Assistant'ın yürütmesini seçebilirsiniz. Home Assistant yeniden yüklenince bildirim kalkar."
     },
     "listen_address_unavailable": {
       "title": "Home Assistant'ın adresi değişmiş, Cosa bağlanamıyor",
@@ -593,6 +646,12 @@
         "auto": "Kendiliğinden anlaşılsın (önerilir)",
         "end": "Dönemin sonunu (sayaç okuma günü)",
         "start": "Dönemin başını"
+      }
+    },
+    "options_action": {
+      "options": {
+        "apply": "Devam et / Kaydet",
+        "back": "Geri (değişiklikleri at)"
       }
     }
   },

@@ -132,9 +132,9 @@ def _service_errors(status: dict, dns: bool, clock: bool) -> dict:
     """Field errors for enabled DNS/clock helpers whose port is taken."""
     errors = {}
     if dns and (status.get('dns_udp') != 'available' or status.get('dns_tcp') != 'available'):
-        errors['dns'] = 'port_busy'
+        errors['dns'] = 'dns_port_unavailable'
     if clock and status.get('clock') != 'available':
-        errors['clock'] = 'port_busy'
+        errors['clock'] = 'clock_port_unavailable'
     return errors
 
 
@@ -220,7 +220,16 @@ class CosaTermostatConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(self, user_input=None):
         """First step: a menu with translated labels instead of raw kind codes."""
-        return self.async_show_menu(step_id='user', menu_options=['fresh', DEMO, 'network_check'])
+        options = ['fresh', DEMO, 'network_check']
+        # Only inspect HA's entry metadata. Never open the old private store or
+        # try to impersonate a paired device by generating a replacement identity.
+        if any(entry.data.get('kind') != DEMO for entry in self.hass.config_entries.async_entries('cosa_local')):
+            options.insert(0, 'legacy_setup')
+        return self.async_show_menu(step_id='user', menu_options=options)
+
+    async def async_step_legacy_setup(self, user_input=None):
+        """Read-only guidance: the old integration must remain recoverable."""
+        return self.async_show_menu(step_id='legacy_setup', menu_options=['user', 'network_check'])
 
     async def async_step_simulation(self, user_input=None):
         await self.async_set_unique_id(DEMO)
@@ -503,6 +512,40 @@ class CosaTermostatOptionsFlow(config_entries.OptionsFlow):
             runtime.backend.close_pairing()
             runtime.refresh()
 
+    @staticmethod
+    def _going_back(user_input) -> bool:
+        """Remove the navigation-only field before the settings are processed."""
+        return user_input is not None and user_input.pop('options_action', 'apply') == 'back'
+
+    def _show_options_form(self, *, data_schema, **kwargs):
+        """HA dialogs expose one submit action; use a native choice to go back."""
+        return self.async_show_form(
+            data_schema=vol.Schema(
+                {
+                    **data_schema.schema,
+                    vol.Optional('options_action', default='apply'): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=['apply', 'back'],
+                            translation_key='options_action',
+                            mode=selector.SelectSelectorMode.LIST,
+                        )
+                    ),
+                }
+            ),
+            **kwargs,
+        )
+
+    async def async_step_back(self, user_input=None):
+        """Discard unsubmitted values and return to the current status menu."""
+        self._history = self._history_cutoff = None
+        self._wifi_typed = {}
+        self._wifi_error = {}
+        # Apply the same pairing cleanup as closing the dialog. Do not undo
+        # an already sent Wi-Fi configuration or interrupt background work.
+        self.async_remove()
+        self._pairing_runtime = None
+        return await self.async_step_init()
+
     # ---- first page ----
 
     async def async_step_init(self, user_input=None):
@@ -559,6 +602,8 @@ class CosaTermostatOptionsFlow(config_entries.OptionsFlow):
         return self.async_abort(reason='connect_later')
 
     async def async_step_pair(self, user_input=None):
+        if self._going_back(user_input):
+            return await self.async_step_back()
         runtime = self._loaded_runtime()
         if runtime is None:
             return self.async_abort(reason='entry_unavailable')
@@ -573,7 +618,7 @@ class CosaTermostatOptionsFlow(config_entries.OptionsFlow):
                 self._wait_seconds = PAIRING_WAIT_SECONDS
                 return await self.async_step_wait_pairing()
             errors['base'] = 'acknowledge_required'
-        return self.async_show_form(
+        return self._show_options_form(
             step_id=step_id, errors=errors, data_schema=vol.Schema({vol.Required('confirm', default=False): bool})
         )
 
@@ -607,10 +652,12 @@ class CosaTermostatOptionsFlow(config_entries.OptionsFlow):
         return await self.async_step_not_connected()
 
     async def async_step_not_connected(self, user_input=None):
-        return self.async_show_menu(step_id='not_connected', menu_options=['native', 'pair', 'connect_later'])
+        return self.async_show_menu(step_id='not_connected', menu_options=['native', 'pair', 'connect_later', 'back'])
 
     async def async_step_native(self, user_input=None):
         """Wi-Fi setup: hand the device the network and this Home Assistant's address."""
+        if self._going_back(user_input):
+            return await self.async_step_back()
         if self._task is None:
             # Reloading the page leaves the sending behind: show that one again.
             self._task = _wifi_tasks(self.hass).get(self.config_entry.entry_id)
@@ -685,15 +732,15 @@ class CosaTermostatOptionsFlow(config_entries.OptionsFlow):
                 )
             )
         typed = self._wifi_typed
-        return self.async_show_form(
+        return self._show_options_form(
             step_id='native',
             errors=errors,
             data_schema=vol.Schema(
                 {
-                    vol.Required('ssid', default=typed.get('ssid', '')): str,
+                    vol.Optional('ssid', default=typed.get('ssid', '')): str,
                     vol.Optional('password', default=''): _PASSWORD_SELECTOR,
                     vol.Required('open_network', default=typed.get('open_network', False)): bool,
-                    vol.Required('bssid', default=typed.get('bssid', '')): bssid,
+                    vol.Optional('bssid', default=typed.get('bssid', '')): bssid,
                     vol.Required('confirm', default=False): bool,
                 }
             ),
@@ -710,6 +757,8 @@ class CosaTermostatOptionsFlow(config_entries.OptionsFlow):
     # ---- local DNS and clock ----
 
     async def async_step_services(self, user_input=None):
+        if self._going_back(user_input):
+            return await self.async_step_back()
         runtime = self._loaded_runtime()
         if runtime is None:
             return self.async_abort(reason='entry_unavailable')
@@ -733,7 +782,7 @@ class CosaTermostatOptionsFlow(config_entries.OptionsFlow):
                 # control settings, only the device profile changed here.
                 return self.async_create_entry(data=dict(self.config_entry.options))
         shown = user_input or {'device_ip': (old['clients'] or [''])[0], 'dns': old['dns'], 'clock': old['clock']}
-        return self.async_show_form(
+        return self._show_options_form(
             step_id='services',
             errors=errors,
             data_schema=vol.Schema(
@@ -765,6 +814,8 @@ class CosaTermostatOptionsFlow(config_entries.OptionsFlow):
     # ---- statistics ----
 
     async def async_step_history(self, user_input=None):
+        if self._going_back(user_input):
+            return await self.async_step_back()
         options = {**self.config_entry.options, **(self._history or {})}
         if user_input is not None:
             self._history = _history_options(user_input)
@@ -772,7 +823,7 @@ class CosaTermostatOptionsFlow(config_entries.OptionsFlow):
             if self._history_cutoff is not None:
                 return await self.async_step_history_confirm()
             return await self.async_step_history_apply()
-        return self.async_show_form(
+        return self._show_options_form(
             step_id='history',
             data_schema=vol.Schema(
                 {
@@ -806,7 +857,7 @@ class CosaTermostatOptionsFlow(config_entries.OptionsFlow):
         """Shorter retention deletes records: nothing is saved before a yes."""
         return self.async_show_menu(
             step_id='history_confirm',
-            menu_options=['history_apply', 'history'],
+            menu_options=['history_apply', 'history', 'back'],
             description_placeholders={'date': self._history_cutoff.strftime('%Y-%m-%d %H:%M')},
         )
 
@@ -817,12 +868,14 @@ class CosaTermostatOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_control(self, user_input=None):
         """HA-side control authority (opt-in). Takes effect without a reload."""
+        if self._going_back(user_input):
+            return await self.async_step_back()
         options = dict(self.config_entry.options)
         if user_input is not None:
             options['manual_guard'] = bool(user_input.get('manual_guard'))
             options['ha_schedule'] = bool(user_input.get('ha_schedule'))
             return self.async_create_entry(data=options)
-        return self.async_show_form(
+        return self._show_options_form(
             step_id='control',
             data_schema=vol.Schema(
                 {
@@ -834,6 +887,8 @@ class CosaTermostatOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_outdoor(self, user_input=None):
         """Where the outdoor temperature comes from (efficiency and flow recommendation; read only)."""
+        if self._going_back(user_input):
+            return await self.async_step_back()
         options = dict(self.config_entry.options)
         shown = options if user_input is None else user_input
         errors = {} if user_input is None else outdoor_choice.errors(self.hass, user_input.get('outdoor_entity'))
@@ -842,7 +897,7 @@ class CosaTermostatOptionsFlow(config_entries.OptionsFlow):
             if user_input.get('outdoor_entity'):
                 options['outdoor_entity'] = user_input['outdoor_entity']
             return self.async_create_entry(data=options)
-        return self.async_show_form(
+        return self._show_options_form(
             step_id='outdoor',
             errors=errors,
             description_placeholders={'source': outdoor_choice.in_use(self.hass, options.get('outdoor_entity'))},
@@ -857,17 +912,24 @@ class CosaTermostatOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_gas(self, user_input=None):
         """Where the gas use comes from: the Energy page of Home Assistant (read only)."""
+        if self._going_back(user_input):
+            return await self.async_step_back()
         options = dict(self.config_entry.options)
-        if user_input is not None:
-            return self.async_create_entry(data=gas_ha.merged(options, user_input))
-        return self.async_show_form(
+        shown = options if user_input is None else gas_ha.merged(options, user_input)
+        errors = {} if user_input is None else await gas_ha.errors(self.hass, shown)
+        if user_input is not None and not errors:
+            return self.async_create_entry(data=shown)
+        return self._show_options_form(
             step_id='gas',
+            errors=errors,
             description_placeholders={'source': await gas_ha.in_use(self.hass, options)},
-            data_schema=await gas_ha.form(self.hass, options),
+            data_schema=await gas_ha.form(self.hass, shown),
         )
 
     async def async_step_flow(self, user_input=None):
         """Boiler flow temperature curve and optional output entity."""
+        if self._going_back(user_input):
+            return await self.async_step_back()
         excluded = outdoor_choice.own_entities(self.hass, 'number')
         options = dict(self.config_entry.options)
         errors, limits, values = {}, {}, options
@@ -880,7 +942,7 @@ class CosaTermostatOptionsFlow(config_entries.OptionsFlow):
                     options.pop(key, None)
                 options.update({key: value for key, value in values.items() if value not in (None, '')})
                 return self.async_create_entry(data=options)
-        return self.async_show_form(
+        return self._show_options_form(
             step_id='flow',
             errors=errors,
             description_placeholders=limits,

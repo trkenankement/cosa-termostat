@@ -86,6 +86,32 @@ async def running_entry(hass, **options):
     return entry
 
 
+@pytest.mark.parametrize('disabled', [None, config_entries.ConfigEntryDisabler.USER])
+async def test_legacy_setup_is_read_only(hass, disabled):
+    """Legacy physical entry remains intact; advice creates no replacement entry or private store."""
+    from pathlib import Path
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    legacy = MockConfigEntry(
+        domain='cosa_local',
+        data={'kind': 'physical', 'format': 3, 'storage': 'synthetic-fixture'},
+        unique_id='synthetic-device',
+        disabled_by=disabled,
+    )
+    legacy.add_to_hass(hass)
+    flows = hass.config_entries.flow
+    menu = await flows.async_init(DOMAIN, context={'source': config_entries.SOURCE_USER})
+    assert 'legacy_setup' in menu['menu_options']
+    result = await flows.async_configure(menu['flow_id'], {'next_step_id': 'legacy_setup'})
+    assert result['type'] is FlowResultType.MENU
+    assert result['menu_options'] == ['user', 'network_check']
+    assert hass.config_entries.async_entries(DOMAIN) == []
+    assert hass.config_entries.async_entries('cosa_local') == [legacy]
+    assert legacy.disabled_by == disabled
+    assert legacy.data['storage'] == 'synthetic-fixture'
+    assert not (Path(hass.config.config_dir) / '.storage' / DOMAIN).exists()
+
+
 # ---- the Home Assistant time zone -----------------------------------------
 
 
@@ -153,15 +179,34 @@ async def test_services_refuse_the_address_of_another_entry_only_when_it_is_new(
     assert result['type'] is FlowResultType.CREATE_ENTRY
 
 
-async def test_services_refuse_a_port_that_another_program_uses(hass, ports):
+@pytest.mark.parametrize(
+    ('busy', 'expected', 'retry_dns', 'retry_clock'),
+    [
+        ({'dns_udp': 'in_use'}, {'dns': 'dns_port_unavailable'}, False, True),
+        ({'dns_tcp': 'in_use'}, {'dns': 'dns_port_unavailable'}, False, True),
+        ({'clock': 'in_use'}, {'clock': 'clock_port_unavailable'}, True, False),
+        (
+            {'dns_tcp': 'in_use', 'clock': 'in_use'},
+            {'dns': 'dns_port_unavailable', 'clock': 'clock_port_unavailable'},
+            False,
+            False,
+        ),
+    ],
+)
+async def test_services_refuse_a_port_that_another_program_uses(hass, ports, busy, expected, retry_dns, retry_clock):
     entry = await running_entry(hass)
-    ports.update(dns_tcp='in_use', clock='in_use')
+    store = entry.runtime_data.device_store
+    before = await hass.async_add_executor_job(store.load)
+    ports.update(busy)
     options = hass.config_entries.options
     form = await open_options(hass, entry, 'services')
     result = await options.async_configure(form['flow_id'], {'device_ip': COSA, 'dns': True, 'clock': True})
-    assert result['errors'] == {'dns': 'port_busy', 'clock': 'port_busy'}
-    result = await options.async_configure(form['flow_id'], {'device_ip': COSA, 'dns': False, 'clock': False})
+    assert result['errors'] == expected
+    assert (await hass.async_add_executor_job(store.load)) == before
+    result = await options.async_configure(form['flow_id'], {'device_ip': COSA, 'dns': retry_dns, 'clock': retry_clock})
     assert result['type'] is FlowResultType.CREATE_ENTRY
+    profile = await hass.async_add_executor_job(store.load)
+    assert profile['services'] == {'clients': [COSA], 'dns': retry_dns, 'clock': retry_clock}
 
 
 async def test_second_device_needs_its_own_home_assistant_address(hass, ports):
@@ -372,6 +417,7 @@ async def test_failed_wifi_setup_keeps_what_was_typed(hass, ports):
             'open_network': False,
             'bssid': '00:11:22:33:44:55',
             'confirm': False,
+            'options_action': 'apply',
         }
 
 
@@ -801,3 +847,27 @@ async def test_damaged_files_end_the_dialog_with_the_reason(hass, ports, monkeyp
         monkeypatch.setattr(store, broken, failing(StoreError('damaged')))
         result = await open_options(hass, entry, step)
     assert result['type'] is FlowResultType.ABORT and result['reason'] == 'storage_error'
+
+
+async def test_back_from_history_confirmation_drops_pending_retention(hass, ports):
+    """Back must not save a shorter retention period or carry it on reopening."""
+    entry = await running_entry(hass, history_minutes=30)
+    form = await open_options(hass, entry, 'history')
+    values = {
+        'history_enabled': True,
+        'history_outdoor': True,
+        'history_minutes': '60',
+        'history_days': '7',
+    }
+    # The stand-in has no readable statistics, so the flow asks before deleting anything.
+    options = hass.config_entries.options
+    confirmation = await options.async_configure(form['flow_id'], values)
+    assert confirmation['type'] is FlowResultType.MENU and confirmation['step_id'] == 'history_confirm'
+    assert 'back' in confirmation['menu_options']
+    menu = await options.async_configure(confirmation['flow_id'], {'next_step_id': 'back'})
+    assert menu['type'] is FlowResultType.MENU and menu['step_id'] == 'init_waiting'
+    assert entry.options == {'history_minutes': 30}
+    again = await options.async_configure(menu['flow_id'], {'next_step_id': 'history'})
+    assert shown(again)['history_days'] == '36500'
+    assert shown(again)['history_minutes'] == '30'
+    options.async_abort(again['flow_id'])

@@ -37,6 +37,30 @@ class StatisticsTests(unittest.TestCase):
         self.assertEqual(result['heat'], 76)
         self.assertIsNone(result['cycle'])
 
+    def test_calendar_ranges_group_correctly_when_only_one_day_has_elapsed(self):
+        zone = 'Europe/Istanbul'
+        now = datetime(2027, 2, 1, 13, tzinfo=ZoneInfo(zone)).timestamp()
+        old = datetime(2026, 6, 12, 10, tzinfo=ZoneInfo(zone)).timestamp()
+        current = now - 3600
+        s = LocalStatistics(now=now)
+        sample = [0.0] * SIZE
+        sample[0], sample[1], sample[4], sample[5] = 3600, 1800, 3600 * 21, 3600 * 22
+        s.hours = {old: sample.copy(), current: sample.copy()}
+        for days in ('calendar_week', 'calendar_month'):
+            answer = s.summary(days, 0.5, zone, now, start='2027-02-01', end='2027-02-01')
+            self.assertEqual([(point['label'], point['seconds']) for point in answer['series']], [('2027-02-01', 1800)])
+        answer = s.summary('calendar_year', 0.5, zone, now, start='2026-01-01', end='2026-12-31')
+        self.assertEqual([(point['label'], point['seconds']) for point in answer['series']], [('2026-06', 1800)])
+        self.assertEqual(answer['heat'], 1800)
+        self.assertEqual(answer['without_records'], [f'2026-{m:02d}' for m in range(1, 13) if m != 6])
+        for days, start, end in (
+            ('calendar_week', '2027-01-31', '2027-02-01'),
+            ('calendar_month', '2027-02-01', '2027-02-28'),
+            ('calendar_year', '2026-01-01', '2026-11-30'),
+        ):
+            with self.subTest(days=days), self.assertRaises(ValueError):
+                s.summary(days, 0.5, zone, now, start=start, end=end)
+
     def test_cycle_sample_and_duration_guards(self):
         s = self.stats
         for i in range(3):

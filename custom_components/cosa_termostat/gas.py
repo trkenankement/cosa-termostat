@@ -7,6 +7,7 @@ periods with a first day, the day after the last one, the gas and its cost.
 from __future__ import annotations
 
 from datetime import date, timedelta
+import math
 from statistics import median
 from typing import NamedTuple
 
@@ -25,6 +26,7 @@ class Period(NamedTuple):
     m3: float
     kwh: float
     cost: float | None
+    exact: bool = False  # both volume and energy were recorded, not inferred
 
     @property
     def days(self) -> int:
@@ -99,3 +101,104 @@ def periods(daily, costs, is_volume: bool, factor: float, today: date, dates='au
         for month, (amount, cost) in months.items()
         if max(month, begin) < min(_month_after(month), today)
     ]
+
+
+def _valid_days(daily) -> dict[date, float]:
+    """Keep observed zeroes (coverage), but not a missing or damaged reading."""
+    return {
+        day: amount
+        for day, amount in daily.items()
+        if type(amount) in (float, int) and math.isfinite(amount) and amount >= 0
+    }
+
+
+def _both(amount, companion, is_volume, factor):
+    """Amounts in base units; infer only the missing side, never add the two."""
+    if amount > 0 and companion > 0:
+        m3, kwh = (amount, companion) if is_volume else (companion, amount)
+        return m3, kwh, True
+    if amount > 0:
+        m3, kwh = (amount, amount * factor) if is_volume else (amount / factor, amount)
+    else:
+        m3, kwh = (companion / factor, companion) if is_volume else (companion, companion * factor)
+    return m3, kwh, False
+
+
+def _paired_bills(primary, companion, costs, is_volume, factor, today, dates):
+    """Pair bills only when both their dates match. Never count an overlapping bill twice."""
+    first, second = {}, {}
+    for values, found in ((primary, first), (companion, second)):
+        days = [day for day in sorted(values) if values[day] > 0]
+        for span, day in zip(bill_spans(days, dates), days):
+            if span[0] < span[1] <= today:
+                found[span] = day, values[day]
+    combined = [(span, day, value, second.get(span, (None, 0.0))[1]) for span, (day, value) in first.items()]
+    for (start, end), (day, value) in second.items():
+        if not any(start < stop and begin < end for begin, stop in first):
+            combined.append(((start, end), day, 0.0, value))
+    paid = dict.fromkeys((row[1] for row in combined), 0.0)
+    for day, cost in costs.items():
+        if paid:
+            nearest = min(paid, key=lambda known: abs((known - day).days))
+            if abs((nearest - day).days) <= 10:
+                paid[nearest] += cost
+    result = []
+    for (start, end), day, amount, other in sorted(combined):
+        m3, kwh, exact = _both(amount, other, is_volume, factor)
+        result.append(Period(start, end, m3, kwh, paid[day] or None, exact))
+    return result
+
+
+def _paired_daily(primary, companion, costs, is_volume, factor, today):
+    """Month totals of aligned recorded days; do not stretch a period over missing days."""
+    result = []
+    start = end = None
+    m3 = kwh = cost = 0.0
+    exact = True
+
+    def finish():
+        if start is not None and end is not None and m3 > 0 and kwh > 0:
+            result.append(Period(start, end, m3, kwh, cost or None, exact))
+
+    for day in sorted(primary.keys() | companion.keys()):
+        if day >= today:
+            break
+        if start is None or day != end or day.month != start.month:
+            finish()
+            start = day
+            m3 = kwh = cost = 0.0
+            exact = True
+        end = day + timedelta(days=1)
+        amount, other = primary.get(day, 0.0), companion.get(day, 0.0)
+        volume, energy, measured = _both(amount, other, is_volume, factor)
+        m3 += volume
+        kwh += energy
+        cost += costs.get(day, 0.0)
+        # Both zero readings are a covered day, never inferred gas.
+        exact &= measured or (amount == other == 0 and day in primary and day in companion)
+    finish()
+    return result
+
+
+def paired_periods(
+    daily, costs, is_volume: bool, factor: float, today: date, dates='auto', *, companion
+) -> list[Period]:
+    """Opposite-unit gas statistics deliberately selected for the very same consumption.
+
+    Meter/daily sources are aligned on the local calendar day. Sparse bills are
+    aligned on identical period bounds. Mixing these cadences could count the
+    same gas twice, so in that case the Energy source alone is used.
+    """
+    primary, other = _valid_days(daily), _valid_days(companion)
+    primary_used = sorted(day for day, amount in primary.items() if amount > 0 and day < today)
+    other_used = sorted(day for day, amount in other.items() if amount > 0 and day < today)
+    if not other_used:
+        return periods(primary, costs, is_volume, factor, today, dates)
+    if not primary_used:
+        return periods(other, costs, not is_volume, factor, today, dates)
+    billed = is_billed(primary_used)
+    if billed != is_billed(other_used):
+        return periods(primary, costs, is_volume, factor, today, dates)
+    if billed:
+        return _paired_bills(primary, other, costs, is_volume, factor, today, dates)
+    return _paired_daily(primary, other, costs, is_volume, factor, today)

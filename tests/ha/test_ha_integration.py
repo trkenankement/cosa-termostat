@@ -167,6 +167,7 @@ async def test_flow_entry_and_live_device(hass, monkeypatch, socket_enabled):
             'open_network': False,
             'bssid': '00:11:22:33:44:55',
             'confirm': False,
+            'options_action': 'apply',
         }
     calls = []
 
@@ -542,6 +543,7 @@ async def test_shorter_retention_is_confirmed_first(hass, oldest, days, asked):
         'history_outdoor': True,
         'history_minutes': '30',
         'history_days': '36500',
+        'options_action': 'apply',
     }
     answer = {'history_enabled': True, 'history_outdoor': True, 'history_minutes': '60', 'history_days': str(days)}
     result = await options.async_configure(form['flow_id'], answer)
