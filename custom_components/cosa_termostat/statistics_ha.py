@@ -183,7 +183,8 @@ def _hold(runtime, now, elapsed):
     if runtime.statistics_shadow is None or abs(now - elapsed - runtime.shadow_offset) > 30:
         if runtime.statistics_shadow is not None:
             runtime.statistics_gap = None  # the clock moved again: not just time switched off
-        runtime.statistics_shadow = LocalStatistics(now=now)
+        shadow = runtime.statistics_shadow = LocalStatistics(now=now)
+        shadow.heating, shadow.run = runtime.statistics.heating, runtime.statistics.run
         runtime.shadow_offset = now - elapsed
     if not runtime.statistics_clock_issue and not _settles_itself(runtime):
         key = runtime.statistics_entry.entry_id
@@ -231,6 +232,7 @@ def confirm_clock(runtime, offset):
             stats.hours.setdefault(hour, row)
     stats.through = max(stats.through or 0, shadow.through or 0, now)
     stats.last = stats.cycle_start = None
+    stats.heating, stats.run = shadow.heating, shadow.run
     _prune(runtime, stats, now, runtime.statistics_entry.options)
     stats.dirty = True
     runtime.statistics_sealed = 0  # hours were added to or taken from finished days
@@ -336,6 +338,8 @@ def tick(runtime):
         if ready and (stats.pruned_hour != int(now // 3600) or stats.retention != kept_days(options) * 86400):
             _prune(runtime, stats, now, options)
         enabled = options.get('history_enabled', True)
+        if not enabled:
+            stats.heating = None  # what happens while recording is off stays unknown
         outdoor = options.get('history_outdoor', True)
         if runtime.history_outdoor and not outdoor:
             # Drop any sample spanning the opt-out boundary.

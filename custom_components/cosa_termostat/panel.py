@@ -30,6 +30,7 @@ from .protocol_core.protocol import PROFILES
 _LOGGER = logging.getLogger(__name__)
 PANEL_PATH = 'cosa-termostat'
 FRONTEND = Path(__file__).parent / 'frontend'
+MIN_RUNS = 3  # heating starts before the savings estimate counts what starting costs
 
 
 def _fingerprint(folder):
@@ -395,7 +396,7 @@ def _efficiency(runtime, entry, stats, days, zone, summary, dates):
         runtime.flow_report,
         runtime.boiler_set,
         snap.profiles['home'] if snap is not None else None,
-        summary.get('cycle'),
+        summary.get('cycle') if (summary.get('starts') or 0) >= MIN_RUNS else None,
     )
 
 

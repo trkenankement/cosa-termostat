@@ -120,7 +120,7 @@ Brülör her yanışında baca süpürmesiyle biraz ısı kaybeder. Çalışma s
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Verim kaybı (puan) | 11,8 | 6,8 | 4,1 | 2,3 | 1,5 |
 
-Arası doğrusal, 3 dakikadan uzunu `1,5 × 180 / t` ile hesaplanır. Kart, en az üç tamamlanmış çevrim varsa ve bunlar ısıtma süresinin en az %80'ini karşılıyorsa sonuç gösterir. Cosa yalnız termostatın açık kaldığı süreyi bilir; kombi bu süre içinde kendi kendine de açılıp kapanabilir.
+Arası doğrusal, 3 dakikadan uzunu `1,5 × 180 / t` ile hesaplanır. Çalışma süresi, dönemdeki ısıtma talebinin çevrim sayısına bölümüdür. Bu kayıp, dönemde ısıtma en az üç kez başladıysa hesaba katılır. Cosa yalnız termostatın açık kaldığı süreyi bilir; kombi bu süre içinde kendi kendine de açılıp kapanabilir.
 
 ## Sınırlar
 
