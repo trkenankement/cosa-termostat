@@ -93,4 +93,4 @@ Türkçe metin "siz" der ve teknik sözcük kullanmaz. Eksik çeviriyi testler y
 
 Depo sahibi GitHub'da **Actions → Tests → Run workflow** ile `main` dalını seçer. Sürüm numarası dosyadan okunur. Birleştirme tek başına yayın oluşturmaz.
 
-Testler başarısızsa, ana dal ilerlediyse, sürüm sırası veya notları uyuşmuyorsa ya da etiket varsa yayın durur. Başarılı yayında etiketin başına `v` eklenir. Yıl değiştiyse yayımlanmayan başlığı tekrar `## Yayımlanmamış` yapıp `dev` üzerinden yeniden hazırlayın.
+Testler başarısızsa, ana dal ilerlediyse, sürüm sırası veya notları uyuşmuyorsa ya da etiket varsa yayın durur. Başarılı yayında etiketin başına `v` eklenir. Yıl değiştiyse henüz yayımlanmayan sürüm, sonraki `dev` gönderiminde yeni yıl için yeniden numaralandırılır.

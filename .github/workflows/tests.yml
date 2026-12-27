@@ -33,6 +33,8 @@ jobs:
         run: ruff check . && ruff format --check .
       - name: Types of the protocol core
         run: mypy
+      - name: Version sequence and year rollover
+        run: bash tools/test_prepare_version.sh
       - name: Unit tests
         run: python -m pytest -q tests --ignore=tests/ha --ignore=tests/browser
       - name: Panel JavaScript
