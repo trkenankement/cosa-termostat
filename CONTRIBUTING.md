@@ -89,8 +89,28 @@ Türkçe metin "siz" der ve teknik sözcük kullanmaz. Eksik çeviriyi testler y
 3. `dev` dalına gönderim yapıldığında Tests iş akışı İstanbul yılı ve o yıl yayımlanan en büyük sıra numarasını kullanarak sonraki sürümü hesaplar. Hem ilk başlığı hem `manifest.json` sürümünü günceller. Örneğin 2026.1 sonrasında 2026.2, yeni yılda 2027.1 gelir.
 4. Otomatik işlem bitince güncel `dev` dalını alın. Yayımdan önce eklenen değişiklikleri hazırlanan başlığa yazın. Yeni bir başlık açmayın. `dev` dalından `main` dalına çekme isteği açıp son sürümdeki kontrollerin geçmesini bekleyin. Birleştirmede geçmişi korumak için merge commit kullanın.
 
+## Testler ve bağımlılıklar
+
+- Dependabot, Python test paketleri ve GitHub Actions için haftalık güncelleme isteklerini `dev` dalına yönlendirir. Home Assistant ile birlikte sabitlenen paketleri birlikte değerlendirin.
+- Actions özetinde birim ve her iki Home Assistant test grubunun Python satır kapsamı ayrı gösterilir. Her tablodaki Missing sütunu o grupta çalışmayan satırları gösterir. Yüzdeleri toplamayın.
+- Çekme isteklerinde, `main` gönderimlerinde ve elle çalıştırmada geçici Home Assistant, Chromium ve yapay termostat ile üç kurulum senaryosu çalışır. [Test düzeneği](tests/e2e/README.md) evdeki cihaza bağlanmaz.
+
 ## Sürüm yayımlamak
 
-Depo sahibi GitHub'da **Actions → Tests → Run workflow** ile `main` dalını seçer. Sürüm numarası dosyadan okunur. Birleştirme tek başına yayın oluşturmaz.
+GitHub'da **Actions → Tests → Run workflow** ekranında dalı ve kanalı seçin. Her yayın için testlerin ve simülasyonun geçmesi gerekir. Birleştirme otomatik yayın oluşturmaz.
 
-Testler başarısızsa, ana dal ilerlediyse, sürüm sırası veya notları uyuşmuyorsa ya da etiket varsa yayın durur. Başarılı yayında etiketin başına `v` eklenir. Yıl değiştiyse henüz yayımlanmayan sürüm, sonraki `dev` gönderiminde yeni yıl için yeniden numaralandırılır.
+| Kanal | Dal | Sonuç |
+| --- | --- | --- |
+| `check` | Her iki dal | Varsayılan seçim. Yalnız test eder. |
+| `beta` | `dev` | GitHub ön sürümü oluşturur. Örneğin `v2026.2b42` içindeki 42 iş akışının çalışma numarasıdır. Beta etiketinde yalnız manifest sürümü farklıdır. |
+| `stable` | `main` | Hazırlanan kararlı sürümü yayımlar. Örneğin `v2026.2`. |
+
+Son kararlı sürümden sonraki GitHub değişiklikleri yayın notlarına otomatik eklenir. Kullanıcıya yönelik özeti `CHANGELOG.md` içinde tutun. Beta, kararlı sürüm sırasını ilerletmez. Dal ilerlerse, notlar ya da sıra uyuşmazsa veya etiket varsa yayın durur. Yıl değiştiğinde bekleyen sürüm sonraki `dev` gönderiminde yeniden numaralandırılır.
+
+## Önceki sürüme dönüş
+
+1. Güncellemeden önce Home Assistant'ın tam yedeğini alın. Döneceğiniz sürümün kayıt biçimiyle uyumluluğunu kontrol edin.
+2. **Actions → Rollback package → Run workflow** ekranında `main` dalını ve istediğiniz kararlı etiketi seçin. Örneğin `v2026.1`. Alanı boş bırakırsanız en son kararlı sürüm gelir. Sorunlu sürüm en yenisiyse önceki etiketi açıkça girin.
+3. `cosa-rollback` çıktısını indirip dış arşivi açın. İçindeki ZIP dosyasını aynı dizinde `sha256sum -c cosa-v2026.1.zip.sha256` ile kontrol edin. Dosya adını etikete göre değiştirin.
+4. Home Assistant'ı durdurun. Mevcut `custom_components/cosa_termostat` klasörünü yapılandırma dizini dışına yedekleyin. İç ZIP'i yapılandırma dizinine açın. Eski ve yeni dosyaları üst üste kopyalamayın.
+5. Home Assistant'ı başlatıp entegrasyon sürümünü ve bağlantıyı kontrol edin. Veriler uyumsuzsa güncelleme öncesi tam yedeğe dönün. İş akışı yalnız paket üretir. Cihazı, kayıtları ve Git geçmişini değiştirmez.
