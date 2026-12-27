@@ -147,6 +147,7 @@ def _start_timers(hass, runtime, control, clock_tick):
     def update_entities(now):
         runtime.refresh(now)
         statistics_ha.tick(runtime)
+        statistics_ha.refresh_summary(runtime)
         clock_tick()
 
     async def control_tick(_now):

@@ -98,6 +98,24 @@ def test_a_source_in_kwh_shows_kwh_first(open_panel):
     expect(page.locator('#gas-periods tbody td').first).to_have_text('843 kWh79.2 m³')
 
 
+def test_paired_source_shows_real_volume_instead_of_factor(open_panel):
+    supply = {
+        **REPORT['gas'],
+        'kind': 'volume',
+        'per_m3': 1,
+        'companion': {'name': 'Energy record', 'status': 'measured'},
+    }
+    periods = [{**period, 'exact': True} for period in REPORT['periods']]
+    periods[-1].update(m3=81.5, kwh=900)
+    page = open_report(open_panel, gas=supply, periods=periods)
+    page.locator('#gas summary').click()
+    row = page.locator('#gas-periods tbody tr').first
+    expect(row).to_contain_text('81,5 m³')
+    expect(row).to_contain_text('900 kWh')
+    expect(row).to_contain_text('İki kayıt')
+    expect(page.locator('#gas')).to_contain_text('Energy record')
+
+
 def test_any_other_unit_is_shown_as_it_is_entered(open_panel):
     page = open_report(open_panel, gas={**REPORT['gas'], 'unit': 'birim', 'per_kwh': 1, 'converted': False})
     expect(page.locator('#gas-verdict')).to_have_text('%12 daha az gaz')

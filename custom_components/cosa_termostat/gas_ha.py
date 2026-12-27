@@ -8,7 +8,9 @@ with itself: the shares do not depend on the unit.
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import date, datetime, timedelta
+import math
 from typing import Any, NamedTuple
 
 from homeassistant.core import HomeAssistant
@@ -20,15 +22,23 @@ import probatio as vol
 from . import gas
 
 SOURCE, ENABLED, FACTOR, DATES = 'gas_statistic', 'gas_enabled', 'gas_kwh_per_m3', 'gas_dates'
+COMPANION = 'gas_companion_statistic'
 DEFAULTS = {ENABLED: True, FACTOR: gas.KWH_PER_M3, DATES: gas.DATES[0]}
 UNKNOWN = '–'  # the same in every language
 READ_DAYS = 800  # two winters and the summer between them
 UNITS = {'energy': 'kWh', 'volume': 'm³'}  # Home Assistant converts to these
+CONVERTERS = {'energy': EnergyConverter, 'volume': VolumeConverter}
 
 
 class Source(NamedTuple):
     statistic: str
     cost: str | None
+    name: str
+
+
+class Statistic(NamedTuple):
+    kind: str | None
+    unit: str
     name: str
 
 
@@ -49,7 +59,43 @@ async def sources(hass: HomeAssistant) -> list[Source]:
         name = item.get('name') or (state.name if state is not None else statistic)
         # With a price instead of a cost, the Energy page has its own sensor for the money.
         found.append(Source(statistic, item.get('stat_cost') or calculated.get(statistic), name))
-    return found
+    # Imported statistics have no state entity, but their Recorder metadata
+    # usually contains the integration's real name. Keep explicit Energy-page
+    # names first, then entity names, then the metadata; preserve the id for selection.
+    unnamed = {source.statistic for source in found if source.name == source.statistic}
+    if unnamed:
+        from homeassistant.components.recorder import get_instance
+
+        try:
+            labels = await get_instance(hass).async_add_executor_job(_source_names, hass, unnamed)
+        except (RuntimeError, OSError, KeyError):
+            labels = {}
+        found = [source._replace(name=labels.get(source.statistic, source.name)) for source in found]
+    counts = Counter(source.name for source in found)
+    return [
+        source._replace(name=f'{source.name} · {source.statistic}') if counts[source.name] > 1 else source
+        for source in found
+    ]
+
+
+def _source_names(hass, ids):
+    """Runs in the Recorder thread. Only names are read; no readings are changed."""
+    from homeassistant.components.recorder.statistics import get_metadata
+
+    try:
+        metadata = get_metadata(hass, statistic_ids=ids)
+    except (RuntimeError, OSError):
+        return {}  # the Energy source id is still usable while Recorder is unavailable
+    result = {}
+    for statistic, (_number, meta) in metadata.items():
+        name, unit = meta.get('name'), meta.get('unit_of_measurement')
+        if isinstance(name, str) and name.strip() and name != statistic:
+            result[statistic] = name
+        elif isinstance(unit, str) and unit:
+            language = getattr(hass.config, 'language', 'en') or 'en'
+            base = 'Doğal gaz tüketimi' if language.startswith('tr') else 'Gas consumption'
+            result[statistic] = f'{base} ({unit})'
+    return result
 
 
 def pick(options, known: list[Source]) -> Source | None:
@@ -84,7 +130,8 @@ async def read(hass: HomeAssistant, options) -> dict[str, Any]:
     from homeassistant.components.recorder import get_instance
 
     now = dt_util.now()
-    rows, about = await get_instance(hass).async_add_executor_job(_statistics, hass, source, now)
+    companion = options.get(COMPANION)
+    rows, about = await get_instance(hass).async_add_executor_job(_statistics, hass, source, now, companion)
     result = {
         'status': 'ready',
         'name': source.name,
@@ -94,31 +141,81 @@ async def read(hass: HomeAssistant, options) -> dict[str, Any]:
     }
     if source.statistic not in about:
         return {**result, 'status': 'empty'}
-    kind, unit = about[source.statistic]
+    kind, unit, _name = about[source.statistic]
     if kind is None:
         factor = 1.0
     daily = _per_day(rows.get(source.statistic, []))
     costs = _per_day(rows.get(source.cost, [])) if source.cost else {}
-    result.update(unit=unit, per_kwh=_per_kwh(kind, unit, factor), converted=kind is not None)
-    result['periods'] = gas.periods(
-        daily, costs, kind == 'volume', factor, now.date(), options.get(DATES, DEFAULTS[DATES])
-    )
+    result.update(unit=unit, kind=kind, per_kwh=_per_kwh(kind, unit, factor), converted=kind is not None)
+    if kind == 'volume':
+        result['per_m3'] = VolumeConverter.convert(1.0, 'm³', unit)
+    args = (daily, costs, kind == 'volume', factor, now.date(), options.get(DATES, DEFAULTS[DATES]))
+    if companion and _compatible(source, companion, about):
+        other = _per_day(rows.get(companion, []))
+        result['periods'] = gas.paired_periods(*args, companion=other)
+        result['companion'] = {
+            'name': about[companion].name,
+            'status': 'measured' if result['periods'] and all(p.exact for p in result['periods']) else 'partial',
+        }
+        # Derived heat estimates are in kWh; express them in a volume unit
+        # using the weighted energy/volume ratio of the data actually used.
+        if kind == 'volume' and result['periods']:
+            volume = sum(period.m3 for period in result['periods'])
+            energy = sum(period.kwh for period in result['periods'])
+            if energy > 0:
+                result['per_kwh'] = VolumeConverter.convert(volume / energy, 'm³', unit)
+    else:
+        result['periods'] = gas.periods(*args)
+        if companion:
+            result['companion'] = {'status': 'unavailable', 'name': companion}
     if not result['periods']:
         result['status'] = 'empty'
     return result
 
 
-def _statistics(hass: HomeAssistant, source: Source, now: datetime):
-    """Runs in the recorder's thread: (rows of each statistic by day, ('volume', 'energy' or None, unit) of each)."""
-    from homeassistant.components.recorder.statistics import get_metadata, statistics_during_period
+def _metadata(hass: HomeAssistant, ids=None) -> dict[str, Statistic]:
+    """Runs in the Recorder thread. Only cumulative, convertible energy/volume can be paired."""
+    from homeassistant.components.recorder.statistics import get_metadata
 
-    ids = {statistic for statistic in (source.statistic, source.cost) if statistic}
-    about: dict[str, tuple[str | None, str]] = {}
-    for statistic, (_number, meta) in get_metadata(hass, statistic_ids=ids).items():
-        unit, unit_class = meta.get('unit_of_measurement') or '', meta.get('unit_class')
-        if unit_class not in UNITS:  # an imported statistic may name only its unit
-            unit_class = next((kind for kind, base in UNITS.items() if base == unit), None)
-        about[statistic] = unit_class, unit
+    found = {}
+    metadata = get_metadata(hass, statistic_ids=ids) if ids is not None else get_metadata(hass, statistic_type='sum')
+    for statistic, (_number, meta) in metadata.items():
+        if not meta.get('has_sum'):
+            continue
+        unit, kind = meta.get('unit_of_measurement') or '', meta.get('unit_class')
+        if kind not in CONVERTERS or unit not in CONVERTERS[kind].VALID_UNITS:
+            # Imported statistics may name only their unit.
+            kind = next((key for key, converter in CONVERTERS.items() if unit in converter.VALID_UNITS), None)
+        found[statistic] = Statistic(kind, unit, meta.get('name') or statistic)
+    return found
+
+
+async def _known_statistics(hass: HomeAssistant) -> dict[str, Statistic]:
+    if 'recorder' not in hass.config.components:
+        return {}
+    from homeassistant.components.recorder import get_instance
+
+    return await get_instance(hass).async_add_executor_job(_metadata, hass)
+
+
+def _compatible(source: Source, companion: str, about: dict[str, Statistic]) -> bool:
+    primary, other = about.get(source.statistic), about.get(companion)
+    if companion in (source.statistic, source.cost) or primary is None or other is None:
+        return False
+    return primary.kind in CONVERTERS and other.kind in CONVERTERS and primary.kind != other.kind
+
+
+def _statistics(hass: HomeAssistant, source: Source, now: datetime, companion=None):
+    """Read all selected statistics in one Recorder call over the same local-day range."""
+    from homeassistant.components.recorder.statistics import statistics_during_period
+
+    ids = {statistic for statistic in (source.statistic, source.cost, companion) if statistic}
+    about = _metadata(hass, ids)
+    if companion and not _compatible(source, companion, about):
+        ids.discard(companion)
+        ids.add(source.statistic)
+        if source.cost:
+            ids.add(source.cost)
     start = dt_util.start_of_local_day(now - timedelta(days=READ_DAYS))
     return statistics_during_period(hass, start, None, ids, 'day', UNITS, {'change'}), about
 
@@ -134,7 +231,7 @@ def _per_day(rows) -> dict[date, float]:
     days: dict[date, float] = {}
     for row in rows:
         change = row.get('change')
-        if change:
+        if type(change) in (int, float) and math.isfinite(change):
             day = dt_util.as_local(dt_util.utc_from_timestamp(row['start'])).date()
             days[day] = days.get(day, 0.0) + change
     return days
@@ -144,7 +241,8 @@ def _per_day(rows) -> dict[date, float]:
 
 
 async def form(hass: HomeAssistant, options) -> vol.Schema:
-    known = {source.statistic: source.name for source in await sources(hass)}
+    available = await sources(hass)
+    known = {source.statistic: source.name for source in available}
     chosen = options.get(SOURCE)
     if chosen and chosen not in known:
         known[chosen] = chosen  # removed from the Energy page; stays visible until another one is chosen
@@ -153,6 +251,27 @@ async def form(hass: HomeAssistant, options) -> vol.Schema:
     fields[vol.Optional(SOURCE, description={'suggested_value': chosen})] = selector.SelectSelector(
         selector.SelectSelectorConfig(
             options=[selector.SelectOptionDict(value=key, label=name) for key, name in known.items()],
+            mode=selector.SelectSelectorMode.DROPDOWN,
+        )
+    )
+    # The paired statistic need not appear in Energy (adding both there would
+    # count the same gas twice). The owner explicitly chooses the same gas.
+    all_stats = await _known_statistics(hass)
+    primary = pick(options, available)
+    costs = {source.cost for source in available}
+    companions = {
+        statistic: f'{meta.name} ({meta.unit}) · {statistic}'
+        for statistic, meta in all_stats.items()
+        if meta.kind in CONVERTERS
+        and statistic not in costs
+        and (primary is None or len(available) > 1 or _compatible(primary, statistic, all_stats))
+    }
+    paired = options.get(COMPANION)
+    if paired and paired not in companions:
+        companions[paired] = paired
+    fields[vol.Optional(COMPANION, description={'suggested_value': paired})] = selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=[selector.SelectOptionDict(value=key, label=name) for key, name in sorted(companions.items())],
             mode=selector.SelectSelectorMode.DROPDOWN,
         )
     )
@@ -170,9 +289,19 @@ async def form(hass: HomeAssistant, options) -> vol.Schema:
 
 def merged(options, user_input) -> dict[str, Any]:
     """The options with the answers of the form; what is not chosen is not stored."""
-    kept = {key: value for key, value in options.items() if key not in (SOURCE, *DEFAULTS)}
+    kept = {key: value for key, value in options.items() if key not in (SOURCE, COMPANION, *DEFAULTS)}
     answers = {key: value for key, value in user_input.items() if value not in (None, '')}
     return {**kept, **{key: value for key, value in answers.items() if value != DEFAULTS.get(key)}}
+
+
+async def errors(hass: HomeAssistant, options) -> dict[str, str]:
+    paired = options.get(COMPANION)
+    if not paired or not options.get(ENABLED, DEFAULTS[ENABLED]):
+        return {}
+    source = pick(options, await sources(hass))
+    if source is None or not _compatible(source, paired, await _known_statistics(hass)):
+        return {COMPANION: 'invalid_gas_companion'}
+    return {}
 
 
 async def in_use(hass: HomeAssistant, options) -> str:

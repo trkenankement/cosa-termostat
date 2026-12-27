@@ -324,7 +324,7 @@ def test_an_open_window_has_one_end(open_panel):
 def test_a_lost_home_assistant_is_not_shown_as_connected(page):
     expect(page.locator('.localStatus')).to_have_text('Bağlı')
     page.evaluate('ui().hass={...fakeHass,connected:false}')
-    expect(page.locator('.localStatus')).to_have_text('Home Assistant yok')
+    expect(page.locator('.localStatus')).to_have_text('Home Assistant’a bağlanılıyor')
     expect(page.locator('.localStatus')).to_have_class('localStatus offline')
     page.evaluate('ui().hass=fakeHass')
     expect(page.locator('.localStatus')).to_have_text('Bağlı')

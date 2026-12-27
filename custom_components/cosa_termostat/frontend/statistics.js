@@ -23,9 +23,10 @@ export class Statistics {
   picked = null; // label of the column whose values are shown
 
   resetPeriod() {
-    this.period = 7;
+    this.period = 7; // calendar week
+    this.anchor = null; // null follows the current calendar period
     this.dates = {}; // as typed
-    this.range = {}; // as chosen
+    this.customRange = {}; // as chosen
   }
 
   forget() {
@@ -56,8 +57,39 @@ export class Statistics {
 
   choose(period) {
     this.period = period;
+    this.anchor = null;
     this.picked = null;
     this.#readAgain();
+  }
+
+  get range() {
+    if (this.period === 'custom') return this.customRange;
+    const today = this.today();
+    return calendarRange(this.period, this.anchor ?? today, today);
+  }
+
+  get atCurrent() {
+    return this.period !== 'custom' && this.range.end === this.today();
+  }
+
+  /** Move by a whole calendar period, never into the future. */
+  move(direction) {
+    if (this.period === 'custom' || (direction > 0 && this.atCurrent)) return;
+    const { start, end } = this.range;
+    const day = direction < 0 ? shiftedDay(start, -1) : shiftedDay(end, 1);
+    if (!day || day > this.today()) return;
+    const dates = calendarRange(this.period, day, this.today());
+    this.anchor = dates.end === this.today() ? null : dates.start;
+    this.picked = null;
+    this.#readAgain();
+  }
+
+  restorePeriod(period, anchor) {
+    this.period = period;
+    if (validDay(anchor) && anchor <= this.today()) {
+      const dates = calendarRange(period, anchor, this.today());
+      this.anchor = dates.end === this.today() ? null : dates.start;
+    } else this.anchor = null;
   }
 
   chooseTolerance(tolerance) {
@@ -73,8 +105,9 @@ export class Statistics {
   }
 
   restoreDates(start, end) {
+    if (this.#problemOf(start, end)) return;
     this.dates = { start, end };
-    this.range = { start, end };
+    this.customRange = { start, end };
     this.period = 'custom';
   }
 
@@ -88,28 +121,31 @@ export class Statistics {
       return;
     }
     feedback.dropAt('dates');
-    this.range = { start, end };
+    this.customRange = { start, end };
     this.choose('custom');
   }
 
   #problemOf(start, end) {
+    if (!validDay(start) || !validDay(end)) return 'missing';
     const days = (Date.parse(end) - Date.parse(start)) / DAY;
-    if (!Number.isFinite(days)) return 'missing';
     if (days < 0) return 'reversed';
     if (end > this.today()) return 'future';
     return days >= LONGEST_RANGE ? 'tooLong' : null;
   }
 
-  /** What the backend is asked for: today and yesterday chosen as a date are shown by the hour as well. */
+  /** Keep day/year comparisons for their current periods; request explicit calendar ranges elsewhere. */
   get asked() {
     const { start, end } = this.range;
-    if (this.period !== 'custom' || start !== end) return this.period;
+    if (this.period === 'year') return this.atCurrent ? 'year' : 'calendar_year';
+    if (this.period === 7) return 'calendar_week';
+    if (this.period === 30) return 'calendar_month';
+    if (start !== end) return 'custom';
     if (start === this.today()) return 1;
     return start === this.#yesterday() ? 'yesterday' : 'custom';
   }
 
   isOneDay() {
-    return [1, 'yesterday'].includes(this.asked) || (this.period === 'custom' && this.range.start === this.range.end);
+    return this.period === 1 || (this.period === 'custom' && this.range.start === this.range.end);
   }
 
   /** Whether the hour, day or month of a column still goes on. */
@@ -120,8 +156,7 @@ export class Statistics {
 
   /** The chosen period still goes on, so more records will follow. */
   isPeriodOpen() {
-    if (this.period === 'custom') return this.range.end >= this.today();
-    return this.period !== 'yesterday';
+    return this.range.end >= this.today();
   }
 
   today() {
@@ -141,7 +176,7 @@ export class Statistics {
   }
 
   #key() {
-    const { start, end } = this.period === 'custom' ? this.range : {};
+    const { start, end } = this.range;
     return { entry: this.#panel.entry, period: this.asked, start, end, tolerance: this.tolerance };
   }
 
@@ -159,7 +194,7 @@ export class Statistics {
     try {
       answer = await panel.read({
         type: 'cosa_termostat/statistics', entry_id: panel.entry, days: key.period, tolerance: key.tolerance,
-        ...(key.period === 'custom' ? { start: key.start, end: key.end } : {}),
+        ...(['custom', 'calendar_week', 'calendar_month', 'calendar_year'].includes(key.period) ? { start: key.start, end: key.end } : {}),
       });
     } catch (error) {
       answer = { available: false, failure: reportFailure('reading the statistics', error) };
@@ -228,6 +263,34 @@ export class Statistics {
     if (this.asked === 'yesterday') return this.#yesterday();
     return [...new Set([parts[0].label, parts.at(-1).label])].join('_');
   }
+}
+
+/** Date-only arithmetic in UTC, independent of the browser's zone and daylight-saving changes.
+    today is derived from Home Assistant's zone; no future calendar day is queried. */
+function validDay(value) {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && value >= '0001-01-01' &&
+    Number.isFinite(Date.parse(value)) && new Date(Date.parse(value)).toISOString().slice(0, 10) === value;
+}
+
+function shiftedDay(day, count) {
+  const shifted = new Date(Date.parse(day) + count * DAY).toISOString().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(shifted) && shifted >= '0001-01-01' ? shifted : null;
+}
+
+function calendarRange(period, day, today) {
+  const anchor = new Date(day + 'T00:00:00Z');
+  let start = day, end = day;
+  if (period === 7) {
+    start = shiftedDay(day, -((anchor.getUTCDay() + 6) % 7));
+    end = shiftedDay(start, 6);
+  } else if (period === 30 || period === 'year') {
+    anchor.setUTCDate(1);
+    if (period === 'year') anchor.setUTCMonth(0);
+    start = anchor.toISOString().slice(0, 10);
+    anchor.setUTCMonth(anchor.getUTCMonth() + (period === 30 ? 1 : 12));
+    end = shiftedDay(anchor.toISOString().slice(0, 10), -1);
+  }
+  return { start, end: end > today ? today : end };
 }
 
 const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);

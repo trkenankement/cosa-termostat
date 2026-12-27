@@ -7,12 +7,21 @@
         "menu_options": {
           "fresh": "Set up a new or reset Cosa",
           "simulation": "Try the simulation first (no device needed)",
-          "network_check": "Check my network (creates no entry)"
+          "network_check": "Check my network (creates no entry)",
+          "legacy_setup": "Move from an existing Cosa Local installation"
+        }
+      },
+      "legacy_setup": {
+        "title": "Existing Cosa Local installation found",
+        "description": "Your device may already be paired with the old Cosa Local entry. A new setup does not reuse its device identity or connection details; entering only an IP address is not sufficient.\n\nAutomatic migration is not supported yet. Do not delete the old entry, reset the device, or run both entries on the same address at once. Make a full encrypted Home Assistant backup before pairing again. After a transition, review the old entities referenced by dashboards and automations.\n\nThis page changes no entries or settings.",
+        "menu_options": {
+          "user": "Return to setup choices",
+          "network_check": "Check my network"
         }
       },
       "fresh": {
         "title": "Set up a new or reset Cosa",
-        "description": "There are two steps:\n\n1. Confirm the address below; the entry is created.\n2. In the same window, send your Wi-Fi details to the Cosa.\n\nThe thermostat keeps its own program and settings. The thermostat and the boiler control unit must be paired with each other; whoever installed the unit has done that.",
+        "description": "There are two steps:\n\n1. Confirm the address below; the entry is created.\n2. In the same window, send your Wi-Fi details to the Cosa.\n\nThe thermostat keeps its own program and settings. The thermostat and the boiler control unit must be paired with each other; whoever installed the unit has done that.\n\nThis step creates a new device identity; entering an IP address alone does not reuse an existing Cosa Local pairing.",
         "data": {
           "host": "IP address of Home Assistant",
           "device_ip": "IP address of the Cosa (optional)",
@@ -83,7 +92,7 @@
       "invalid_address": "Enter an address of your home network, for example 192.168.1.50.",
       "own_address": "This is the address of Home Assistant itself. Enter the address of the Cosa or leave this empty.",
       "address_in_other_entry": "Another COSA Termostat entry has this address. Each Cosa has one entry; check the address.",
-      "port_busy": "Another program on this address uses the port of the local name or clock service. Stop that program or turn the service off under **Configure → Local name and clock service**.",
+      "port_busy": "The port for the local name service (53) or clock service (80) cannot be opened on this address. Turn the affected optional service off under **Configure → Local name and clock service** and try again. You do not need to stop the Home Assistant web interface.",
       "address_not_on_host": "This address does not belong to the machine Home Assistant runs on. You can see the right one under Settings → System → Network.",
       "address_check_failed": "Home Assistant could not check this address. Check the address and try again.",
       "mqtt_port_busy": "Another program on this address uses port 8883, the one the Cosa connects to; most often this is the Mosquitto add-on. Stop that program or change its port.",
@@ -161,27 +170,37 @@
           "password": "Wi-Fi password",
           "open_network": "My network has no password",
           "bssid": "Wi-Fi address of the router (BSSID)",
-          "confirm": "The light of the Cosa blinks fast"
+          "confirm": "The light of the Cosa blinks fast",
+          "options_action": "Action"
         },
         "data_description": {
           "ssid": "The Cosa connects only to 2.4 GHz networks. Upper and lower case matter.",
           "password": "Used once, not stored.",
           "open_network": "Select this only if your Wi-Fi network is open.",
-          "bssid": "A 12-digit address like aa:bb:cc:dd:ee:ff. If a list shows your network, choose it. Otherwise look at the 2.4 GHz wireless page of your router, or type netsh wlan show interfaces in the Command Prompt of a Windows computer on that network; it is in the BSSID line."
+          "bssid": "A 12-digit address like aa:bb:cc:dd:ee:ff. If a list shows your network, choose it. Otherwise look at the 2.4 GHz wireless page of your router, or type netsh wlan show interfaces in the Command Prompt of a Windows computer on that network; it is in the BSSID line.",
+          "options_action": "Choose Back and press Submit to return to the main menu. Changes on this page are discarded."
         }
       },
       "pair": {
         "title": "Allow the Cosa to connect",
         "description": "For 10 minutes, the next connection from the saved address of the Cosa is accepted. Switching the control unit off and on makes it connect sooner.\n\nIf nothing connects in this time, the earlier connection details stay valid.",
         "data": {
-          "confirm": "Allow it for 10 minutes"
+          "confirm": "Allow it for 10 minutes",
+          "options_action": "Action"
+        },
+        "data_description": {
+          "options_action": "Choose Back and press Submit to return to the main menu. Changes on this page are discarded."
         }
       },
       "pair_unbound": {
         "title": "Allow the Cosa to connect",
         "description": "The IP address of the Cosa is not saved. So for 10 minutes, the first device that connects to this entry is taken for your Cosa. To accept only your own Cosa, enter its IP address on the **Local name and clock service** page first.\n\nSwitching the control unit off and on makes it connect sooner. If nothing connects in this time, the earlier connection details stay valid.",
         "data": {
-          "confirm": "Trust the first device that connects within 10 minutes"
+          "confirm": "Trust the first device that connects within 10 minutes",
+          "options_action": "Action"
+        },
+        "data_description": {
+          "options_action": "Choose Back and press Submit to return to the main menu. Changes on this page are discarded."
         }
       },
       "not_connected": {
@@ -190,21 +209,24 @@
         "menu_options": {
           "native": "Send the Wi-Fi details to the Cosa",
           "pair": "Allow the Cosa to connect",
-          "connect_later": "I will do this later"
+          "connect_later": "I will do this later",
+          "back": "Back to the main menu"
         }
       },
       "services": {
         "title": "Local name and clock service",
-        "description": "These two services are needed only if you cut the Cosa off from the internet and your router sends its name lookups to Home Assistant. If you are not sure, leave both off.",
+        "description": "Both services are optional. The thermostat can use its own clock even without internet. The local clock service requires port 80 to be free; it cannot share that port with the Home Assistant web interface. If enabling these services, allow only the Cosa's IP address. If unsure, leave both off.",
         "data": {
           "device_ip": "IP address of the Cosa (optional)",
           "dns": "Local name service (DNS, port 53)",
-          "clock": "Local clock service (port 80)"
+          "clock": "Local clock service (port 80)",
+          "options_action": "Action"
         },
         "data_description": {
           "device_ip": "With it, only this device can connect and use these services. If you leave it empty, the services answer every device in your home network. A Cosa that is already connected stays connected either way.",
           "dns": "Answers only the names the Cosa uses; it passes no other lookup on.",
-          "clock": "Tells the Cosa the time of Home Assistant."
+          "clock": "Tells the Cosa the time of Home Assistant.",
+          "options_action": "Choose Back and press Submit to return to the main menu. Changes on this page are discarded."
         }
       },
       "control": {
@@ -212,21 +234,25 @@
         "description": "Both are optional and work only while Home Assistant is running.",
         "data": {
           "manual_guard": "Return to manual mode after a power cut",
-          "ha_schedule": "Let Home Assistant run the weekly program"
+          "ha_schedule": "Let Home Assistant run the weekly program",
+          "options_action": "Action"
         },
         "data_description": {
           "manual_guard": "After some power cuts the Cosa switches to its station mode. If this is on, Home Assistant returns it to the last manual setting.",
-          "ha_schedule": "Turn this on if the clock of the Cosa is wrong: the program then follows the clock of Home Assistant. It includes the protection above."
+          "ha_schedule": "Turn this on if the clock of the Cosa is wrong: the program then follows the clock of Home Assistant. It includes the protection above.",
+          "options_action": "Choose Back and press Submit to return to the main menu. Changes on this page are discarded."
         }
       },
       "outdoor": {
         "title": "Outdoor temperature source",
         "description": "The heating water recommendation and the efficiency estimate use the outdoor temperature. The source is only read; nothing changes on the boiler.\n\nIn use now: {source}",
         "data": {
-          "outdoor_entity": "Outdoor temperature source (optional)"
+          "outdoor_entity": "Outdoor temperature source (optional)",
+          "options_action": "Action"
         },
         "data_description": {
-          "outdoor_entity": "A weather entity or an outdoor temperature sensor. If you leave this empty and Home Assistant has exactly one weather entity, that one is used. If there is none or more than one, choose here; otherwise these estimates cannot be made."
+          "outdoor_entity": "A weather entity or an outdoor temperature sensor. If you leave this empty and Home Assistant has exactly one weather entity, that one is used. If there is none or more than one, choose here; otherwise these estimates cannot be made.",
+          "options_action": "Choose Back and press Submit to return to the main menu. Changes on this page are discarded."
         }
       },
       "gas": {
@@ -236,13 +262,17 @@
           "gas_enabled": "Use the gas data",
           "gas_statistic": "Gas source (optional)",
           "gas_dates": "What does the date of a bill mean?",
-          "gas_kwh_per_m3": "Energy of 1 m³ of gas"
+          "gas_kwh_per_m3": "Energy of 1 m³ of gas",
+          "gas_companion_statistic": "Second statistic for the same gas (optional)",
+          "options_action": "Action"
         },
         "data_description": {
           "gas_enabled": "When off, the home heat report uses only the records of the Cosa.",
           "gas_statistic": "Gas sources of the Energy page. If there is only one, it is used even when this is empty. If it is not in the list, first add it under **Settings → Dashboards → Energy → Gas consumption**.",
           "gas_dates": "Only for bills entered by hand. Change it if the panel shows wrong dates for them.",
-          "gas_kwh_per_m3": "To convert between m³ and kWh. 10.64 suits Turkey; if your bill has another value, enter that one."
+          "gas_kwh_per_m3": "Used only when one of the two measurements is missing. 10.64 suits Turkey; if your bill has another value, enter that one.",
+          "gas_companion_statistic": "If the main source is kWh, choose the m³ record of the same use, or vice versa. Do not add a second gas source to Energy. Choose the statistic for the same gas use and dates.",
+          "options_action": "Choose Back and press Submit to return to the main menu. Changes on this page are discarded."
         }
       },
       "flow": {
@@ -253,14 +283,16 @@
           "flow_min_flow": "Lowest water temperature",
           "flow_max_flow": "Highest water temperature",
           "flow_learn": "Adjust the recommendation to your home over time",
-          "flow_output_entity": "Water temperature entity of the boiler (optional)"
+          "flow_output_entity": "Water temperature entity of the boiler (optional)",
+          "options_action": "Action"
         },
         "data_description": {
           "flow_emitter": "The water temperature is calculated differently for radiators and underfloor heating.",
           "flow_min_flow": "20 to 60 °C. For a boiler that is switched on and off, 38 °C is recommended.",
           "flow_max_flow": "30 to 80 °C. With underfloor heating it never goes above 45 °C.",
           "flow_learn": "If the room often stays too cold or too warm, the recommendation changes slowly.",
-          "flow_output_entity": "Choose one only if your boiler is separately connected to Home Assistant (e.g. OpenTherm): the recommendation is then written to it automatically."
+          "flow_output_entity": "Choose one only if your boiler is separately connected to Home Assistant (e.g. OpenTherm): the recommendation is then written to it automatically.",
+          "options_action": "Choose Back and press Submit to return to the main menu. Changes on this page are discarded."
         },
         "sections": {
           "flow_advanced": {
@@ -297,11 +329,14 @@
         "data": {
           "history_enabled": "Collect statistics",
           "history_outdoor": "Record the outdoor temperature too",
-          "history_minutes": "Recording interval",
-          "history_days": "Keep records for"
+          "history_minutes": "Disk write interval",
+          "history_days": "Keep records for",
+          "options_action": "Action"
         },
         "data_description": {
-          "history_days": "A shorter time deletes older records; if there are any, you are asked first."
+          "history_minutes": "This does not change measurement frequency; observations accumulate continuously in memory. It only sets the disk write interval. In a normal sudden power loss the observations since the last successful write (roughly this interval) may be lost; disk errors or delayed writes can lose more. Pending records are flushed on a normal shutdown.",
+          "history_days": "A shorter time deletes older records; if there are any, you are asked first.",
+          "options_action": "Choose Back and press Submit to return to the main menu. Changes on this page are discarded."
         }
       },
       "history_confirm": {
@@ -309,7 +344,8 @@
         "description": "All statistics records before {date} are deleted. This cannot be undone. To keep them, first download them as CSV on the Statistics tab of the panel.\n\nNothing has changed yet. If you close this window, everything stays as it is.",
         "menu_options": {
           "history_apply": "Save and delete older records",
-          "history": "Go back without deleting"
+          "history": "Go back without deleting",
+          "back": "Discard changes and return to main menu"
         }
       }
     },
@@ -322,7 +358,8 @@
       "invalid_address": "Enter an address of your home network, for example 192.168.1.50.",
       "own_address": "This is the address of Home Assistant itself. Enter the address of the Cosa or leave this empty.",
       "address_in_other_entry": "Another COSA Termostat entry has this address. Each Cosa has one entry; check the address.",
-      "port_busy": "Another program uses this port; for 80 that may be a web server, for 53 AdGuard or Pi-hole. Leave this service off or stop that program first.",
+      "dns_port_unavailable": "Port 53 cannot be opened on this address. If AdGuard Home or Pi-hole already handles names, leave this service off and, if needed, use a name record restricted to the Cosa.",
+      "clock_port_unavailable": "Port 80 cannot be opened on this address. Home Assistant's web interface may use it. Leave the clock service off; use the thermostat's own clock or the Weekly program and manual mode setting.",
       "invalid_wifi": "Enter the Wi-Fi name. It can have up to 32 characters; letters with accents count twice.",
       "invalid_wifi_password": "The Wi-Fi password can have at most 64 characters. Enter it again.",
       "retype_password": "Enter the password again; for safety it was not kept.",
@@ -350,7 +387,8 @@
       "flow_outdoor_too_high": "Advanced settings: No calculation is possible with these values. Enter a lower temperature for the coldest day or reduce the heat from sun, people and appliances.",
       "invalid_hand_range": "There must be at least one full degree from 30 to 80 °C between the lowest and the highest temperature. With underfloor heating the upper limit is 45 °C.",
       "invalid_flow_output": "This entity cannot be used. Choose one of your boiler that shows °C and whose limits overlap the temperatures above.",
-      "own_outdoor_source": "This value comes from the Cosa itself, it is not the outdoor temperature. Choose a weather entity or a sensor outside."
+      "own_outdoor_source": "This value comes from the Cosa itself, it is not the outdoor temperature. Choose a weather entity or a sensor outside.",
+      "invalid_gas_companion": "Choose a cumulative statistic in the other unit (m³ or kWh) for the same gas as the main source."
     },
     "abort": {
       "entry_unavailable": "COSA Termostat is not running at the moment. Look for a notice under Settings → Repairs, then reload COSA Termostat.",
@@ -406,6 +444,21 @@
       },
       "flow_temperature": {
         "name": "Recommended flow temperature"
+      },
+      "heating_today": {
+        "name": "Heating demand time today"
+      },
+      "heating_month": {
+        "name": "Heating demand time this month"
+      },
+      "room_mean_24h": {
+        "name": "Mean room temperature last 24 hours"
+      },
+      "heating_starts_today": {
+        "name": "Heating demand starts today"
+      },
+      "heating_cycle_today": {
+        "name": "Mean heating demand cycle time today"
       }
     },
     "binary_sensor": {
@@ -498,7 +551,7 @@
     },
     "service_port_busy": {
       "title": "A local service for the Cosa is not running (port {ports})",
-      "description": "Another program uses this port: {ports}. Port 80 may be taken by a web server, port 53 by AdGuard or Pi-hole. Your thermostat keeps working, but the Cosa cannot use this service.\n\nStop that program, or turn the service off under Settings → Devices & services → COSA Termostat → Configure → **Local name and clock service**. The notice goes away once COSA Termostat is reloaded."
+      "description": "A local service could not open the port: {ports}. Port 80 may be used by Home Assistant's web interface, and port 53 by AdGuard Home or Pi-hole. Your thermostat keeps working.\n\nTurn the affected optional service off under Configure → Local name and clock service. For time, use the thermostat's own clock or let Home Assistant run the weekly program. The notice disappears after COSA Termostat is reloaded."
     },
     "listen_address_unavailable": {
       "title": "The address of Home Assistant changed, the Cosa cannot connect",
@@ -593,6 +646,12 @@
         "auto": "Find out by itself (recommended)",
         "end": "The end of the period (meter reading)",
         "start": "The start of the period"
+      }
+    },
+    "options_action": {
+      "options": {
+        "apply": "Continue / Save",
+        "back": "Back (discard changes)"
       }
     }
   },

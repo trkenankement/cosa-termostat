@@ -51,6 +51,15 @@ class SharedState:
     statistics_months: Any = None  # {month: what its file holds}
     statistics_archiving = False
     statistics_saved_at = 0.0
+    # Read-only summaries calculated from the same hour buckets, never persisted separately.
+    statistics_summary: tuple[int | None, int | None, float | None, int | None, int | None] = (
+        None,
+        None,
+        None,
+        None,
+        None,
+    )
+    statistics_summary_key: tuple | None = None
     clearing = False  # the user is deleting the history
     history_outdoor = True  # outdoor temperature was recorded at the last sample
 

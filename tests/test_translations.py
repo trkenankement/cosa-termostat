@@ -63,6 +63,7 @@ class TranslationTests(unittest.TestCase):
             | constants(module('flow_options.py'))
             | constants(module('network_preflight.py'))
             | constants(module('outdoor_choice.py'))
+            | constants(module('gas_ha.py'))
         )
         steps = {
             node.name.removeprefix('async_step_')

@@ -27,6 +27,7 @@ async def attach(hass, entry, runtime):
         await _simulate(hass, runtime)
     else:
         await _load(runtime)
+    refresh_summary(runtime)
 
 
 async def _simulate(hass, runtime):
@@ -277,6 +278,33 @@ def _clock_ready(runtime, stats, now, elapsed):
     return True
 
 
+def refresh_summary(runtime):
+    """Calculate the opt-in summary sensors from the already loaded statistics.
+
+    A minute is ample for dashboard values. There is no new timer, recorder
+    query, file, or extra observation. Invalidate immediately on a new store,
+    cleared history or an uncertain timeline.
+    """
+    stats = runtime.statistics
+    trusted = (
+        stats is not None
+        and not (runtime.closed or runtime.clearing or runtime.statistics_failed or runtime.statistics_closing)
+        and runtime.statistics_boot is None
+        and runtime.statistics_shadow is None
+        and not runtime.statistics_clock_issue
+    )
+    now = time()
+    zone = runtime.statistics_hass.config.time_zone
+    key = int(now // 60), zone, id(stats), trusted
+    if key != runtime.statistics_summary_key:
+        runtime.statistics_summary_key = key
+        try:
+            runtime.statistics_summary = stats.summary_values(zone, now) if trusted else (None, None, None, None, None)
+        except (ValueError, TypeError, OverflowError) as err:
+            runtime.statistics_summary = (None, None, None, None, None)
+            _LOGGER.warning('COSA Termostat statistics summary unavailable (%s)', type(err).__name__)
+
+
 def tick(runtime):
     stats = runtime.statistics
     if stats is None or runtime.closed or runtime.statistics_closing or runtime.clearing:
@@ -351,6 +379,7 @@ async def clear(runtime):
             runtime.statistics_saved_at = monotonic()
         finally:
             runtime.clearing = False
+            refresh_summary(runtime)
 
 
 async def close(runtime):

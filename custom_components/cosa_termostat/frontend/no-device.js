@@ -29,6 +29,9 @@ function explain(panel) {
   if (!view) return { title: shell.failure[message] ?? shell.failure.unavailable, lines: [], actions: [retry()] };
   if (view.status?.connected === true) return { title: noDevice.noData, lines: [noDevice.noDataNote], icon: 'timer', actions: [retry()] };
   if (hasNotConnected(view)) {
+    if (view.health.previously_connected === true) {
+      return { title: noDevice.reconnecting, lines: [noDevice.reconnectNote], actions: [retry()] };
+    }
     return {
       title: noDevice.notConnected, lines: [noDevice.firstTime, noDevice.before],
       actions: [openSettings('a.button'), retry('button')],

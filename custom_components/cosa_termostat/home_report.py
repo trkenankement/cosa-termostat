@@ -323,6 +323,7 @@ def report(stats: LocalStatistics, zone_name: str, now: float, gas=(), summer=(6
                 'span': _span(period),
                 'm3': period.m3,
                 'kwh': period.kwh,
+                'exact': period.exact,
                 'cost': period.cost,
                 'days': period.days,
                 'heat_per_day': m['heat_per_day'] if m['coverage'] >= COVERED else None,

@@ -82,15 +82,15 @@ Kullanıcının gördüğü her metin Türkçe ve İngilizce yazılır:
 
 Türkçe metin "siz" der ve teknik sözcük kullanmaz. Eksik çeviriyi testler yakalar.
 
+## Geliştirme ve sürüm hazırlığı
+
+1. Özellikleri ayrı dallarda geliştirip çekme isteğiyle `dev` dalında toplayın.
+2. Yeni sürüm için `CHANGELOG.md` başına `## Yayımlanmamış` bölümü ekleyip değişiklikleri madde madde yazın. Bu bölümde en az bir madde bulunmalıdır.
+3. `dev` dalına gönderim yapıldığında Tests iş akışı İstanbul yılı ve o yıl yayımlanan en büyük sıra numarasını kullanarak sonraki sürümü hesaplar. Hem ilk başlığı hem `manifest.json` sürümünü günceller. Örneğin 2026.1 sonrasında 2026.2, yeni yılda 2027.1 gelir.
+4. Otomatik işlem bitince güncel `dev` dalını alın. Yayımdan önce eklenen değişiklikleri hazırlanan başlığa yazın. Yeni bir başlık açmayın. `dev` dalından `main` dalına çekme isteği açıp son sürümdeki kontrollerin geçmesini bekleyin. Birleştirmede geçmişi korumak için merge commit kullanın.
+
 ## Sürüm yayımlamak
 
-Depo sahibi içindir. Çekme istekleri ve ana dala gönderimler yalnız testleri çalıştırır.
+Depo sahibi GitHub'da **Actions → Tests → Run workflow** ile `main` dalını seçer. Sürüm numarası dosyadan okunur. Birleştirme tek başına yayın oluşturmaz.
 
-1. `manifest.json` içindeki sürüm ile `CHANGELOG.md` içindeki ilk başlığı aynı yapın ve `main` dalına alın.
-2. GitHub'da **Actions → Tests → Run workflow** ile `main` dalını seçin, sürümü `v` öneki olmadan girin.
-
-Zorunlu testlerden biri geçmezse, ana dal bu arada ilerlediyse ya da o sürüm zaten varsa yayın durur.
-
-## Sürüm numarası
-
-Yayın numarası yıl ve o yılın yayın sırasından oluşur. Örneğin 2026.1 ve 2026.2 sonrasında yeni yılın ilk yayını 2027.1 olur. Yıl İstanbul saatine göre belirlenir. Etiketin başına `v` eklenir.
+Testler başarısızsa, ana dal ilerlediyse, sürüm sırası veya notları uyuşmuyorsa ya da etiket varsa yayın durur. Başarılı yayında etiketin başına `v` eklenir. Yıl değiştiyse yayımlanmayan başlığı tekrar `## Yayımlanmamış` yapıp `dev` üzerinden yeniden hazırlayın.

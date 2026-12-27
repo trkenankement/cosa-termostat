@@ -10,6 +10,7 @@ from time import monotonic
 from zoneinfo import ZoneInfo
 
 from .const import DEMO, PHYSICAL, PAIRING_SECONDS
+from .clock_health import MAX_OFFSET
 from .demo import DemoPeer
 from .device_store import DeviceStore
 from .private import EntryStoreError, entry_directory
@@ -74,6 +75,11 @@ class EntryRuntime(SharedState):
             'simulation': self.simulation,
             'closed': self.closed,
         }
+
+    def previously_connected(self):
+        # The template alone is generated at setup, not evidence of a connection.
+        # Reuse the receiver/thermostat's validated settings already saved by us.
+        return bool(self.auto is not None and (self.auto.state.endpoint or self.auto.state.node))
 
     def thermostat_firmware(self):
         """The version that the thermostat reported itself, or None."""
@@ -140,7 +146,7 @@ class EntryRuntime(SharedState):
         source, offset = self.device_clock()
         # Only the boot clock is the device's own. Never turn a clock jump or a
         # misconfigured time zone into a large change in heating suspension.
-        return offset if source == 'boot' and offset is not None and abs(offset) <= 60 else 0
+        return offset if source == 'boot' and offset is not None and abs(offset) <= MAX_OFFSET else 0
 
     def state_changed(self):
         """Debounced private save of the device's own last settings."""
@@ -298,6 +304,7 @@ class EntryRuntime(SharedState):
             self.controller.live.health.get('combiState'),
             self.device_clock(),
             tuple((self.flow_report or {}).items()),
+            self.statistics_summary,
         )
         if data != self._last:
             self._last = data

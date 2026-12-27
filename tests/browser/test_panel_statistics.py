@@ -195,7 +195,7 @@ def test_the_period_is_a_list_on_a_phone(open_panel):
     expect(page.locator('#shown-range')).to_have_text('1 Kasım 2025 – 3 Kasım 2025')
     expect(page.locator('#stats-period')).to_have_value('custom')
     page.locator('#stats-period').select_option('7')
-    page.wait_for_function("sent('statistics').at(-1).days===7")
+    page.wait_for_function("sent('statistics').at(-1).days==='calendar_week'")
     expect(page.locator('#stats-start')).to_have_count(0)
 
 
@@ -391,7 +391,72 @@ def test_three_years_of_months_fit(open_panel, screen):
 
 def test_the_periods_do_not_repeat_each_other(open_panel):
     names = statistics(open_panel, FULL).locator('[id^=stats-][aria-pressed]').all_inner_texts()
-    assert names == ['Bugün', 'Dün', '7 gün', '30 gün', '365 gün', 'Bu yıl']
+    assert names == ['Gün', 'Hafta', 'Ay', 'Yıl', 'Özel']
+
+
+@pytest.mark.parametrize('size', [DESKTOP, PHONE], ids=['desktop', 'phone'])
+def test_calendar_month_and_year_are_real_calendar_periods(open_panel, size):
+    page = open_panel(size, setup=FULL, now='2026-12-04T09:00:00Z')
+    tab(page, 'statistics')
+
+    def select(value):
+        if size == DESKTOP:
+            page.locator('#stats-' + value).click()
+        else:
+            page.locator('#stats-period').select_option(value)
+
+    def requested():
+        return page.evaluate("(({days,start,end})=>[days,start,end])(sent('statistics').at(-1))")
+
+    select('30')
+    assert requested() == ['calendar_month', '2026-12-01', '2026-12-04']
+    expect(page.locator('#stats-range')).to_contain_text('Aralık 2026')
+    expect(page.locator('#stats-next')).to_be_disabled()
+    page.locator('#stats-prev').click()
+    assert requested() == ['calendar_month', '2026-11-01', '2026-11-30']
+    expect(page.locator('#stats-range')).to_contain_text('Kasım 2026')
+    page.locator('#stats-next').click()
+    assert requested() == ['calendar_month', '2026-12-01', '2026-12-04']
+    select('year')
+    assert requested()[0] == 'year'
+    page.locator('#stats-prev').click()
+    assert requested() == ['calendar_year', '2025-01-01', '2025-12-31']
+    expect(page.locator('#stats-range')).to_have_text('2025')
+    assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+
+
+def test_calendar_week_crosses_year_and_day_uses_ha_zone(open_panel):
+    # In Istanbul it is Jan 1, even though UTC/browsers may still be in Dec 31.
+    page = open_panel(setup=FULL, now='2026-12-31T21:05:00Z')
+    tab(page, 'statistics')
+
+    def requested():
+        return page.evaluate("(({days,start,end})=>[days,start,end])(sent('statistics').at(-1))")
+
+    assert requested() == ['calendar_week', '2026-12-28', '2027-01-01']
+    page.locator('#stats-prev').click()
+    assert requested() == ['calendar_week', '2026-12-21', '2026-12-27']
+    page.locator('#stats-1').click()
+    assert requested()[0] == 1
+    expect(page.locator('#stats-range')).to_contain_text('1 Ocak 2027')
+    page.locator('#stats-prev').click()
+    assert requested()[0] == 'yesterday'
+    page.locator('#stats-prev').click()
+    assert requested() == ['custom', '2026-12-30', '2026-12-30']
+    page.locator('#stats-next').click()
+    assert requested()[0] == 'yesterday'
+
+
+def test_last_view_and_past_anchor_are_remembered(open_panel):
+    page = open_panel(setup=FULL, now='2028-03-01T09:00:00Z')
+    tab(page, 'statistics')
+    page.locator('#stats-30').click()
+    page.locator('#stats-prev').click()
+    expect(page.locator('#stats-range')).to_have_text('Şubat 2028')
+    page.evaluate('ui().remove();mount()')
+    tab(page, 'statistics')
+    expect(page.locator('#stats-range')).to_have_text('Şubat 2028')
+    assert page.evaluate("(({start,end})=>[start,end])(sent('statistics').at(-1))") == ['2028-02-01', '2028-02-29']
 
 
 def test_choosing_another_period_keeps_the_page(open_panel):

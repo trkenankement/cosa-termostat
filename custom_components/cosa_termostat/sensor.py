@@ -1,4 +1,4 @@
-"""Validated sensor telemetry only; never expose raw identities or schedule."""
+"""Validated telemetry and read-only summaries; never expose raw identities or schedule."""
 
 from homeassistant.components.sensor import SensorEntity, SensorDeviceClass, SensorStateClass
 from homeassistant.const import (
@@ -44,7 +44,11 @@ async def async_setup_entry(hass, entry, async_add_entities):
             else []
         )
         + [FlowSensor(entry)]
+        + [SummarySensor(entry, key) for key in SUMMARY_KEYS]
     )
+
+
+SUMMARY_KEYS = ('heating_today', 'heating_month', 'room_mean_24h', 'heating_starts_today', 'heating_cycle_today')
 
 
 ENUMS = {
@@ -99,6 +103,35 @@ class DeviceClockSensor(CosaEntity, SensorEntity):
     @property
     def available(self):
         return self.runtime.controller.session is not None and self.native_value is not None
+
+
+class SummarySensor(CosaEntity, SensorEntity):
+    """Derived from existing statistics, even when the thermostat is offline."""
+
+    # Opt in: if enabled, HA Recorder can log the states normally. No state
+    # class means no additional long-term statistical series. We never edit
+    # the owner's Recorder include/exclude configuration.
+    _attr_entity_registry_enabled_default = False
+    _attr_state_class = None
+
+    def __init__(self, entry, key):
+        super().__init__(entry, key, key)
+        self.index = SUMMARY_KEYS.index(key)
+        if key == 'room_mean_24h':
+            self._attr_device_class = SensorDeviceClass.TEMPERATURE
+            self._attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
+            self._attr_suggested_display_precision = 1
+        elif key != 'heating_starts_today':
+            self._attr_device_class = SensorDeviceClass.DURATION
+            self._attr_native_unit_of_measurement = UnitOfTime.SECONDS
+
+    @property
+    def native_value(self):
+        return self.runtime.statistics_summary[self.index]
+
+    @property
+    def available(self):
+        return not self.runtime.closed and self.native_value is not None
 
 
 class FlowSensor(CosaEntity, SensorEntity):

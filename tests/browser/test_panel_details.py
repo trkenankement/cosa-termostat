@@ -237,7 +237,8 @@ def test_a13_no_shares_from_a_few_minutes(page, answer):
 def test_a13_a_finished_period_does_not_collect_any_more(page):
     page.evaluate(f'window.stats={json.dumps({**DAY, "valid": 300, "coverage": 0.003, "eligible": 300, "comfort": 0})}')
     tab(page, 'statistics')
-    page.locator('#stats-yesterday').click()
+    page.locator('#stats-1').click()
+    page.locator('#stats-prev').click()
     page.wait_for_function('ui().stats.current')
     assert 'Veri toplanıyor' not in text(page)
     assert 'Bu dönemde oran hesaplamaya yetecek kayıt yok.' in text(page)

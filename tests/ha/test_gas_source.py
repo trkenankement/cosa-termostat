@@ -42,7 +42,7 @@ async def energy(hass):
     await hass.async_block_till_done()
 
 
-async def add_bills(hass, statistic, unit, unit_class, amounts):
+async def add_bills(hass, statistic, unit, unit_class, amounts, *, name=None):
     """One entry a month, on the 14th at noon, the last one in the past."""
     today = dt_util.now()
     days, total = [], 0.0
@@ -58,7 +58,7 @@ async def add_bills(hass, statistic, unit, unit_class, amounts):
         {
             'mean_type': StatisticMeanType.NONE,
             'has_sum': True,
-            'name': statistic,
+            'name': name or statistic,
             'source': statistic.split(':')[0],
             'statistic_id': statistic,
             'unit_class': unit_class,
@@ -111,6 +111,43 @@ async def test_units_end_in_the_same_bills(energy, hass, unit, unit_class, facto
     assert (last.m3, last.kwh, last.cost) == (pytest.approx(120, rel=1e-4), pytest.approx(1276.8, rel=1e-4), 1800)
 
 
+async def test_actual_gas_volume_and_energy_are_read_together(energy, hass):
+    await add_bills(hass, 'bills:gas_energy', 'kWh', 'energy', [400, 800, 1500])
+    await add_bills(hass, 'bills:gas_volume', 'ft³', 'volume', [40 / FT3, 80 / FT3, 120 / FT3])
+    await add_bills(hass, 'bills:cost', 'TRY', None, [600, 1200, 1800])
+    await use_in_energy(hass, ('bills:gas_energy', 'bills:cost'))
+    result = await gas_ha.read(hass, {gas_ha.COMPANION: 'bills:gas_volume'})
+    last = result['periods'][-1]
+    assert last.m3 == pytest.approx(120, rel=1e-4)
+    assert (last.kwh, last.cost, last.exact) == (1500, 1800, True)
+    assert result['companion']['status'] == 'measured'
+    assert len(await gas_ha.sources(hass)) == 1
+    assert await gas_ha.errors(hass, {gas_ha.COMPANION: 'bills:gas_volume'}) == {}
+    assert await gas_ha.errors(hass, {gas_ha.COMPANION: 'bills:gas_energy'}) == {
+        gas_ha.COMPANION: 'invalid_gas_companion'
+    }
+    unavailable = await gas_ha.read(hass, {gas_ha.COMPANION: 'bills:removed'})
+    assert unavailable['companion']['status'] == 'unavailable'
+    assert unavailable['periods'][-1].kwh == 1500
+
+
+async def test_companion_selection_does_not_add_an_energy_source(energy, hass, ports):  # noqa: F811
+    await add_bills(hass, 'bills:gas_energy', 'kWh', 'energy', [400, 800, 1500])
+    await add_bills(hass, 'bills:gas_volume', 'm³', 'volume', [40, 80, 120])
+    await use_in_energy(hass, ('bills:gas_energy', None))
+    entry = await running_entry(hass)
+    options = hass.config_entries.options
+    form = await open_options(hass, entry, 'gas')
+    assert gas_ha.COMPANION in form['data_schema'].schema
+    saved = await options.async_configure(form['flow_id'], {gas_ha.COMPANION: 'bills:gas_volume'})
+    assert saved['type'] is FlowResultType.CREATE_ENTRY
+    assert entry.options[gas_ha.COMPANION] == 'bills:gas_volume'
+    assert len(await gas_ha.sources(hass)) == 1
+    form = await open_options(hass, entry, 'gas')
+    await options.async_configure(form['flow_id'], {})
+    assert gas_ha.COMPANION not in entry.options
+
+
 async def test_without_a_usable_source_it_says_why(energy, hass):
     assert (await gas_ha.read(hass, {}))['status'] == 'no_source'
     await use_in_energy(hass, ('bills:gas', None))
@@ -123,6 +160,22 @@ async def test_without_a_usable_source_it_says_why(energy, hass):
     odd = await gas_ha.read(hass, {'gas_statistic': 'bills:gas'})  # compared with itself, not converted
     assert (odd['status'], odd['unit'], odd['converted']) == ('ready', 'kg', False)
     assert [period.kwh * odd['per_kwh'] for period in odd['periods']] == [1, 2, 3]
+
+
+async def test_source_name_comes_from_recorder_metadata_and_keeps_its_id(energy, hass):
+    label = 'Doğal gaz tüketimi (kWh)'
+    await add_bills(hass, 'bills:friendly_gas', 'kWh', 'energy', [400, 800, 1200], name=label)
+    await use_in_energy(hass, ('bills:friendly_gas', None))
+    source = (await gas_ha.sources(hass))[0]
+    assert (source.statistic, source.name) == ('bills:friendly_gas', label)
+    assert (await gas_ha.read(hass, {gas_ha.SOURCE: source.statistic}))['name'] == label
+    assert await gas_ha.in_use(hass, {}) == label
+
+    from homeassistant.components.energy.data import async_get_manager
+
+    manager = await async_get_manager(hass)
+    await manager.async_update({'energy_sources': [{**manager.data['energy_sources'][0], 'name': 'Benim gaz sayacım'}]})
+    assert (await gas_ha.sources(hass))[0].name == 'Benim gaz sayacım'
 
 
 async def test_without_the_energy_page(hass):

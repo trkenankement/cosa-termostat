@@ -640,6 +640,28 @@ async def test_diagnostic_words_are_plain(hass):
         assert texts[f'{prefix}.binary_sensor.pending.name'] == name
 
 
+async def test_summary_entities_are_opt_in_and_do_not_create_long_term_statistics(hass, simulation):
+    from custom_components.cosa_termostat.sensor import SUMMARY_KEYS, SummarySensor
+
+    registry = er.async_get(hass)
+    for key in SUMMARY_KEYS:
+        sensor = SummarySensor(simulation, key)
+        registered = registry.async_get(entity_id(hass, 'sensor', simulation, key))
+        assert registered.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+        assert hass.states.get(registered.entity_id) is None
+        assert not sensor.entity_registry_enabled_default and sensor.state_class is None
+        assert sensor.native_value == simulation.runtime_data.statistics_summary[sensor.index]
+        registry.async_update_entity(registered.entity_id, disabled_by=None)
+    assert await hass.config_entries.async_reload(simulation.entry_id)
+    await hass.async_block_till_done()
+    for key in SUMMARY_KEYS:
+        state = hass.states.get(entity_id(hass, 'sensor', simulation, key))
+        assert state is not None
+        native = SummarySensor(simulation, key).native_value
+        assert (state.state == 'unavailable') == (native is None)
+        assert 'state_class' not in state.attributes
+
+
 async def test_card_without_a_device_or_statistics(hass, simulation):
     from custom_components.cosa_termostat import card
 

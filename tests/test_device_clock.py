@@ -24,8 +24,12 @@ class DeviceClockTests(unittest.TestCase):
         for source, offset, age, expected in [
             ('boot', 22, 5, 22),
             ('boot', -22, 5, -22),
-            ('boot', 61, 5, 0),
-            ('boot', -198, 5, 0),
+            ('boot', 61, 5, 61),
+            ('boot', -198, 5, -198),
+            ('boot', 300, 5, 300),
+            ('boot', -300, 5, -300),
+            ('boot', 301, 5, 0),
+            ('boot', -301, 5, 0),
             ('na', 22, 5, 0),
             ('nuvia', 22, 5, 0),
             ('boot', 22, -5, 0),
@@ -38,6 +42,25 @@ class DeviceClockTests(unittest.TestCase):
                 s.controller = SimpleNamespace(connected_at=now.timestamp() - 25000, telemetry_stale_after=21600)
                 s.device_clock = lambda: EntryRuntime.device_clock(s)
                 self.assertEqual(EntryRuntime._ventilation_offset(s, now), expected)
+
+    def test_ventilation_rejects_clock_sample_from_previous_connection(self):
+        now = datetime(2026, 12, 25, 12, 25, 23, tzinfo=timezone.utc)
+        received = now.timestamp() - 10
+        s = stub({'time_received': received, 'time': received + 10800 + 200, 'hasTime': 'boot'})
+        s.controller = SimpleNamespace(connected_at=now.timestamp() - 5, telemetry_stale_after=21600)
+        s.device_clock = lambda: EntryRuntime.device_clock(s)
+        self.assertEqual(EntryRuntime._ventilation_offset(s, now), 0)
+
+    def test_connection_history_uses_only_actual_saved_device_state(self):
+        runtime = SimpleNamespace(auto=SimpleNamespace(state=SimpleNamespace(endpoint={}, node=None)))
+        self.assertFalse(EntryRuntime.previously_connected(runtime))
+        runtime.auto.state.endpoint = {'mode': 'manual'}
+        self.assertTrue(EntryRuntime.previously_connected(runtime))
+        runtime.auto.state.endpoint = {}
+        runtime.auto.state.node = {'serialNo': 'known'}
+        self.assertTrue(EntryRuntime.previously_connected(runtime))
+        runtime.auto = None
+        self.assertFalse(EntryRuntime.previously_connected(runtime))
 
     def test_offset_uses_reception_time(self):
         received = time.time() - 600  # report arrived 10 minutes ago

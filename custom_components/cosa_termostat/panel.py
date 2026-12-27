@@ -166,7 +166,11 @@ def ws_program(hass, connection, msg):
     if action:
         view['last_action'] = action
     if not runtime.simulation:
-        view['health'] = {**runtime.controller.health_summary(), **runtime.diagnostic_details()}
+        view['health'] = {
+            **runtime.controller.health_summary(),
+            **runtime.diagnostic_details(),
+            'previously_connected': runtime.previously_connected(),
+        }
     view['flow_status'] = _flow_status(hass, runtime)
     if runtime.flow_report is not None:
         view['flow'] = {**runtime.flow_report, **runtime.flow_advisor.boiler_plan()}
@@ -263,7 +267,9 @@ async def ws_resync(hass, connection, msg):
     {
         vol.Required('type'): 'cosa_termostat/statistics',
         vol.Required('entry_id'): vol.All(str, vol.Length(min=1, max=128)),
-        vol.Required('days'): vol.In([1, 7, 30, 365, 'yesterday', 'year', 'custom']),
+        vol.Required('days'): vol.In(
+            [1, 7, 30, 365, 'yesterday', 'year', 'custom', 'calendar_week', 'calendar_month', 'calendar_year']
+        ),
         vol.Optional('start'): vol.All(str, vol.Length(min=10, max=10)),
         vol.Optional('end'): vol.All(str, vol.Length(min=10, max=10)),
         vol.Required('tolerance'): vol.In([0.3, 0.5, 0.7, 1.0]),

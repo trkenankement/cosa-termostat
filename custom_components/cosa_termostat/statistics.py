@@ -25,6 +25,18 @@ WARMUPS = 300  # the latest ones are kept
 ENOUGH = 3600  # s of records, and half of the time, before a part is compared
 
 
+def mean_cycle(heat, cycles, cycle_seconds):
+    """Only a representative set of completed, observed heat-demand cycles."""
+    if (
+        cycles >= MIN_CYCLES
+        and heat > 0
+        and MIN_CYCLE_SHARE * heat <= cycle_seconds
+        and MIN_CYCLE_SHARE * cycle_seconds <= heat
+    ):
+        return cycle_seconds / cycles
+    return None
+
+
 def numeric(value, low, high):
     return type(value) in (int, float) and low <= value <= high
 
@@ -264,7 +276,7 @@ class LocalStatistics:
             start = until
 
     def _switched(self, now, heating):
-        """Count burner starts and complete heating cycles."""
+        """Count observed heat-demand starts and complete demand cycles."""
         row = self._hour(now)
         if heating:
             row[6] += 1
@@ -279,8 +291,18 @@ class LocalStatistics:
         tz = _zone(zone)
         today = datetime.fromtimestamp(now, tz).date()
         last = today
-        if days == 'custom':
+        if days in ('custom', 'calendar_week', 'calendar_month', 'calendar_year'):
             first, last = date.fromisoformat(start), date.fromisoformat(end)
+            if days == 'calendar_week' and (first.weekday() != 0 or last != min(today, first + timedelta(days=6))):
+                raise ValueError('invalid calendar week')
+            if days == 'calendar_month':
+                next_month = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
+                if first.day != 1 or last != min(today, next_month - timedelta(days=1)):
+                    raise ValueError('invalid calendar month')
+            if days == 'calendar_year' and (
+                (first.month, first.day) != (1, 1) or last != min(today, date(first.year, 12, 31))
+            ):
+                raise ValueError('invalid calendar year')
         elif days == 'yesterday':
             first = last = today - timedelta(days=1)
         elif days == 'year':
@@ -298,6 +320,54 @@ class LocalStatistics:
             return datetime.combine(day, datetime.min.time(), tzinfo=tz).timestamp()
 
         return midnight(first), min(now, midnight(last + timedelta(days=1)))
+
+    def summary_values(self, zone, now):
+        """Today/month heat demand seconds, mean room temperature 24 h, starts and representative cycle duration.
+
+        Only observed time counts. Like the panel, exclude a partially preceding
+        UTC-hour bucket: its sub-hour measurements were not saved. Do not
+        extrapolate missing measurements or claim actual burner running time.
+        The present hour includes only what has already been observed.
+        """
+        if self.through is not None and now < self.through:
+            return None, None, None, None, None
+        tz = _zone(zone)
+        today = datetime.fromtimestamp(now, tz).date()
+        first_day = datetime.combine(today, datetime.min.time(), tzinfo=tz).timestamp()
+        first_month = datetime.combine(today.replace(day=1), datetime.min.time(), tzinfo=tz).timestamp()
+        day_valid = day_heat = day_starts = day_cycles = day_cycle_seconds = 0.0
+        month_valid = month_heat = room_valid = room_sum = 0.0
+        # At most the current month, or 24 hours at the start of a month.
+        # No scan of the old years or copying the history on each update.
+        first_hour = math.ceil(min(first_month, now - 86400) / 3600) * 3600
+        for hour in range(first_hour, math.ceil(now / 3600) * 3600, 3600):
+            row = self.hours.get(hour)
+            if row is None:
+                continue
+            if hour >= first_day:
+                day_starts += row[6]
+                day_cycles += row[7]
+                day_cycle_seconds += row[8]
+            if not row[0]:
+                continue
+            valid, heat = row[0], row[1]
+            if hour >= first_month:
+                month_valid += valid
+                month_heat += heat
+            if hour >= first_day:
+                day_valid += valid
+                day_heat += heat
+            if hour >= now - 86400:
+                room_valid += valid
+                room_sum += row[4]
+        cycle = mean_cycle(day_heat, day_cycles, day_cycle_seconds)
+        return (
+            round(day_heat) if day_valid else None,
+            round(month_heat) if month_valid else None,
+            round(room_sum / room_valid, 2) if room_valid else None,
+            int(day_starts) if day_valid else None,
+            round(cycle) if cycle is not None else None,
+        )
 
     def hourly(self, days, zone, now=None, *, start=None, end=None):
         """Hours of the range with an outdoor record, for the savings estimate:
@@ -334,22 +404,18 @@ class LocalStatistics:
         # A restart loses the beginning of a cycle. A cycle ending in this
         # period may also include time before it. Reject unrepresentative totals,
         # but not a demand that merely ran a little over midnight.
-        representative = (
-            cycles >= MIN_CYCLES
-            and heat > 0
-            and MIN_CYCLE_SHARE * heat <= cycle_seconds
-            and MIN_CYCLE_SHARE * cycle_seconds <= heat
-        )
+        cycle = mean_cycle(heat, cycles, cycle_seconds)
         offset = BASE + TOLERANCES.index(tolerance) * 3
         # A heating thermostat cannot cool: a home that is warm by itself is not a loss of comfort.
         above = sum(_time_above(r, offset) for _, r in hours)
         one_day = days in (1, 'yesterday') or (days == 'custom' and start == end)
-        form = '%H:00' if one_day else '%Y-%m' if days in (365, 'year', 'last_year') else '%Y-%m-%d'
+        form = '%H:00' if one_day else '%Y-%m' if days in (365, 'year', 'last_year', 'calendar_year') else '%Y-%m-%d'
 
         def label(hour):
             return datetime.fromtimestamp(hour, tz).strftime(form)
 
         first_record = min((h for h, r in self.hours.items() if r[0] > 0), default=None)
+        calendar = days in ('calendar_week', 'calendar_month', 'calendar_year', 'year')
         passed = {}  # seconds of each hour, day or month of the range that are over
         for hour in range(int(first), math.ceil(now), 3600):
             passed[label(hour)] = passed.get(label(hour), 0) + min(3600, now - hour)
@@ -373,7 +439,7 @@ class LocalStatistics:
             'cold': total[offset + 1] / 3600 if eligible else None,
             'hot': total[offset + 2] / 3600 if eligible else None,
             'starts': int(starts) if valid else None,
-            'cycle': cycle_seconds / cycles if representative else None,
+            'cycle': cycle,
             'complete_cycles': int(cycles),
             'cycle_seconds': round(cycle_seconds),
             'room': room / valid if valid else None,
@@ -390,13 +456,14 @@ class LocalStatistics:
                 }
                 for key, v in groups.items()
             ],
-            # From the first record on: before it there was nothing to record.
+            # Explicit calendar views show elapsed days/months even if collection started
+            # mid-period. Legacy rolling views continue to start with the first record.
             'without_records': []
             if first_record is None or first_record >= now
             else [
                 key
                 for key in passed
-                if key >= label(max(first, first_record)) and (key not in groups or not groups[key][0])
+                if (calendar or key >= label(max(first, first_record))) and (key not in groups or not groups[key][0])
             ],
             'first_record': first_record,
         }

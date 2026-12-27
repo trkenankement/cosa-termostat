@@ -25,7 +25,7 @@ Sınamak için kontrol ünitesinin elektriğini kesip verin. Birkaç dakika içi
 
 Haftalık program, gece modu ve süreli modlar cihazın kendi saatiyle çalışır. Elle (manuel) modda sıcaklık kontrolü saate bağlı değildir.
 
-**Çoğu kullanıcı için:** 1. yol (termostatın saati) yeterlidir; saat sorunu yaşarsanız 3. yolu (programı Home Assistant yürütsün) seçin.
+**Çoğu kullanıcı için:** 1. yol (termostatın saati) yeterlidir; saat sorunu yaşarsanız 3. yolu (programı Home Assistant yürütsün) seçin. Home Assistant ile saat farkını **Cihaz saat farkı** sensöründen okuyabilirsiniz. Pozitif değer cihazın ileride olduğunu gösterir. Bir dakikalık fark tek başına arıza değildir. Cihaz saati 10 dakika boyunca yoksa veya ölçülen mutlak fark 5 dakikayı aşıyorsa Onarımlar uyarır.
 
 ### 1. Termostatın saati
 
@@ -37,15 +37,17 @@ Zayıf yanı: termostatın pili değişirken ünitenin elektriği de kesilirse i
 
 Cihazın `time.nuvia.com.tr` adını Home Assistant'ın IP'sine çözmesi gerekir.
 
-1. Modeminizde ya da yerel DNS sunucunuzda (AdGuard Home, Pi-hole, OpenWrt) `time.nuvia.com.tr` için Home Assistant IP'sine kayıt ekleyin. Entegrasyonun kendi DNS hizmeti yalnız Cosa'nın iki adını yanıtlar ve başka hiçbir sorguyu iletmez, bu yüzden bütün ağın DNS'i olarak kullanılmaz.
-2. **COSA Termostat → Yapılandır → Yerel ad ve saat hizmeti** sayfasında **Yerel saat hizmeti**'ni açın. Hizmet için Home Assistant'ın kullandığı yerel IP'de TCP 80 boş olmalıdır. Home Assistant OS 2026.8 ve sonrasında yapılan yeni kurulumlar web arayüzü için de varsayılan olarak 80'i kullanır. Eski OS kurulumları mevcut portlarını korur (çoğunlukla 8123); Container kurulumlarında varsayılan 8123'tür. Gerçek portu **Ayarlar → Sistem → Ağ → HTTP sunucusu** altında kontrol edin. 80 doluysa önce termostatın saati (1. yol) veya Home Assistant'ın programı yürütmesi (3. yol) seçeneğini değerlendirin. Web portunu taşımayı seçerseniz yer imlerini, mobil uygulama adreslerini ve varsa proxy ayarlarını yeni porta göre güncelleyin. HTTPS kullanmak tek başına port 80'i boşaltmaz. [Home Assistant HTTP sunucusu](https://www.home-assistant.io/integrations/http/#http-server-settings)
+1. **COSA Termostat → Yapılandır → Yerel ad ve saat hizmeti** sayfasında **Yerel saat hizmeti**'ni açın. Hizmet için Home Assistant'ın kullandığı yerel IP'de TCP 80 boş olmalıdır. Home Assistant OS 2026.8 ve sonrasında yapılan yeni kurulumlar web arayüzü için de varsayılan olarak 80'i kullanır. Eski OS kurulumları mevcut portlarını korur (çoğunlukla 8123); Container kurulumlarında varsayılan 8123'tür. Gerçek portu **Ayarlar → Sistem → Ağ → HTTP sunucusu** altında kontrol edin. 80 doluysa önce termostatın saati (1. yol) veya Home Assistant'ın programı yürütmesi (3. yol) seçeneğini değerlendirin. Web portunu taşımayı seçerseniz yer imlerini, mobil uygulama adreslerini ve varsa proxy ayarlarını yeni porta göre güncelleyin. HTTPS kullanmak tek başına port 80'i boşaltmaz. [Home Assistant HTTP sunucusu](https://www.home-assistant.io/integrations/http/#http-server-settings)
+
+   Port 80 kullanımdaysa iki hizmet **aynı ağ adresi ve portu paylaşamaz**. Bu sürüm, Home Assistant'ın web sunucusu üzerinden saat hizmeti sunmaz. Web arayüzünü durdurmayın, internete çıkış engelini kaldırmayın ve port yönlendirmesi açmayın. Saat hizmetini kapalı bırakıp 1. veya 3. yöntemi uygulayın. Yalnız saat için daha önce eklediğiniz `time.nuvia.com.tr` kaydını kaldırın; Cosa'nın diğer yerel bağlantı kayıtlarına dokunmayın. Yerel saat hizmetini açmadan önce Cosa'nın IP adresini de aynı ayar sayfasına girin; DNS ve saat hizmetini yalnız bu cihaza açık tutun.
+2. Saat hizmetinin açıldığını doğruladıktan sonra modeminizde ya da yerel DNS sunucunuzda (AdGuard Home, Pi-hole, OpenWrt) `time.nuvia.com.tr` için Home Assistant IP'sine kayıt ekleyin. Entegrasyonun kendi DNS hizmeti yalnız Cosa'nın iki adını yanıtlar ve başka hiçbir sorguyu iletmez, bu yüzden bütün ağın DNS'i olarak kullanılmaz.
 3. Üniteyi yeniden başlatın. **Cihaz saat kaynağı** sensörü `nuvia` gösteriyorsa saat Home Assistant'tan gelmiştir.
 
-Modeminiz yerel DNS kaydı desteklemiyorsa her şey HA içinde kalacak şekilde **AdGuard Home** eklentisi kullanılabilir:
+Saat hizmetinin çalıştığından emin olduktan sonra, modeminiz yerel DNS kaydı desteklemiyorsa **AdGuard Home** kullanılabilir:
 
 1. AdGuard Home eklentisini kurun, üst DNS olarak bugün kullandığınız sunucuyu yazın.
 2. **Filtreler → DNS yeniden yazımları**: `time.nuvia.com.tr` → Home Assistant IP'si. İsterseniz `kiwi-iot.cosa.com.tr` için de aynı kaydı ekleyin.
-3. DNS'i mümkünse **yalnız Cosa ünitesine** Home Assistant IP'si olarak verin (modemde cihaza özel DHCP/DNS seçeneği ya da sabit IP + DNS). Bütün ağın DNS'ini HA'ya verirseniz HA güncellenirken ya da yeniden başlarken evdeki bütün cihazlarda ad çözümleme durur; ikinci bir DNS sunucusu eklemek ise yeniden yazımın rastgele atlanmasına yol açar. Modem bunu desteklemiyorsa DHCP'de DNS'i HA IP'si yapın ve bu riski bilerek kabul edin. Bu durumda da entegrasyonun kendi DNS hizmetini **kapalı** tutun (53 portunu AdGuard kullanır), yalnız saat hizmetini açın.
+3. DNS'i mümkünse **yalnız Cosa ünitesine** Home Assistant IP'si olarak verin (modemde cihaza özel DHCP/DNS seçeneği ya da sabit IP + DNS). Bütün ağın DNS'ini HA'ya verirseniz HA güncellenirken ya da yeniden başlarken evdeki bütün cihazlarda ad çözümleme durur; ikinci bir DNS sunucusu eklemek ise yeniden yazımın rastgele atlanmasına yol açar. Modem cihaza özel DNS ayarını desteklemiyorsa 1. veya 3. yöntemle devam edin. AdGuard Home kullanıyorsanız entegrasyonun kendi DNS hizmetini **kapalı** tutun (53 portunu AdGuard kullanır).
 4. Tanılama dosyasında `clock_served: true` görünüyorsa cihaz saati HA'dan almıştır. `clock_name_resolved` yalnız entegrasyonun kendi DNS'i kullanıldığında anlamlıdır.
 
 Bu yol yalnız yapay termostatla denendi. Kullanırsanız sonucu [bildirim](https://github.com/trkenankement/cosa-termostat/issues) olarak paylaşın.

@@ -32,6 +32,7 @@ function periodChoice(panel) {
   };
   return h('div.stack.periods', null,
     panel.isPhone ? periodList(panel, isOpen, openDates) : periodButtons(panel, isOpen, openDates),
+    stats.period !== 'custom' && calendarNavigation(panel),
     isOpen && dateRange(panel));
 }
 
@@ -43,11 +44,11 @@ function choosePeriod(panel, period) {
 
 function periodButtons(panel, isOpen, openDates) {
   const { t: { statistics }, stats } = panel;
-  return h('div.chips', { role: 'group', 'aria-label': statistics.periodLabel },
+  return h('div.chips.periodChoices', { role: 'group', 'aria-label': statistics.periodLabel },
     PERIODS.map(period => h('button', {
       id: 'stats-' + period, 'aria-pressed': stats.period === period, onclick: () => choosePeriod(panel, period),
     }, statistics.period[period])),
-    h('button', { id: 'stats-dates', 'aria-expanded': isOpen, onclick: openDates }, statistics.customRange));
+    h('button', { id: 'stats-dates', 'aria-expanded': isOpen, 'aria-pressed': stats.period === 'custom', onclick: openDates }, statistics.customRange));
 }
 
 function periodList(panel, isOpen, openDates) {
@@ -58,6 +59,26 @@ function periodList(panel, isOpen, openDates) {
     value: isOpen ? 'custom' : stats.period,
     onchange: value => (value === 'custom' ? openDates() : choosePeriod(panel, PERIODS.find(period => String(period) === value))),
   }));
+}
+
+function calendarNavigation(panel) {
+  const { t: { statistics }, stats, format } = panel;
+  const { start, end } = stats.range;
+  const label = stats.period === 1 ? format.date(start, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })
+    : stats.period === 30 ? format.date(start, { month: 'long', year: 'numeric' })
+      : stats.period === 'year' ? start.slice(0, 4)
+        : start.slice(0, 4) === end.slice(0, 4) ? format.span([start, end], true)
+          : `${format.fullDate(start)} – ${format.fullDate(end)}`;
+  const move = direction => {
+    panel.open.dates = false;
+    panel.feedback.dropAt('dates');
+    stats.move(direction);
+  };
+  return h('div.calendarNavigation', { role: 'group', 'aria-label': statistics.calendarNavigation },
+    h('button', { id: 'stats-prev', 'aria-label': statistics.previous, title: statistics.previous, onclick: () => move(-1), disabled: start <= '0001-01-01' }, '‹'),
+    h('div.calendarRange', { id: 'stats-range', 'aria-live': 'polite' }, h('b', null, label),
+      stats.atCurrent && h('small.muted', null, statistics.untilToday)),
+    h('button', { id: 'stats-next', 'aria-label': statistics.next, title: statistics.next, onclick: () => move(1), disabled: stats.atCurrent }, '›'));
 }
 
 function dateRange(panel) {

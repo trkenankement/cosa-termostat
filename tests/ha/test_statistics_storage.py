@@ -51,6 +51,43 @@ async def test_remove_does_not_resurrect_data(hass):
         assert await Store(hass, 1, f'{key}.review', private=True).async_load() is None
 
 
+async def test_summary_reads_saved_statistics_after_restart_without_an_extra_write(hass, monkeypatch, real_storage):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    await hass.config.async_set_time_zone('Europe/Istanbul')
+    now = datetime(2027, 2, 15, 12, tzinfo=ZoneInfo('Europe/Istanbul')).timestamp()
+    monkeypatch.setattr(statistics_ha, 'time', lambda: now)
+    entry = SimpleNamespace(entry_id='summary', options={})
+    runtime = FakeRuntime(simulation=False, closed=False)
+    await statistics_ha.attach(hass, entry, runtime)
+    assert runtime.statistics_summary == (None, None, None, None, None)
+
+    sample = (21.0, 22.0, True, 'manual', 'home', False)
+    runtime.statistics.observe(now, sample)
+    runtime.statistics.observe(now + 60, sample)
+    now += 60
+    statistics_ha.refresh_summary(runtime)
+    assert runtime.statistics_summary == (60, 60, 21.0, 0, None)
+    assert await runtime.statistics_store.async_load() is None  # summary reads never save
+    await runtime.statistics_store.async_save(runtime.statistics.data())  # the existing main file
+    original = await runtime.statistics_store.async_load()
+
+    restored = FakeRuntime(simulation=False, closed=False)
+    await statistics_ha.attach(hass, entry, restored)
+    assert restored.statistics_summary == (60, 60, 21.0, 0, None)
+    assert await restored.statistics_store.async_load() == original
+    restored.statistics_clock_issue = True
+    statistics_ha.refresh_summary(restored)
+    assert restored.statistics_summary == (None, None, None, None, None)
+    restored.statistics_clock_issue = False
+    statistics_ha.refresh_summary(restored)
+    assert restored.statistics_summary == (60, 60, 21.0, 0, None)
+    await statistics_ha.clear(restored)
+    assert restored.statistics_summary == (None, None, None, None, None)
+    assert await Store(hass, 1, 'cosa_termostat_stats.summary', private=True).async_load() is None
+
+
 async def test_clear_preserves_control_and_removes_history(hass):
     entry = SimpleNamespace(entry_id='review', options={'history_outdoor': False})
     runtime = FakeRuntime(simulation=False, closed=False)
