@@ -33,10 +33,10 @@ def mean_run(rows, running=0.0):
     """
     heat = sum(row[1] for row in rows)
     runs = sum(row[6] for row in rows)
-    first = next((row for row in rows if row[1] > 0), None)
+    first = next((i for i, row in enumerate(rows) if row[1] > 0), None)
     if first is None:
         return None
-    if not first[6]:
+    if not any(row[6] for row in rows[: first + 1]):
         runs += 1  # it already went on when the range began
     mean = heat / runs
     if running and runs > 1:

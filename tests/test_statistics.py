@@ -303,6 +303,10 @@ class RunTests(unittest.TestCase):
         self.feed((540, 1140, True), (1140, 1200, False))
         self.assertEqual(self.values(), (900, 2, 450))
 
+    def test_a_start_in_the_last_second_of_an_hour_counts_once(self):
+        self.feed((3500, 3599, False), (3599, 3600, True), (3600, 3700, None), (3700, 3801, True), (3801, 3900, False))
+        self.assertEqual(self.values(), (101, 1, 101))
+
     def test_an_unknown_first_state_is_not_a_start(self):
         self.feed((3600, 3900, True), (3900, 4000, False))
         self.assertEqual(self.values(), (300, 0, 300))
