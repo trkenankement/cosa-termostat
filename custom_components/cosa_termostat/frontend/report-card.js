@@ -20,6 +20,9 @@ export function homeReportCard(panel) {
     h('h2', null, report.heading),
     h('div.reportTiles', null, holding(panel, answer.cooling), warming(panel, answer.warming), loss(panel, answer)),
     forecast(panel, answer.forecast),
+    answer.thermal?.overshoot && h('p.small', null, report.overshoot, ' · ', format.celsius(answer.thermal.overshoot.mean, 2),
+      ' / ', format.celsius(answer.thermal.overshoot.max), answer.thermal.overshoot.known > 0 &&
+        [' · ', report.beyond, ' ', answer.thermal.overshoot.above, ' / ', answer.thermal.overshoot.known]),
     answer.thermal?.afterheat && h('p.small', null, report.afterheat, ' · ', format.celsius(answer.thermal.afterheat.rise, 2),
       ' · ', format.duration(answer.thermal.afterheat.delay), ' (n = ', answer.thermal.afterheat.count, ')'),
     answer.thermal?.paused && h('p.small', null, report.paused),

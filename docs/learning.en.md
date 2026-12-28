@@ -14,3 +14,7 @@ Use the persistent device switch while an extra heat source is present. This dis
 ## Afterheat
 
 Median net rise and first peak delay across three or more eligible runs. A fresh closing reading and two distinct reports over at least ten minutes are required. The window closes after 45 minutes or at the next demand. Other heat sources may contribute.
+
+## Overshoot
+
+Mean and maximum positive excess above target include zero for runs below target. Only known upper bands enter the separate limit count. No settings are changed.

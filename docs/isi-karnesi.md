@@ -90,3 +90,7 @@ Cihaz sayfasında **Öğrenmeyi duraklat** anahtarını açın. Ek ısı kaynağ
 ## Talep sonrası artış
 
 Son 50 çevrim içinde en az üç uygun ölçümden, kapanıştan sonraki net artışın ve ilk zirveye kadar geçen sürenin ortancası gösterilir. Kapanış ölçümü en çok beş dakikalık olmalıdır. Sonraki 45 dakika veya yeni talebe kadar en az iki yeni bildirim ve en az on dakikaya ulaşan gözlem gerekir. Kesinti, hedef değişimi, havalandırma ve duraklama ölçümü bozar. Güneş ve diğer kaynaklar da odayı ısıtabilir. Bu ölçüm petekteki enerjiyi doğrudan vermez.
+
+## Hedef aşımı
+
+Zirve ile hedef arasındaki pozitif farkın ortalaması ve en yüksek değeri gösterilir. Hedefe ulaşmayan çevrimlerde aşım sıfırdır. Cihazdan kapanışta üst aralık biliniyorsa hedefe bu pay eklenir. Bu sınırı geçenler ayrı sayılır. Örneğin 22 °C hedef, 0,2 °C pay ve 22,5 °C zirve için aşım 0,5 °C, sınırın üzerindeki fark 0,3 °C olur.

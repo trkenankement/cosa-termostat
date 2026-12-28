@@ -86,3 +86,13 @@ def test_afterheat_requires_real_updates_and_stable_conditions():
     restored = Thermal(t.data(), 18000)
     result = restored.report(18000)['afterheat']
     assert result['count'] == 3 and round(result['rise'], 2) == 0.3 and result['delay'] == 720
+
+
+def test_upper_band_only_counts_known_limits():
+    t = Thermal({}, 0)
+    for i, band in enumerate((None, 0.4, 0.2)):
+        t.upper = band
+        afterheat(t, 3000 * i)
+    result = Thermal(t.data(), 10000).report(10000)['overshoot']
+    assert round(result['mean'], 2) == round(result['max'], 2) == 0.4
+    assert result['above'] == 1 and result['known'] == 2

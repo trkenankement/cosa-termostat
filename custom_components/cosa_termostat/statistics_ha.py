@@ -10,6 +10,7 @@ from homeassistant.util import dt as dt_util
 
 from .statistics import LocalStatistics, kept_days, numeric
 from .const import DOMAIN
+from .control_panel import _pid_window
 from . import demo, statistics_archive
 
 _LOGGER = logging.getLogger(__name__)
@@ -356,6 +357,8 @@ def tick(runtime):
             return
         stats.thermal.pause(bool(options.get('learning_paused')))
         seen = getattr(runtime.controller, 'reading_seen', {}).get('temperature')
+        if stats.thermal.live and sample and not sample[2]:
+            stats.thermal.upper = (_pid_window(runtime) or {}).get('pidWindowHigh')
         stats.thermal.reading = seen
         stats.thermal.fresh = seen is not None and 0 <= runtime.controller.clock() - seen <= 300
         stats.observe(now, sample if enabled else None, _outdoor(runtime, now) if outdoor else None)

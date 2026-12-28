@@ -18,6 +18,7 @@ class Run:
     clean: bool = True
     peak: float | None = None
     delay: float | None = None
+    band: float | None = None
 
     def valid(self, now):
         return (
@@ -25,6 +26,7 @@ class Run:
             and valid(self.initial, -30, 60)
             and valid(self.target, 5, 32)
             and type(self.clean) is bool
+            and (self.band is None or valid(self.band, 0, 5))
             and (
                 (self.peak is None and self.delay is None)
                 or (valid(self.final, -30, 60) and valid(self.peak, self.final, 60) and valid(self.delay, 0, 2700))
@@ -59,6 +61,7 @@ class Thermal:
         self.after = None
         self.reading = None
         self.fresh = False
+        self.upper = None
         self.eligible = False
         self.paused = False
         paused = data.get('excluded')
@@ -88,6 +91,8 @@ class Thermal:
     def report(self, now):
         rows = [r for r in reversed(self.runs) if r.end <= now]
         peaks = [r for r in rows if r.clean and r.peak is not None]
+        excess = [max(0, r.peak - r.target) for r in peaks]
+        bands = [max(0, r.peak - r.target - r.band) for r in peaks if r.band is not None]
         durations = [r.end - r.start for r in rows if r.clean]
         return {
             'runs': [asdict(r) for r in rows],
@@ -98,6 +103,15 @@ class Thermal:
                 'delay': median(r.delay for r in peaks),
             }
             if len(peaks) >= 3
+            else None,
+            'overshoot': {
+                'mean': sum(excess) / len(excess),
+                'max': max(excess),
+                'count': len(excess),
+                'above': sum(d > 1e-6 for d in bands),
+                'known': len(bands),
+            }
+            if len(excess) >= 3
             else None,
             'short': sum(x < 300 for x in durations),
             'complete': len(durations),
@@ -165,6 +179,7 @@ class Thermal:
                     run.end, run.final = now, room
                     self.runs = (self.runs + [run])[-50:]
                     if run.clean and self.eligible and self.fresh:
+                        run.band = self.upper
                         self.after, self.high, self.seen = run, room, self.reading
                         self.count = self.delay = self.latest = 0
         self.previous = heat

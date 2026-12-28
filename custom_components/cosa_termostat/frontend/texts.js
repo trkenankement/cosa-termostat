@@ -707,6 +707,8 @@ const TABLE = {
   },
 
   report: {
+    overshoot: ['Hedef aşımı · ortalama / en yüksek', 'Overshoot · mean / maximum'],
+    beyond: ['Cihaz üst sınırını aşan', 'Above device upper limit'],
     afterheat: ['Talep sonrası ortanca artış ve zirve süresi', 'Median rise and time to peak after demand'],
     peak: ['Zirve', 'Peak'],
     paused: ['Öğrenme duraklatıldı. Isıtma ve süre kaydı devam ediyor.', 'Learning paused. Heating and time records continue.'],
