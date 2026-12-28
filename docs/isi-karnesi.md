@@ -82,3 +82,7 @@ Enerji panosundaki gaz kaynağı tek kalmalıdır. Fatura ya da sayaç sistemi a
 ## Kısa çevrimler
 
 Listede tam izlenen taleplerden beş dakikadan kısa olanların payını ve bir saat içinde art arda üç kısa çevrim olup olmadığını gösterir. Bunlar inceleme eşikleridir. Brülör ateşlemesi veya arıza tespiti anlamına gelmez. Günlük ortalama sensörü kendi kurallarıyla çalışır.
+
+## Öğrenmeyi duraklatma
+
+Cihaz sayfasında **Öğrenmeyi duraklat** anahtarını açın. Ek ısı kaynağı etkisini yitirince kapatın. Otomasyonlar da aynı anahtarı kullanabilir. Seçim yeniden başlatmada korunur. Devam eden ısınma ve petek suyu öğrenme dönemleri kesilir. Önceki katsayılar korunur. Duraklamaya değen tam saatler soğuma hesabından çıkarılır. Isı talebi, fatura ve süre kayıtları devam eder.

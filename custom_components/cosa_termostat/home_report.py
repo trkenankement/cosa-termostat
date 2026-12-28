@@ -28,7 +28,7 @@ SHOWN = 13  # periods: a year and the same month before
 # --- Holding and gaining heat --------------------------------------------------
 
 
-def cooling(hours: dict, now: float, gains: float = ASSUMED_GAINS) -> dict:
+def cooling(hours: dict, now: float, gains: float = ASSUMED_GAINS, *, excluded=()) -> dict:
     """How fast the room cools with the heating off, from pairs of full hours.
 
     The hour before the pair has no heating either: the radiators are cold by
@@ -37,6 +37,8 @@ def cooling(hours: dict, now: float, gains: float = ASSUMED_GAINS) -> dict:
     """
     count, drop, excess, outside = 0, 0.0, 0.0, 0.0
     for hour, row in hours.items():
+        if any(h in excluded for h in (hour - 3600, hour, hour + 3600)):
+            continue
         before, after = hours.get(hour - 3600), hours.get(hour + 3600)
         if hour < now - RECENT or before is None or after is None:
             continue
@@ -126,7 +128,7 @@ def forecast(stats: LocalStatistics, program, profiles, room, outdoor, now: date
         return None
     at, before, after = found
     stamp = now.timestamp()
-    cool = cooling(stats.hours, stamp)
+    cool = cooling(stats.hours, stamp, excluded=stats.thermal.excluded)
     start_room = room
     if cool['available']:
         start_room -= cool['per_hour'] * (at.timestamp() - stamp) / 3600
@@ -340,7 +342,7 @@ def report(stats: LocalStatistics, zone_name: str, now: float, gas=(), summer=(6
             covered = sum(m['covered'] for m in measured[-1:])
             comparison = {'kind': 'none', 'missing_days': ceil(max(0.0, WEEK - covered) / 86400)}
     return {
-        'cooling': cooling(stats.hours, now),
+        'cooling': cooling(stats.hours, now, excluded=stats.thermal.excluded),
         'warming': warming(stats.warmups, now),
         'loss': loss,
         'hot_water': {'kwh_per_day': base, 'source': source},

@@ -206,7 +206,7 @@ class LocalStatistics:
         self._rewind_start = None
         outdoor = outdoor if numeric(outdoor, -50, 45) else None
         self.thermal.observe(now, sample if _valid(sample) else None)
-        self._time_warming(now, sample if _valid(sample) else None, outdoor)
+        self._time_warming(now, sample if _valid(sample) and not self.thermal.paused else None, outdoor)
         if not _valid(sample):
             self.last = self.cycle_start = None
             return

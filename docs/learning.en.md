@@ -6,3 +6,7 @@ The statistics tab lists the latest 50 completed demand runs with endpoint readi
 ## Short runs
 
 The share under five minutes excludes incomplete runs. Three consecutive short runs in an hour are flagged for review, without inferring burner faults or changing daily sensors.
+
+## Pause learning
+
+Use the persistent device switch while an extra heat source is present. This discards partial learning windows, preserves learned corrections and excludes affected hours from cooling. Demand accounting continues.

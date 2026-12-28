@@ -354,6 +354,7 @@ def tick(runtime):
                 shadow.observe(now, sample if enabled else None, _outdoor(runtime, now) if outdoor else None)
                 _settle(runtime, monotonic())
             return
+        stats.thermal.pause(bool(options.get('learning_paused')))
         stats.observe(now, sample if enabled else None, _outdoor(runtime, now) if outdoor else None)
         clock = monotonic()
         if stats.dirty and clock - runtime.statistics_saved_at >= options.get('history_minutes', 15) * 60:

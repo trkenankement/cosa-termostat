@@ -20,6 +20,7 @@ export function homeReportCard(panel) {
     h('h2', null, report.heading),
     h('div.reportTiles', null, holding(panel, answer.cooling), warming(panel, answer.warming), loss(panel, answer)),
     forecast(panel, answer.forecast),
+    answer.thermal?.paused && h('p.small', null, report.paused),
     cycleHistory(panel, answer.thermal),
     foldable(panel, 'report', report.how, h('p.small', null, report.method)));
 }

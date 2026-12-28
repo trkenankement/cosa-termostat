@@ -707,6 +707,7 @@ const TABLE = {
   },
 
   report: {
+    paused: ['Öğrenme duraklatıldı. Isıtma ve süre kaydı devam ediyor.', 'Learning paused. Heating and time records continue.'],
     runs: ['Son 50 ısı talebi çevrimi', 'Last 50 heating demand cycles'],
     partialRun: ['Kesinti veya ayar değişikliği', 'Gap or change in settings'],
     shortRuns: ['5 dakikadan kısa talep', 'Demand under 5 minutes'],

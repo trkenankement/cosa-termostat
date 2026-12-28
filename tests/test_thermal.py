@@ -43,3 +43,20 @@ def test_short_runs_need_three_complete_consecutive_cycles():
     assert not result['frequent'] and result['short'] == result['complete'] == 2
     t.runs[0].end = t.runs[0].start + 300
     assert t.report(340)['short'] == 1
+
+
+def test_pause_cancels_warmup_keeps_demand_and_excludes_cooling():
+    from custom_components.cosa_termostat.home_report import cooling
+
+    s = LocalStatistics()
+    s.observe(3600, reading(True, 20))
+    assert s.warming
+    s.thermal.pause(True)
+    s.observe(3660, reading(True, 21.9))
+    assert not s.warmups and s.warming is None and s.hours[3600][1] == 60
+    copy = LocalStatistics(s.data(), 3700)
+    assert copy.thermal.excluded == {3600}
+    assert not cooling(copy.hours, 3700, excluded=copy.thermal.excluded)['available']
+    s.thermal.pause(False)
+    s.observe(3720, reading(True, 20))
+    assert s.warming['start'] == 3720

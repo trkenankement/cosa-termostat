@@ -49,13 +49,24 @@ class Thermal:
         self.live = restore(data.get('live'), now)
         if self.live and self.live.end is not None:
             self.live = None
+        self.paused = False
+        paused = data.get('excluded')
+        self.excluded = {h for h in paused if valid(h, now - 91 * 86400, now)} if isinstance(paused, list) else set()
         self.last = None
         self.previous = None
 
+    def pause(self, value):
+        self.paused = value
+
     def data(self):
-        return {'runs': [asdict(r) for r in self.runs], 'live': asdict(self.live) if self.live else None}
+        return {
+            'excluded': sorted(self.excluded),
+            'runs': [asdict(r) for r in self.runs],
+            'live': asdict(self.live) if self.live else None,
+        }
 
     def prune(self, cutoff):
+        self.excluded = {h for h in self.excluded if h >= cutoff}
         self.runs = [r for r in self.runs if r.start >= cutoff]
         if self.live and self.live.start < cutoff:
             self.live = None
@@ -65,6 +76,7 @@ class Thermal:
         durations = [r.end - r.start for r in rows if r.clean]
         return {
             'runs': [asdict(r) for r in rows],
+            'paused': self.paused,
             'short': sum(x < 300 for x in durations),
             'complete': len(durations),
             'frequent': any(
@@ -89,6 +101,11 @@ class Thermal:
         self.last = now
         if not sample:
             return
+        if self.paused:
+            hour = int(now // 3600) * 3600
+            if hour not in self.excluded:
+                self.excluded = {h for h in self.excluded if h >= hour - 91 * 86400}
+                self.excluded.add(hour)
         room, target, heat, mode, _, window = sample
         clean = not window and mode in ('manual', 'schedule')
         if heat and self.previous is False:
