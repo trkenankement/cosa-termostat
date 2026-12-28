@@ -22,7 +22,40 @@ def observe_sky(hass, options, now):
     clouds = state.attributes.get('cloud_coverage')
     if valid(altitude, 10, 90) and valid(clouds, 0, 100):
         return ('sun', clouds)
+    speed = wind_speed(state.attributes)
+    if valid(altitude, -90, -6) and speed is not None:
+        return ('wind', speed)
     return None
+
+
+def wind_speed(attrs):
+    factor = {'km/h': 1, 'm/s': 3.6, 'mph': 1.609344, 'kn': 1.852, 'kt': 1.852, 'miph': 1.609344}.get(
+        attrs.get('wind_speed_unit')
+    )
+    raw = attrs.get('wind_speed')
+    return raw * factor if factor and valid(raw, 0, 250 / factor) else None
+
+
+def compare_wind(rows):
+    # One estimate per night limits the weight of a single storm.
+    grouped = {}
+    for at, kind, wind, gap, duty, _ in rows:
+        if kind == 'wind':
+            grouped.setdefault((at + 12 * 3600) // DAY, []).append((wind, duty / gap))
+    nights = [(median(a), median(b)) for observations in grouped.values() for a, b in [tuple(zip(*observations))]]
+    result = {'nights': len(nights), 'effect': None}
+    if len(nights) < 6:
+        return result
+    nights.sort()
+    n = len(nights) // 3
+    if median(v for v, _ in nights[-n:]) - median(v for v, _ in nights[:n]) < 15:
+        return result
+    slopes = [(y2 - y) / (x2 - x) for i, (x, y) in enumerate(nights) for x2, y2 in nights[i + 1 :] if x2 - x >= 5]
+    slope = median(slopes)
+    intercept = median(y - x * slope for x, y in nights)
+    if intercept > 0:
+        result['effect'] = round(1000 * slope / intercept, 1)
+    return result
 
 
 def compare_sun(rows):
@@ -56,8 +89,7 @@ def good(r, now):
         isinstance(r, list)
         and len(r) == 6
         and valid(r[0], now - 90 * DAY, now)
-        and r[1] == 'sun'
-        and valid(r[2], 0, 100)
+        and ((r[1] == 'sun' and valid(r[2], 0, 100)) or (r[1] == 'wind' and valid(r[2], 0, 250) and valid(r[4], 0, 1)))
         and valid(r[3], 3, 100)
         and valid(r[4], -10, 10)
         and valid(r[5], 5, 32)
@@ -88,28 +120,41 @@ class Exposure:
         ):
             self.reset()
             return False
-        if self.last is not None and 0 <= now - self.last < 55 and not sample[2]:
+        room, target, heat = sample[:3]
+        if self.start is not None and target != self.target:
+            self.start = None
+        if heat:
+            self.off_since = None
+            if self.start is not None and self.kind == 'sun':
+                self.start = None
+        elif self.off_since is None:
+            self.off_since = now
+        if self.start is not None and self.kind == 'wind' and abs(room - target) > 0.5:
+            self.start = None
+        if self.last is not None and 0 <= now - self.last < 55 and self.was_heating == heat:
             return False
         if self.last is not None and not 0 < now - self.last <= 90:
             self.reset()
-        if sample[2]:
-            self.reset()
-            return False
-        self.last = now
-        if self.off_since is None:
-            self.off_since = now
-        if now - self.off_since < 3600:
-            return False
+            if not heat:
+                self.off_since = now
+        if self.start is not None and self.was_heating:
+            self.seconds += now - self.last
+        self.last, self.was_heating = now, heat
         observation = sky()
         if observation is None:
             self.start = None
             return False
         kind, value = observation
-        room, target = sample[:2]
+        if (kind == 'sun' and (self.off_since is None or now - self.off_since < 3600)) or (
+            kind == 'wind' and abs(room - target) > 0.5
+        ):
+            self.start = None
+            return False
         if self.start is None or self.kind != kind or self.target != target:
             if not thermal.fresh:
                 self.start = None
                 return False
+            self.seconds = 0
             self.start, self.kind, self.initial, self.target = now, kind, room, target
             self.values = []
         self.values.append((value, room - outdoor))
@@ -118,13 +163,17 @@ class Exposure:
         at, self.start = self.start, None
         if not thermal.fresh:
             return False
+        if kind == 'wind' and (abs(room - self.initial) > 0.3 or not 0 < self.seconds < now - at):
+            return False
         weather, gaps = zip(*self.values)
         row = [
             at,
             kind,
             round(mean(weather), 2),
             round(mean(gaps), 2),
-            round((room - self.initial) * 3600 / (now - at), 3),
+            round(self.seconds / (now - at), 4)
+            if kind == 'wind'
+            else round((room - self.initial) * 3600 / (now - at), 3),
             target,
         ]
         if good(row, now):

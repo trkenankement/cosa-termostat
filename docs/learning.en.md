@@ -26,3 +26,7 @@ Forecasts are frozen at warm-up start, targeting 0.2 °C below setpoint. Compare
 ## Solar comparison
 
 Match unheated clear and overcast hours on time, temperature gradient and target after one hour without demand. Three independent pairs are needed for a median °C/h difference. Requires sun.sun, weather cloud coverage and outdoor history. Association only, capped at 90 days and normal retention.
+
+## Wind
+
+A robust slope across at least six nights relates temperature-normalized demand to wind. Only steady unsaturated hours are used. The high and low thirds must differ by 15 km/h. The percentage is relative to the fitted calm intercept, not measured gas use.

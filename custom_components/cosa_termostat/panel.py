@@ -22,7 +22,7 @@ from . import card, demo, efficiency, flow_ha, gas, gas_ha, home_report, statist
 from .const import DEMO, DOMAIN
 from .program_editor import apply_draft
 from .statistics import PREVIOUS
-from .exposure import compare_sun
+from .exposure import compare_sun, compare_wind
 from .templates import TemplateError
 from .control_panel import panel_view, control, ACTIONS
 from .protocol_core.runtime import StaleState, UncertainWrite, Unavailable, describe
@@ -352,6 +352,7 @@ async def ws_home_report(hass, connection, msg):
         result['forecast'] = _forecast(runtime, stats)
         result['thermal'] = stats.thermal.report(time())
         result['solar'] = compare_sun(stats.exposure.rows)
+        result['wind'] = compare_wind(stats.exposure.rows)
     except (ValueError, TypeError, ZeroDivisionError, OverflowError, KeyError) as err:
         _LOGGER.warning('COSA Termostat home report failed (%s)', type(err).__name__)
         connection.send_result(msg['id'], {'available': False, 'reason': 'error'})

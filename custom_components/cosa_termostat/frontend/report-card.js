@@ -20,6 +20,8 @@ export function homeReportCard(panel) {
     h('h2', null, report.heading),
     h('div.reportTiles', null, holding(panel, answer.cooling), warming(panel, answer.warming), loss(panel, answer)),
     forecast(panel, answer.forecast),
+    answer.wind?.nights > 0 && h('p.small', null, report.windEffect, ' · ', answer.wind.effect == null ? '—' : format.percent(answer.wind.effect),
+      ' · ', answer.wind.nights, ' ', report.nights),
     answer.solar?.pairs > 0 && h('p.small', null, report.solarDelta, ' · ', answer.solar.effect == null ? '—' : format.plain(answer.solar.effect),
       ' · ', answer.solar.pairs, ' ', report.pairs),
     answer.thermal?.accuracy && errorSummary(panel, answer.thermal.accuracy),

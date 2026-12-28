@@ -707,6 +707,8 @@ const TABLE = {
   },
 
   report: {
+    windEffect: ['Her 10 km/sa rüzgâr artışında ısı talebi farkı', 'Demand change per 10 km/h of wind'],
+    nights: ['gece', 'nights'],
     solarDelta: ['Açık ve kapalı hava farkı (°C/saat)', 'Clear minus overcast (°C/hour)'],
     pairs: ['eşleşen çift', 'matched pairs'],
     errors: ['Ortalama süre hatası · öğrenilen / sabit 60 dk', 'Mean timing error · learned / fixed 60 min'],

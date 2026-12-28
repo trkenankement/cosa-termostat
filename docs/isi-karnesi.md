@@ -102,3 +102,7 @@ Isınma başında hedefin 0,2 °C yakınına kadar gereken süre tahmin edilir v
 ## Güneş etkisi
 
 Isı talebi kesildikten bir saat sonra, bir saatlik sıcaklık değişimleri karşılaştırılır. Güneş en az 10° yüksekteyken bulutluluğu ortalama %25 veya daha az ve %75 veya daha fazla olan dönemler eşlenir. Saat farkı en fazla bir saat, iç-dış sıcaklık farklarındaki ayrım en fazla 2 °C ve hedef farkı en fazla 0,5 °C olur. Her gün tek kez kullanılır. Üç çift oluşunca medyan fark gösterilir. Pozitif değer açık havada daha fazla ısınma veya daha az soğuma demektir. Bu bir ilişki ölçüsüdür. Seçili hava durumu veya tek bir hava durumu kaynağı, sun.sun ve dış sıcaklık kaydı gerekir. 90 günle ve seçilen saklama süresiyle sınırlıdır.
+
+## Rüzgâr etkisi
+
+Güneş ufkun en az 6° altındayken hedefe 0,5 °C yakın, sıcaklık değişimi en çok 0,3 °C olan tam saatler kullanılır. Talep süresinin saat içindeki payı iç ve dış sıcaklık farkına bölünür. Her gece tek ağırlık alır. En az altı gece ve sakin ve rüzgârlı üçte birlik gruplar arasında en az 15 km/sa fark gerekir. Hızı en az 5 km/sa farklı gece çiftlerinin eğimlerinin ortancası kullanılır. Her 10 km/sa için sonuç tahmini sakin hava değerine göredir. Su sıcaklığı ve kullanım değişiklikleri de talebi etkileyebilir. Kombi ayarı değişmez.

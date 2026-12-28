@@ -136,3 +136,23 @@ def test_sun_needs_three_independent_pairs_with_similar_weather():
     t.pause(True)
     study.tick(600000, reading(False), 5, t, lambda: ('sun', 10))
     assert study.start is None and study.off_since is None
+
+
+def test_wind_units_spread_and_duty():
+    from custom_components.cosa_termostat.exposure import wind_speed, compare_wind, Exposure
+
+    assert wind_speed({'wind_speed': 5, 'wind_speed_unit': 'm/s'}) == 18
+    assert wind_speed({'wind_speed': 5}) is None
+    t = Thermal({}, 0)
+    t.fresh = True
+    study = Exposure([], 0)
+    for i in range(6):
+        for m in range(61):
+            study.tick(i * 86400 + 60 * m, reading(m < 20 + i, 22), 5, t, lambda: ('wind', i * 5))
+    rows = Exposure(study.rows, 6 * 86400).rows
+    assert abs(rows[0][4] - 1 / 3) < 0.001
+    assert compare_wind(rows) == {'nights': 6, 'effect': 10.0}
+    assert compare_wind(rows[:-1])['effect'] is None
+    for row in rows:
+        row[2] = 10
+    assert compare_wind(rows)['effect'] is None
