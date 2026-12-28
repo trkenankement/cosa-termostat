@@ -355,6 +355,9 @@ def tick(runtime):
                 _settle(runtime, monotonic())
             return
         stats.thermal.pause(bool(options.get('learning_paused')))
+        seen = getattr(runtime.controller, 'reading_seen', {}).get('temperature')
+        stats.thermal.reading = seen
+        stats.thermal.fresh = seen is not None and 0 <= runtime.controller.clock() - seen <= 300
         stats.observe(now, sample if enabled else None, _outdoor(runtime, now) if outdoor else None)
         clock = monotonic()
         if stats.dirty and clock - runtime.statistics_saved_at >= options.get('history_minutes', 15) * 60:

@@ -86,3 +86,7 @@ Listede tam izlenen taleplerden beş dakikadan kısa olanların payını ve bir 
 ## Öğrenmeyi duraklatma
 
 Cihaz sayfasında **Öğrenmeyi duraklat** anahtarını açın. Ek ısı kaynağı etkisini yitirince kapatın. Otomasyonlar da aynı anahtarı kullanabilir. Seçim yeniden başlatmada korunur. Devam eden ısınma ve petek suyu öğrenme dönemleri kesilir. Önceki katsayılar korunur. Duraklamaya değen tam saatler soğuma hesabından çıkarılır. Isı talebi, fatura ve süre kayıtları devam eder.
+
+## Talep sonrası artış
+
+Son 50 çevrim içinde en az üç uygun ölçümden, kapanıştan sonraki net artışın ve ilk zirveye kadar geçen sürenin ortancası gösterilir. Kapanış ölçümü en çok beş dakikalık olmalıdır. Sonraki 45 dakika veya yeni talebe kadar en az iki yeni bildirim ve en az on dakikaya ulaşan gözlem gerekir. Kesinti, hedef değişimi, havalandırma ve duraklama ölçümü bozar. Güneş ve diğer kaynaklar da odayı ısıtabilir. Bu ölçüm petekteki enerjiyi doğrudan vermez.

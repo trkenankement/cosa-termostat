@@ -10,3 +10,7 @@ The share under five minutes excludes incomplete runs. Three consecutive short r
 ## Pause learning
 
 Use the persistent device switch while an extra heat source is present. This discards partial learning windows, preserves learned corrections and excludes affected hours from cooling. Demand accounting continues.
+
+## Afterheat
+
+Median net rise and first peak delay across three or more eligible runs. A fresh closing reading and two distinct reports over at least ten minutes are required. The window closes after 45 minutes or at the next demand. Other heat sources may contribute.

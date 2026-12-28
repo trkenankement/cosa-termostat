@@ -60,3 +60,29 @@ def test_pause_cancels_warmup_keeps_demand_and_excludes_cooling():
     s.thermal.pause(False)
     s.observe(3720, reading(True, 20))
     assert s.warming['start'] == 3720
+
+
+def afterheat(t, start, *, stale=False, pause=False, target=22):
+    t.fresh = True
+    t.observe(start, reading(False))
+    t.observe(start + 60, reading(True))
+    t.observe(start + 120, reading(False, 22.1))
+    for sec in range(60, 901, 60):
+        if not stale:
+            t.reading = start + 120 + sec
+        t.pause(pause)
+        t.observe(start + 120 + sec, reading(False, 22.4 if sec == 720 else 22.2, target))
+    t.observe(start + 1080, reading(True))
+
+
+def test_afterheat_requires_real_updates_and_stable_conditions():
+    t = Thermal({}, 0)
+    for i, kw in enumerate([{'stale': True}, {'pause': True}, {'target': 23}]):
+        t.pause(False)
+        afterheat(t, i * 3000, **kw)
+        assert t.runs[-1].peak is None
+    for i in range(3, 6):
+        afterheat(t, i * 3000)
+    restored = Thermal(t.data(), 18000)
+    result = restored.report(18000)['afterheat']
+    assert result['count'] == 3 and round(result['rise'], 2) == 0.3 and result['delay'] == 720

@@ -20,6 +20,8 @@ export function homeReportCard(panel) {
     h('h2', null, report.heading),
     h('div.reportTiles', null, holding(panel, answer.cooling), warming(panel, answer.warming), loss(panel, answer)),
     forecast(panel, answer.forecast),
+    answer.thermal?.afterheat && h('p.small', null, report.afterheat, ' · ', format.celsius(answer.thermal.afterheat.rise, 2),
+      ' · ', format.duration(answer.thermal.afterheat.delay), ' (n = ', answer.thermal.afterheat.count, ')'),
     answer.thermal?.paused && h('p.small', null, report.paused),
     cycleHistory(panel, answer.thermal),
     foldable(panel, 'report', report.how, h('p.small', null, report.method)));
@@ -131,5 +133,6 @@ function cycleHistory(panel, data) {
       h('b', null, format.dayTime(run.start), ' – ', format.dayTime(run.end, run.start)),
       ' · ', run.clean ? format.number((run.end - run.start) / 60, unit.minutes, 1) : report.partialRun,
       ' · ', format.celsius(run.initial), ' → ', format.celsius(run.final),
-      ' · ', report.runTarget, ' ', format.celsius(run.target))));
+      ' · ', report.runTarget, ' ', format.celsius(run.target),
+      run.peak != null && [' · ', report.peak, ' ', format.celsius(run.peak), ' (+', format.duration(run.delay), ')'])));
 }

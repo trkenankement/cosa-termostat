@@ -707,6 +707,8 @@ const TABLE = {
   },
 
   report: {
+    afterheat: ['Talep sonrası ortanca artış ve zirve süresi', 'Median rise and time to peak after demand'],
+    peak: ['Zirve', 'Peak'],
     paused: ['Öğrenme duraklatıldı. Isıtma ve süre kaydı devam ediyor.', 'Learning paused. Heating and time records continue.'],
     runs: ['Son 50 ısı talebi çevrimi', 'Last 50 heating demand cycles'],
     partialRun: ['Kesinti veya ayar değişikliği', 'Gap or change in settings'],
