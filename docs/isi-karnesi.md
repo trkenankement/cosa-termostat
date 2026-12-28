@@ -98,3 +98,7 @@ Zirve ile hedef arasındaki pozitif farkın ortalaması ve en yüksek değeri g�
 ## Tahmin doğruluğu
 
 Isınma başında hedefin 0,2 °C yakınına kadar gereken süre tahmin edilir ve sabitlenir. Geçerli başlangıç ve bitiş okumaları olan son 90 gündeki en çok 100 tamamlanmış ölçüm için ortalama mutlak hata, her defasında 60 dakika varsaymanın aynı ölçümlerdeki hatası ve ±10 dakika içindeki tahmin oranı verilir. Buradaki karşılaştırma süre tahminini sınar. Ev daha erken ısıtılsaydı ne kadar gaz yakılacağını göstermez.
+
+## Güneş etkisi
+
+Isı talebi kesildikten bir saat sonra, bir saatlik sıcaklık değişimleri karşılaştırılır. Güneş en az 10° yüksekteyken bulutluluğu ortalama %25 veya daha az ve %75 veya daha fazla olan dönemler eşlenir. Saat farkı en fazla bir saat, iç-dış sıcaklık farklarındaki ayrım en fazla 2 °C ve hedef farkı en fazla 0,5 °C olur. Her gün tek kez kullanılır. Üç çift oluşunca medyan fark gösterilir. Pozitif değer açık havada daha fazla ısınma veya daha az soğuma demektir. Bu bir ilişki ölçüsüdür. Seçili hava durumu veya tek bir hava durumu kaynağı, sun.sun ve dış sıcaklık kaydı gerekir. 90 günle ve seçilen saklama süresiyle sınırlıdır.

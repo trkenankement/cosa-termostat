@@ -707,6 +707,8 @@ const TABLE = {
   },
 
   report: {
+    solarDelta: ['Açık ve kapalı hava farkı (°C/saat)', 'Clear minus overcast (°C/hour)'],
+    pairs: ['eşleşen çift', 'matched pairs'],
     errors: ['Ortalama süre hatası · öğrenilen / sabit 60 dk', 'Mean timing error · learned / fixed 60 min'],
     withinTen: ['±10 dakika içinde', 'Within ±10 minutes'],
     overshoot: ['Hedef aşımı · ortalama / en yüksek', 'Overshoot · mean / maximum'],

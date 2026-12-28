@@ -8,6 +8,7 @@ import math
 from zoneinfo import ZoneInfo
 
 from .thermal import Thermal
+from .exposure import Exposure
 
 TOLERANCES = (0.3, 0.5, 0.7, 1.0)
 BASE = 9
@@ -122,6 +123,7 @@ class LocalStatistics:
         self.run = 0.0
         self.dirty = False
         self.thermal = Thermal(stored.get('thermal') if isinstance(stored, dict) else None, now)
+        self.exposure = Exposure(stored.get('exposure') if isinstance(stored, dict) else None, now)
         self.warmups = []
         self.warming = None  # the warm-up that goes on now
         kept = stored.get('warmups') if isinstance(stored, dict) else None
@@ -170,6 +172,7 @@ class LocalStatistics:
         return {
             'version': 2,
             'thermal': self.thermal.data(),
+            'exposure': [list(r) for r in self.exposure.rows],
             'through': self.through,
             'heating': self.heating,
             'run': round(self.run, 2),
@@ -183,6 +186,7 @@ class LocalStatistics:
         cutoff = int(now // 3600) * 3600 - self.retention
         self.pruned_hour = int(now // 3600)
         self.thermal.prune(cutoff)
+        self.exposure.rows = [r for r in self.exposure.rows if r[0] >= max(cutoff, now - 90 * 86400)]
         if self.hours and min(self.hours) < cutoff:
             self.hours = {k: v for k, v in self.hours.items() if k >= cutoff}
             self.warmups = [row for row in self.warmups if row[0] >= cutoff]

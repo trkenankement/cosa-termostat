@@ -10,6 +10,7 @@ from homeassistant.util import dt as dt_util
 
 from .statistics import LocalStatistics, kept_days, numeric
 from .const import DOMAIN
+from .exposure import observe_sky
 from .control_panel import _pid_window
 from . import demo, statistics_archive
 
@@ -361,7 +362,14 @@ def tick(runtime):
             stats.thermal.upper = (_pid_window(runtime) or {}).get('pidWindowHigh')
         stats.thermal.reading = seen
         stats.thermal.fresh = seen is not None and 0 <= runtime.controller.clock() - seen <= 300
-        stats.observe(now, sample if enabled else None, _outdoor(runtime, now) if outdoor else None)
+        outside = _outdoor(runtime, now) if outdoor else None
+        stats.observe(now, sample if enabled else None, outside)
+        if not enabled or not outdoor or not ready or runtime.simulation:
+            stats.exposure.reset()
+        elif stats.exposure.tick(
+            now, sample, outside, stats.thermal, lambda: observe_sky(runtime.statistics_hass, options, now)
+        ):
+            stats.dirty = True
         clock = monotonic()
         if stats.dirty and clock - runtime.statistics_saved_at >= options.get('history_minutes', 15) * 60:
             runtime.statistics_saved_at = clock

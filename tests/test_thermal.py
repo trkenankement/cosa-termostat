@@ -112,3 +112,27 @@ def test_accuracy_freezes_prediction_before_outcome_and_compares_one_hour():
     s.observe(3160, reading(True, 20))
     s.observe(3220, reading(True, 22, window=True))
     assert len(s.thermal.scores) == 1
+
+
+def test_sun_needs_three_independent_pairs_with_similar_weather():
+    from custom_components.cosa_termostat.exposure import compare_sun, Exposure
+
+    t = Thermal({}, 0)
+    t.fresh = True
+    study = Exposure([], 0)
+    for day in range(6):
+        for minute in range(121):
+            study.tick(
+                day * 86400 + 60 * minute,
+                reading(False, 21.4 if day % 2 == 0 and minute == 120 else 21),
+                5,
+                t,
+                lambda: ('sun', 10 if day % 2 == 0 else 90),
+            )
+    rows = Exposure(study.rows, 6 * 86400).rows
+    assert compare_sun(rows) == {'pairs': 3, 'effect': 0.4}
+    rows[0][3] += 4
+    assert compare_sun(rows)['effect'] is None
+    t.pause(True)
+    study.tick(600000, reading(False), 5, t, lambda: ('sun', 10))
+    assert study.start is None and study.off_since is None

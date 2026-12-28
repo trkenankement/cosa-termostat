@@ -22,3 +22,7 @@ Mean and maximum positive excess above target include zero for runs below target
 ## Timing accuracy
 
 Forecasts are frozen at warm-up start, targeting 0.2 °C below setpoint. Compare mean absolute error against 60 minutes on the same completed runs and track the share within ten minutes. At most 100 records over 90 days. This is not a gas savings estimate.
+
+## Solar comparison
+
+Match unheated clear and overcast hours on time, temperature gradient and target after one hour without demand. Three independent pairs are needed for a median °C/h difference. Requires sun.sun, weather cloud coverage and outdoor history. Association only, capped at 90 days and normal retention.
