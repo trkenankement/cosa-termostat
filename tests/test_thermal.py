@@ -96,3 +96,19 @@ def test_upper_band_only_counts_known_limits():
     result = Thermal(t.data(), 10000).report(10000)['overshoot']
     assert round(result['mean'], 2) == round(result['max'], 2) == 0.4
     assert result['above'] == 1 and result['known'] == 2
+
+
+def test_accuracy_freezes_prediction_before_outcome_and_compares_one_hour():
+    s = LocalStatistics()
+    s.warmups = [[i, 1800, 20, 21, 21, 5] for i in (1, 2, 3)]
+    s.thermal.fresh = True
+    s.observe(1000, reading(True, 20.8))
+    s.warmups.clear()
+    for minute in range(1, 36):
+        s.observe(1000 + 60 * minute, reading(True, 21.8 if minute == 35 else 21))
+    score = LocalStatistics(s.data(), 3200).thermal.accuracy(3200)
+    assert round(score['mae']) == 300 and score['fixed'] == 1500 and score['within'] == 1
+    assert not s.thermal.accuracy(100 * 86400)
+    s.observe(3160, reading(True, 20))
+    s.observe(3220, reading(True, 22, window=True))
+    assert len(s.thermal.scores) == 1

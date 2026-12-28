@@ -241,6 +241,13 @@ class LocalStatistics:
             passed = now - row['start']
             if room >= target - WARM_AT or passed > WARM_LONGEST:
                 done = [row['start'], passed, row['room'], room, target, row['outdoor']]
+                if (
+                    self.thermal.fresh
+                    and row.get('estimate') is not None
+                    and 60 <= passed <= WARM_LONGEST
+                    and room >= target - WARM_AT
+                ):
+                    self.thermal.scores = [*self.thermal.scores[-99:], [row['start'], row['estimate'], passed]]
                 if _valid_warmup(done, now):
                     self.warmups = [*self.warmups[1 - WARMUPS :], done]
                     self.dirty = True
@@ -248,6 +255,13 @@ class LocalStatistics:
             self.warming = {**row, 'seen': now}
         elif heat and target - room >= WARM_FROM:
             self.warming = {'start': now, 'seen': now, 'room': room, 'target': target, 'outdoor': outdoor}
+            if self.thermal.fresh:
+                # Freeze the forecast before admitting this observation to the training set.
+                from .home_report import warm_up_seconds
+
+                estimate = warm_up_seconds(self.warmups, now, target - WARM_AT - room, outdoor)
+                if numeric(estimate, 0, WARM_LONGEST):
+                    self.warming['estimate'] = estimate
 
     def _rewind(self, now):
         """The clock went back: never count an accounted interval twice.

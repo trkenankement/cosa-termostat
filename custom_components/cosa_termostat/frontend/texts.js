@@ -707,6 +707,8 @@ const TABLE = {
   },
 
   report: {
+    errors: ['Ortalama süre hatası · öğrenilen / sabit 60 dk', 'Mean timing error · learned / fixed 60 min'],
+    withinTen: ['±10 dakika içinde', 'Within ±10 minutes'],
     overshoot: ['Hedef aşımı · ortalama / en yüksek', 'Overshoot · mean / maximum'],
     beyond: ['Cihaz üst sınırını aşan', 'Above device upper limit'],
     afterheat: ['Talep sonrası ortanca artış ve zirve süresi', 'Median rise and time to peak after demand'],

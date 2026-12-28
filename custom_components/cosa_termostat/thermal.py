@@ -63,6 +63,20 @@ class Thermal:
         self.fresh = False
         self.upper = None
         self.eligible = False
+        scores = data.get('scores')
+        self.scores = (
+            [
+                r
+                for r in scores[-100:]
+                if isinstance(r, list)
+                and len(r) == 3
+                and valid(r[0], now - 90 * 86400, now)
+                and valid(r[1], 0, 43200)
+                and valid(r[2], 60, 43200)
+            ]
+            if isinstance(scores, list)
+            else []
+        )
         self.paused = False
         paused = data.get('excluded')
         self.excluded = {h for h in paused if valid(h, now - 91 * 86400, now)} if isinstance(paused, list) else set()
@@ -77,16 +91,30 @@ class Thermal:
 
     def data(self):
         return {
+            'scores': [list(r) for r in self.scores],
             'excluded': sorted(self.excluded),
             'runs': [asdict(r) for r in self.runs],
             'live': asdict(self.live) if self.live else None,
         }
 
     def prune(self, cutoff):
+        self.scores = [r for r in self.scores if r[0] >= cutoff]
         self.excluded = {h for h in self.excluded if h >= cutoff}
         self.runs = [r for r in self.runs if r.start >= cutoff]
         if self.live and self.live.start < cutoff:
             self.live = None
+
+    def accuracy(self, now):
+        scores = [r for r in self.scores if now - 90 * 86400 <= r[0] <= now]
+        if not scores:
+            return None
+        errors = [abs(expected - actual) for _, expected, actual in scores]
+        return {
+            'count': len(errors),
+            'mae': sum(errors) / len(errors),
+            'within': sum(e <= 600 for e in errors) / len(errors),
+            'fixed': sum(abs(actual - 3600) for _, _, actual in scores) / len(errors),
+        }
 
     def report(self, now):
         rows = [r for r in reversed(self.runs) if r.end <= now]
@@ -96,6 +124,7 @@ class Thermal:
         durations = [r.end - r.start for r in rows if r.clean]
         return {
             'runs': [asdict(r) for r in rows],
+            'accuracy': self.accuracy(now),
             'paused': self.paused,
             'afterheat': {
                 'count': len(peaks),

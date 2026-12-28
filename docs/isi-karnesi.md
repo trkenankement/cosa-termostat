@@ -94,3 +94,7 @@ Son 50 çevrim içinde en az üç uygun ölçümden, kapanıştan sonraki net ar
 ## Hedef aşımı
 
 Zirve ile hedef arasındaki pozitif farkın ortalaması ve en yüksek değeri gösterilir. Hedefe ulaşmayan çevrimlerde aşım sıfırdır. Cihazdan kapanışta üst aralık biliniyorsa hedefe bu pay eklenir. Bu sınırı geçenler ayrı sayılır. Örneğin 22 °C hedef, 0,2 °C pay ve 22,5 °C zirve için aşım 0,5 °C, sınırın üzerindeki fark 0,3 °C olur.
+
+## Tahmin doğruluğu
+
+Isınma başında hedefin 0,2 °C yakınına kadar gereken süre tahmin edilir ve sabitlenir. Geçerli başlangıç ve bitiş okumaları olan son 90 gündeki en çok 100 tamamlanmış ölçüm için ortalama mutlak hata, her defasında 60 dakika varsaymanın aynı ölçümlerdeki hatası ve ±10 dakika içindeki tahmin oranı verilir. Buradaki karşılaştırma süre tahminini sınar. Ev daha erken ısıtılsaydı ne kadar gaz yakılacağını göstermez.

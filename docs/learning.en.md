@@ -18,3 +18,7 @@ Median net rise and first peak delay across three or more eligible runs. A fresh
 ## Overshoot
 
 Mean and maximum positive excess above target include zero for runs below target. Only known upper bands enter the separate limit count. No settings are changed.
+
+## Timing accuracy
+
+Forecasts are frozen at warm-up start, targeting 0.2 °C below setpoint. Compare mean absolute error against 60 minutes on the same completed runs and track the share within ten minutes. At most 100 records over 90 days. This is not a gas savings estimate.

@@ -20,6 +20,7 @@ export function homeReportCard(panel) {
     h('h2', null, report.heading),
     h('div.reportTiles', null, holding(panel, answer.cooling), warming(panel, answer.warming), loss(panel, answer)),
     forecast(panel, answer.forecast),
+    answer.thermal?.accuracy && errorSummary(panel, answer.thermal.accuracy),
     answer.thermal?.overshoot && h('p.small', null, report.overshoot, ' · ', format.celsius(answer.thermal.overshoot.mean, 2),
       ' / ', format.celsius(answer.thermal.overshoot.max), answer.thermal.overshoot.known > 0 &&
         [' · ', report.beyond, ' ', answer.thermal.overshoot.above, ' / ', answer.thermal.overshoot.known]),
@@ -138,4 +139,10 @@ function cycleHistory(panel, data) {
       ' · ', format.celsius(run.initial), ' → ', format.celsius(run.final),
       ' · ', report.runTarget, ' ', format.celsius(run.target),
       run.peak != null && [' · ', report.peak, ' ', format.celsius(run.peak), ' (+', format.duration(run.delay), ')'])));
+}
+
+function errorSummary({ t: { report, unit }, format }, score) {
+  const minutes = seconds => format.number(seconds / 60, unit.minutes, 1);
+  return h('p.small', null, report.errors, ' · ', minutes(score.mae), ' / ', minutes(score.fixed),
+    ' · ', report.withinTen, ' ', format.share(score.within), ' (n = ', score.count, ')');
 }
