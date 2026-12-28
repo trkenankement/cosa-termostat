@@ -61,7 +61,24 @@ class Thermal:
             self.live = None
 
     def report(self, now):
-        return {'runs': [asdict(r) for r in reversed(self.runs) if r.end <= now]}
+        rows = [r for r in reversed(self.runs) if r.end <= now]
+        durations = [r.end - r.start for r in rows if r.clean]
+        return {
+            'runs': [asdict(r) for r in rows],
+            'short': sum(x < 300 for x in durations),
+            'complete': len(durations),
+            'frequent': any(
+                a.clean
+                and b.clean
+                and c.clean
+                and a.end - a.start < 300
+                and b.end - b.start < 300
+                and c.end - c.start < 300
+                and 0 < c.start < b.start < a.start
+                and a.end - c.start <= 3600
+                for a, b, c in zip(rows, rows[1:], rows[2:])
+            ),
+        }
 
     def observe(self, now, sample):
         continuous = self.last is not None and 0 < now - self.last <= 90

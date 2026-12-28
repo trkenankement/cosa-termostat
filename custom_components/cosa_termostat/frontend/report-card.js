@@ -124,6 +124,8 @@ function cycleHistory(panel, data) {
   if (!data?.runs?.length) return null;
   return foldable(panel, 'demandRuns', report.runs,
     h('p.small', null, report.runHint),
+    data.complete > 0 && h('p.small', null, report.shortRuns, ' · ', data.short, ' / ', data.complete, ' · ', format.share(data.short / data.complete)),
+    data.frequent && h('p.small', null, report.frequent),
     data.runs.map(run => h('p.small', null,
       h('b', null, format.dayTime(run.start), ' – ', format.dayTime(run.end, run.start)),
       ' · ', run.clean ? format.number((run.end - run.start) / 60, unit.minutes, 1) : report.partialRun,

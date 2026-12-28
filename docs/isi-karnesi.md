@@ -78,3 +78,7 @@ Enerji panosundaki gaz kaynağı tek kalmalıdır. Fatura ya da sayaç sistemi a
 ## Son 50 ısı talebi çevrimi
 
 İstatistik → Evinizin ısı karnesi bölümünde tamamlanan çevrimleri en yeniden başlayarak açabilirsiniz. Başlangıç ve bitişteki son bildirilen oda sıcaklığı, ilk hedef ve süre görünür. Kayıt boşluğu, yeniden başlatma, havalandırma veya hedef değişimi olan çevrimlerde süre gizlenir. Önceki saatlik verilerden çevrim üretilmez. Mevcut saklama ve silme ayarları geçerlidir.
+
+## Kısa çevrimler
+
+Listede tam izlenen taleplerden beş dakikadan kısa olanların payını ve bir saat içinde art arda üç kısa çevrim olup olmadığını gösterir. Bunlar inceleme eşikleridir. Brülör ateşlemesi veya arıza tespiti anlamına gelmez. Günlük ortalama sensörü kendi kurallarıyla çalışır.

@@ -709,6 +709,8 @@ const TABLE = {
   report: {
     runs: ['Son 50 ısı talebi çevrimi', 'Last 50 heating demand cycles'],
     partialRun: ['Kesinti veya ayar değişikliği', 'Gap or change in settings'],
+    shortRuns: ['5 dakikadan kısa talep', 'Demand under 5 minutes'],
+    frequent: ['Listede bir saat içinde art arda üç kısa çevrim var.', 'Three consecutive short runs within an hour appear in this list.'],
     runTarget: ['Hedef', 'Target'],
     runHint: ['Isı talebi süreleri brülörün yanma süresini göstermez. Eksik çevrimlerin süresi gösterilmez.', 'Demand times do not measure burner runtime. Incomplete cycles have no duration.'],
     heading: ['Evinizin ısı karnesi', 'Heat report of your home'],

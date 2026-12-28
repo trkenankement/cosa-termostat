@@ -29,3 +29,17 @@ def test_restart_preserves_partial_cycle_without_inventing_observations():
     t.observe(60, reading(True))
     t.observe(90, reading(False))
     assert len(t.runs) == 1 and not t.runs[0].clean
+
+
+def test_short_runs_need_three_complete_consecutive_cycles():
+    t = Thermal({}, 0)
+    t.observe(0, reading(False))
+    for i in range(3):
+        t.observe(30 + 120 * i, reading(True))
+        t.observe(90 + 120 * i, reading(False))
+    assert t.report(340)['frequent']
+    t.runs[1].clean = False
+    result = t.report(340)
+    assert not result['frequent'] and result['short'] == result['complete'] == 2
+    t.runs[0].end = t.runs[0].start + 300
+    assert t.report(340)['short'] == 1
