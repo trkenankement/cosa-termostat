@@ -55,6 +55,7 @@
       "time_source": {"default": "mdi:clock-outline"}
     },
     "switch": {
+      "learning_paused": {"default": "mdi:pause-circle-outline"},
       "window_detection": {"default": "mdi:window-open-variant", "state": {"off": "mdi:window-closed-variant"}}
     }
   }
