@@ -74,3 +74,7 @@ Gaz kaynağı yoksa iki takvim ayının ısıtma süreleri aynı yöntemle karş
 ### Aynı gaz için iki ayrı kayıt
 
 Enerji panosundaki gaz kaynağı tek kalmalıdır. Fatura ya da sayaç sistemi aynı tüketimi hem kWh hem m³ olarak kaydediyorsa, Cosa gaz ayarlarında isteğe bağlı ikinci istatistiği seçin. Yalnızca aynı gaz tüketimine ait, diğer birimdeki birikimli kaydı kullanın. İki günlük kayıt aynı güne, dönemsel faturalar aynı dönem sınırlarına göre birleştirilir. İki değer mevcutsa gerçek kaydedilmiş değerler gösterilir; biri eksikse yalnızca eksik birim belirtilen katsayıyla hesaplanır. Kapsamlar farklı olduğunda çakışan faturalar iki kez sayılmaz; farklı kayıt sıklıklarında ana kaynak kullanılır. Maliyet Enerji'deki ana kaynaktan bir kez alınır.
+
+## Son 50 ısı talebi çevrimi
+
+İstatistik → Evinizin ısı karnesi bölümünde tamamlanan çevrimleri en yeniden başlayarak açabilirsiniz. Başlangıç ve bitişteki son bildirilen oda sıcaklığı, ilk hedef ve süre görünür. Kayıt boşluğu, yeniden başlatma, havalandırma veya hedef değişimi olan çevrimlerde süre gizlenir. Önceki saatlik verilerden çevrim üretilmez. Mevcut saklama ve silme ayarları geçerlidir.

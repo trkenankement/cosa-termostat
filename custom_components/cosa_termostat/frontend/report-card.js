@@ -20,6 +20,7 @@ export function homeReportCard(panel) {
     h('h2', null, report.heading),
     h('div.reportTiles', null, holding(panel, answer.cooling), warming(panel, answer.warming), loss(panel, answer)),
     forecast(panel, answer.forecast),
+    cycleHistory(panel, answer.thermal),
     foldable(panel, 'report', report.how, h('p.small', null, report.method)));
 }
 
@@ -116,4 +117,16 @@ function noGas({ t: { gas } }, { status }) {
     h('p.small', null, gas.status[status] ?? gas.status.error),
     status !== 'error' && h('a.button', { href: status === 'no_source' || status === 'empty' ? '/config/energy' : SETTINGS },
       status === 'no_source' || status === 'empty' ? gas.openEnergy : gas.openSettings));
+}
+
+function cycleHistory(panel, data) {
+  const { format, t: { report, unit } } = panel;
+  if (!data?.runs?.length) return null;
+  return foldable(panel, 'demandRuns', report.runs,
+    h('p.small', null, report.runHint),
+    data.runs.map(run => h('p.small', null,
+      h('b', null, format.dayTime(run.start), ' – ', format.dayTime(run.end, run.start)),
+      ' · ', run.clean ? format.number((run.end - run.start) / 60, unit.minutes, 1) : report.partialRun,
+      ' · ', format.celsius(run.initial), ' → ', format.celsius(run.final),
+      ' · ', report.runTarget, ' ', format.celsius(run.target))));
 }

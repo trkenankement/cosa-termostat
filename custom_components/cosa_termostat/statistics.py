@@ -7,6 +7,8 @@ from array import array
 import math
 from zoneinfo import ZoneInfo
 
+from .thermal import Thermal
+
 TOLERANCES = (0.3, 0.5, 0.7, 1.0)
 BASE = 9
 OUTDOOR = BASE + 3 * len(TOLERANCES)  # outdoor C*s and its covered seconds
@@ -119,6 +121,7 @@ class LocalStatistics:
         self.heating = None
         self.run = 0.0
         self.dirty = False
+        self.thermal = Thermal(stored.get('thermal') if isinstance(stored, dict) else None, now)
         self.warmups = []
         self.warming = None  # the warm-up that goes on now
         kept = stored.get('warmups') if isinstance(stored, dict) else None
@@ -166,6 +169,7 @@ class LocalStatistics:
         # Two decimals keep the yearly file small (~1 MB instead of ~3 MB).
         return {
             'version': 2,
+            'thermal': self.thermal.data(),
             'through': self.through,
             'heating': self.heating,
             'run': round(self.run, 2),
@@ -178,6 +182,7 @@ class LocalStatistics:
         self.retention = days * 86400
         cutoff = int(now // 3600) * 3600 - self.retention
         self.pruned_hour = int(now // 3600)
+        self.thermal.prune(cutoff)
         if self.hours and min(self.hours) < cutoff:
             self.hours = {k: v for k, v in self.hours.items() if k >= cutoff}
             self.warmups = [row for row in self.warmups if row[0] >= cutoff]
@@ -200,6 +205,7 @@ class LocalStatistics:
             return
         self._rewind_start = None
         outdoor = outdoor if numeric(outdoor, -50, 45) else None
+        self.thermal.observe(now, sample if _valid(sample) else None)
         self._time_warming(now, sample if _valid(sample) else None, outdoor)
         if not _valid(sample):
             self.last = self.cycle_start = None

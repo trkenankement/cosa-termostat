@@ -707,6 +707,10 @@ const TABLE = {
   },
 
   report: {
+    runs: ['Son 50 ısı talebi çevrimi', 'Last 50 heating demand cycles'],
+    partialRun: ['Kesinti veya ayar değişikliği', 'Gap or change in settings'],
+    runTarget: ['Hedef', 'Target'],
+    runHint: ['Isı talebi süreleri brülörün yanma süresini göstermez. Eksik çevrimlerin süresi gösterilmez.', 'Demand times do not measure burner runtime. Incomplete cycles have no duration.'],
     heading: ['Evinizin ısı karnesi', 'Heat report of your home'],
     holding: ['Isıyı tutma', 'Holding heat'],
     perHour: [value => `saatte ${value}`, value => `${value} an hour`],
