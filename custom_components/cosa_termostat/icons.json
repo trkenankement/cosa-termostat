@@ -1,6 +1,7 @@
 {
   "entity": {
     "binary_sensor": {
+      "slow_heating": {"default": "mdi:thermometer-alert"},
       "child_lock": {"default": "mdi:lock-open-variant-outline", "state": {"on": "mdi:lock"}},
       "heating": {"default": "mdi:fire-off", "state": {"on": "mdi:fire"}},
       "ventilation_active": {"default": "mdi:fan-off", "state": {"on": "mdi:fan"}},

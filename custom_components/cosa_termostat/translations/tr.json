@@ -479,6 +479,9 @@
       },
       "pending": {
         "name": "Son ayar doğrulanmadı"
+      },
+      "slow_heating": {
+        "name": "Isı talebine rağmen yavaş ısınma"
       }
     },
     "number": {

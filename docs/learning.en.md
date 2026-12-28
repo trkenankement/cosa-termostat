@@ -30,3 +30,7 @@ Match unheated clear and overcast hours on time, temperature gradient and target
 ## Wind
 
 A robust slope across at least six nights relates temperature-normalized demand to wind. Only steady unsaturated hours are used. The high and low thirds must differ by 15 km/h. The percentage is relative to the fitted calm intercept, not measured gas use.
+
+## Slow warming
+
+A problem sensor and report message indicate a persistent 1 °C shortfall with less than 0.2 °C progress over two hours of continuous demand or longer for slow homes. Fresh readings required. Connect it to your own notification automation.

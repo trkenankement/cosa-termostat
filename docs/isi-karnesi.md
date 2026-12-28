@@ -106,3 +106,7 @@ Isı talebi kesildikten bir saat sonra, bir saatlik sıcaklık değişimleri kar
 ## Rüzgâr etkisi
 
 Güneş ufkun en az 6° altındayken hedefe 0,5 °C yakın, sıcaklık değişimi en çok 0,3 °C olan tam saatler kullanılır. Talep süresinin saat içindeki payı iç ve dış sıcaklık farkına bölünür. Her gece tek ağırlık alır. En az altı gece ve sakin ve rüzgârlı üçte birlik gruplar arasında en az 15 km/sa fark gerekir. Hızı en az 5 km/sa farklı gece çiftlerinin eğimlerinin ortancası kullanılır. Her 10 km/sa için sonuç tahmini sakin hava değerine göredir. Su sıcaklığı ve kullanım değişiklikleri de talebi etkileyebilir. Kombi ayarı değişmez.
+
+## Isı talebine rağmen yavaş ısınma
+
+Oda en az 1 °C soğukken iki saat boyunca kesintisiz ısı talebine rağmen 0,2 °C ilerleme görülmezse cihaz sayfasındaki sorun sensörü açılır. Öğrenilen bir derece süresinin yarısı daha uzunsa bu kadar beklenir. Yeni bir sıcaklık bildirimi şarttır. Isı karnesi yenilendiğinde uyarı görünür. Bildirim için sensörü bir otomasyona bağlayabilirsiniz. Kesinti, pencere, hedef değişimi ve duraklama gözlemi keser. Kesin arıza teşhisi yapılmaz.

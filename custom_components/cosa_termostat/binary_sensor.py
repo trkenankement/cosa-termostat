@@ -17,6 +17,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
                 ('ventilation_active', 'Ventilation active', None, False),
                 ('heating', 'Heating active', None, False),
                 ('connected', 'Connected', BinarySensorDeviceClass.CONNECTIVITY, True),
+                ('slow_heating', 'Slow warming', BinarySensorDeviceClass.PROBLEM, True),
                 ('pending', 'Last setting not confirmed', BinarySensorDeviceClass.PROBLEM, True),
             )
         ]
@@ -37,6 +38,8 @@ class CosaBinary(CosaEntity, BinarySensorEntity):
             return self.runtime.controller.session is not None and not self.runtime.closed
         if self.key == 'pending':
             return self.runtime.controller.review_required
+        if self.key == 'slow_heating':
+            return self.runtime.heating_alerts[0]
         s = self.snap
         if s is None:
             return None

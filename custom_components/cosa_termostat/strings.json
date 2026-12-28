@@ -479,6 +479,9 @@
       },
       "pending": {
         "name": "Last setting not confirmed"
+      },
+      "slow_heating": {
+        "name": "Slow warming during heating demand"
       }
     },
     "number": {

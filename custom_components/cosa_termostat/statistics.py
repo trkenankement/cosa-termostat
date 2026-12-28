@@ -8,6 +8,7 @@ import math
 from zoneinfo import ZoneInfo
 
 from .thermal import Thermal
+from .progress import Progress
 from .exposure import Exposure
 
 TOLERANCES = (0.3, 0.5, 0.7, 1.0)
@@ -124,6 +125,7 @@ class LocalStatistics:
         self.dirty = False
         self.thermal = Thermal(stored.get('thermal') if isinstance(stored, dict) else None, now)
         self.exposure = Exposure(stored.get('exposure') if isinstance(stored, dict) else None, now)
+        self.progress = Progress()
         self.warmups = []
         self.warming = None  # the warm-up that goes on now
         kept = stored.get('warmups') if isinstance(stored, dict) else None
@@ -210,6 +212,7 @@ class LocalStatistics:
         self._rewind_start = None
         outdoor = outdoor if numeric(outdoor, -50, 45) else None
         self.thermal.observe(now, sample if _valid(sample) else None)
+        self.progress.observe(now, sample if _valid(sample) else None, self.thermal, lambda: self._pace(now, outdoor))
         self._time_warming(now, sample if _valid(sample) and not self.thermal.paused else None, outdoor)
         if not _valid(sample):
             self.last = self.cycle_start = None
@@ -233,6 +236,11 @@ class LocalStatistics:
         self.through = now
         self.last = (now, sample, outdoor)
         self.dirty = True
+
+    def _pace(self, now, outdoor):
+        from .home_report import warm_up_seconds
+
+        return warm_up_seconds(self.warmups, now, 1.0, outdoor)
 
     def _time_warming(self, now, sample, outdoor):
         """How long the room takes to its target: hourly means are too coarse to tell."""

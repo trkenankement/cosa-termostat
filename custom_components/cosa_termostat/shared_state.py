@@ -38,6 +38,17 @@ class SharedState:
     boiler_set: float | None = None  # flow temperature set by hand on the boiler
     boiler_mode = 'follow'  # 'follow' the recommendation or keep it 'fixed'
 
+    @property
+    def heating_alerts(self):
+        if (
+            self.statistics is None
+            or self.statistics_shadow is not None
+            or self.statistics_boot is not None
+            or self.statistics_clock_issue
+        ):
+            return (None,)
+        return (self.statistics.progress.slow,)
+
     # Heating statistics (statistics_ha.py).
     statistics: Any = None  # None: the history could not be read
     statistics_hass: Any = None

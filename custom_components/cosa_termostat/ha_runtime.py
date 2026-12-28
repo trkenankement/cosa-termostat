@@ -305,6 +305,7 @@ class EntryRuntime(SharedState):
             self.device_clock(),
             tuple((self.flow_report or {}).items()),
             self.statistics_summary,
+            self.heating_alerts,
         )
         if data != self._last:
             self._last = data

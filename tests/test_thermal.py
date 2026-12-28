@@ -156,3 +156,21 @@ def test_wind_units_spread_and_duty():
     for row in rows:
         row[2] = 10
     assert compare_wind(rows)['effect'] is None
+
+
+def test_progress_requires_fresh_measurements_and_sustained_demand():
+    s = LocalStatistics()
+    t = s.thermal
+    t.fresh = True
+    for minute in range(121):
+        t.reading = minute
+        s.observe(60 * minute, reading(True, 20))
+    assert s.progress.slow
+    s.observe(7260, reading(True, 20.2))
+    assert not s.progress.slow
+    t.fresh = False
+    s.observe(7320, reading(True, 20))
+    assert s.progress.slow is None
+    t.fresh = True
+    s.observe(7380, reading(True, 20, window=True))
+    assert s.progress.watch is None

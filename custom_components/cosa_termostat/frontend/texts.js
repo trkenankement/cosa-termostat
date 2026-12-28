@@ -707,6 +707,7 @@ const TABLE = {
   },
 
   report: {
+    slowHeating: ['Uzun süredir ısı talebi var ama oda yeterince ısınmadı. Kombiyi ve petekleri kontrol edebilirsiniz.', 'The room has barely warmed despite sustained demand. Check the boiler and radiators.'],
     windEffect: ['Her 10 km/sa rüzgâr artışında ısı talebi farkı', 'Demand change per 10 km/h of wind'],
     nights: ['gece', 'nights'],
     solarDelta: ['Açık ve kapalı hava farkı (°C/saat)', 'Clear minus overcast (°C/hour)'],

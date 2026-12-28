@@ -351,6 +351,7 @@ async def ws_home_report(hass, connection, msg):
         )
         result['forecast'] = _forecast(runtime, stats)
         result['thermal'] = stats.thermal.report(time())
+        result['slow_heating'] = runtime.heating_alerts[0]
         result['solar'] = compare_sun(stats.exposure.rows)
         result['wind'] = compare_wind(stats.exposure.rows)
     except (ValueError, TypeError, ZeroDivisionError, OverflowError, KeyError) as err:
