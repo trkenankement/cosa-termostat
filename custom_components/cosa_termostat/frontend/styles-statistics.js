@@ -7,15 +7,12 @@ export const STATISTICS = `
 .periodChoices button { min-width: var(--touch); }
 .statColumns { display: grid; gap: var(--space-3); min-width: 0; }
 .statColumns > * { min-width: 0; }
-@container page (min-width: 900px) {
-  .statColumns { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); align-items: start; }
-}
 .statSummary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
 .statSummaryTile { display: grid; gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
 .statSummaryTile .statVal { font-size: var(--font-title); }
 @container page (min-width: 900px) {
   .statSummary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .statColumns.statEqual { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .statColumns { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
 .temperatureHistory { width: 100%; min-width: 0; }
 .temperaturePlot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2); align-items: stretch; }
@@ -28,13 +25,33 @@ export const STATISTICS = `
 .roomLabel { color: var(--text); }
 .targetLabel { color: var(--text); }
 .flowGuidance { margin-block: var(--space-3); padding: var(--space-3); border: var(--line); border-radius: var(--round-small); }
-.gasSplit, .gasProjection { margin-block: var(--space-3); }
-.gasProjection { padding: var(--space-3); background: var(--tint); border-radius: var(--round-small); }
+.gasSplit { margin-block: var(--space-3); }
+.gasProjection .statVal { margin-top: var(--space-3); }
+.gasProjection .dayCoverage { background: var(--tint); }
 .dayCoverage { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin-block: var(--space-3); }
 .dayCoverage span:first-child { background: var(--main); }
 .dayCoverage span:last-child { background: repeating-linear-gradient(120deg, var(--main) 0 2px, transparent 2px 5px); }
 .statSummaryTile:first-child { border-inline-start: 4px solid var(--heat); }
-.recentRuns p + p { border-top: var(--line); padding-block-start: var(--space-2); }
+.recentRuns { list-style: none; margin: var(--space-2) 0; padding: 0; }
+.runItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-block: var(--space-3);
+}
+.runItem + .runItem { border-top: var(--line); }
+.runItem > div { display: grid; gap: var(--space-1); min-width: 0; overflow-wrap: anywhere; }
+.runDuration, .runTarget { text-align: end; }
+.runDuration b { font-size: var(--font-title); }
+.durationTrack { height: 5px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--heat) 14%, var(--card)); }
+.durationTrack span { display: block; height: 100%; border-radius: inherit; background: var(--heat); }
+@container page (min-width: 740px) {
+  .runItem { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 0.55fr); column-gap: var(--space-5); }
+  .runDuration { grid-template-columns: auto 1fr; align-items: baseline; text-align: start; }
+  .runDuration b { text-align: end; }
+  .durationTrack { grid-column: 1 / -1; }
+}
 .roomLabel::before, .targetLabel::before { content: ''; display: inline-block; width: 18px; vertical-align: middle; margin-inline-end: 5px; border-block-start: 2px solid var(--text); }
 .targetLabel::before { border-block-start: 2px dashed var(--heat); }
 .statHero { display: grid; gap: var(--space-2); justify-items: start; }

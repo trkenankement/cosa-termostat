@@ -453,10 +453,21 @@ def test_recent_cycles_and_gas_split_are_visible_on_both_sizes(open_panel, optio
         'readings': 8,
     }
     runs = [{**run, 'start': run['start'] - i * 7200, 'end': run['end'] - i * 7200} for i in range(8)]
+    runs[1].update(end=runs[1]['start'] + 1800, initial_age=301, final_age=300)
     runs.insert(0, {**run, 'clean': False})
     page = open_report(open_panel, options=options, thermal={'runs': runs, 'complete': 8, 'short': 0})
     cycles = page.locator('#demand-runs')
-    expect(cycles.locator('.recentRuns p')).to_have_count(5)
+    recent = cycles.locator('.recentRuns li')
+    expect(recent).to_have_count(5)
+    expect(recent.first.locator('.runDuration b')).to_have_text('60,0 dk')
+    expect(recent.first.locator('.runRoom')).to_contain_text('20,0 °C → 22,0 °C')
+    expect(recent.first.locator('.runTarget')).to_contain_text('22,0 °C')
+    expect(recent.nth(1).locator('.runRoom')).to_contain_text('— → 22,0 °C')
+    expect(recent.nth(1).locator('.runDuration b')).to_have_text('30,0 dk')
+    bars = recent.locator('.durationTrack span')
+    widths = bars.evaluate_all('(bars) => bars.map(bar => bar.getBoundingClientRect().width)')
+    assert widths[0] > 0 and widths[1] == pytest.approx(widths[0] / 2, abs=1)
+    expect(page.locator('.meanCycle')).to_have_text('Ortalama çevrim süresi · 52 dk')
     expect(cycles.locator('details')).not_to_have_attribute('open', '')
     cycles.locator('summary').click()
     expect(cycles.locator('details .body p')).to_have_count(11)
@@ -465,6 +476,43 @@ def test_recent_cycles_and_gas_split_are_visible_on_both_sizes(open_panel, optio
     expect(split).to_contain_text('Sıcak su ve ocak (tahmini)')
     expect(split).to_contain_text('18,0 m³')
     expect(split).to_contain_text('61,2 m³')
+
+
+@pytest.mark.parametrize('theme', panel_page.THEME)
+def test_recent_cycle_across_midnight_and_missing_readings_on_small_phone(open_panel, theme):
+    # The example runs from 23:50 to 00:20 in the HA time zone (UTC+3).
+    run = {
+        'start': 1797799800,
+        'end': 1797801600,
+        'initial': 19.5,
+        'final': 21.5,
+        'initial_age': None,
+        'final_age': 360,
+        'target': 22,
+        'clean': True,
+        'readings': 0,
+    }
+    report = {**REPORT, 'thermal': {'runs': [run], 'complete': 1, 'short': 0}}
+    script = panel_page.FULL + ANSWER % json.dumps(report) + panel_page.THEME[theme]
+    page = open_panel({**panel_page.PHONE, 'viewport': {'width': 320, 'height': 700}}, script, 'en')
+    panel_page.tab(page, 'statistics')
+    item = page.locator('.recentRuns li')
+    expect(item.locator('.runWhen')).to_contain_text('23:50')
+    expect(item.locator('.runWhen')).to_contain_text('00:20')
+    expect(item.locator('.runDuration b')).to_have_text('30.0 min')
+    expect(item.locator('.runRoom')).to_contain_text('— → —')
+    expect(item.locator('.runWhen')).to_contain_text('0 temperature reports')
+    assert page.evaluate('document.scrollingElement.scrollWidth') <= 320
+
+
+def test_incomplete_cycles_remain_in_history_only(open_panel):
+    partial = {'clean': False, 'start': 1798203600, 'end': 1798207200, 'target': 22, 'readings': 0}
+    page = open_report(open_panel, thermal={'runs': [partial], 'complete': 0, 'short': 0})
+    cycles = page.locator('#demand-runs')
+    expect(cycles.locator('.recentRuns')).to_have_count(0)
+    expect(cycles).to_contain_text('Henüz tamamlanmış çevrim kaydı yok.')
+    cycles.locator('summary').click()
+    expect(cycles.locator('details')).to_contain_text('Eksik veya değişen koşullar')
 
 
 def test_gas_split_missing_baseline_is_not_reported_as_zero(open_panel):
@@ -500,6 +548,15 @@ def test_projected_month_shows_measured_and_modelled_and_cost(open_panel, option
     page = open_report(open_panel, options=options, gas_forecast=estimate)
     projection = page.locator('#gas-projection')
     expect(projection).to_contain_text('Ay sonu gaz ve maliyet tahmini')
+    demand = page.locator('.statHero').bounding_box()
+    gas = projection.bounding_box()
+    if options == panel_page.DESKTOP:
+        assert gas['x'] > demand['x'] and gas['y'] == pytest.approx(demand['y'], abs=1)
+        assert gas['width'] == pytest.approx(demand['width'], abs=1)
+    else:
+        assert gas['y'] >= demand['y'] + demand['height']
+        assert gas['x'] == pytest.approx(demand['x'], abs=1)
+    assert page.locator('#gas').bounding_box()['y'] > gas['y']
     expect(projection).to_contain_text('78,7 m³')
     expect(projection).to_contain_text('35,5 m³')
     expect(projection).to_contain_text('17 gün')

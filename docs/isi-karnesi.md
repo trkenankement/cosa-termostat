@@ -92,7 +92,9 @@ Enerji panosundaki gaz kaynağı tek kalmalıdır. Fatura ya da sayaç sistemi a
 
 ## Son 50 ısı talebi çevrimi
 
-İstatistik → Son 5 tamamlanan ısıtma çevrimi bölümünde son beş tam çevrim açık görünür; Son 50 ısı talebi çevrimi altında tam ve kısmi çevrimlerin geçmişini açabilirsiniz. Bu liste seçili takvim dönemiyle sınırlı değildir. Başlangıç ve bitişteki son bildirilen oda sıcaklığı, ilk hedef ve süre görünür. Kayıt boşluğu, yeniden başlatma, havalandırma veya hedef değişimi olan çevrimlerde süre gizlenir. Beş dakikadan eski uç değerler çizgiyle gösterilir. Bildirim sayısı aynı sıcaklık kaydının tekrar okunmasını içermez. Önceki saatlik verilerden çevrim üretilmez. Mevcut saklama ve silme ayarları geçerlidir.
+Isı talebi grafiğinin üstündeki ortalama çevrim süresi seçili döneme aittir. Aynı değer Ayrıntılar bölümünde de yer alır.
+
+İstatistik → Son 5 tamamlanan ısıtma çevrimi bölümünde son beş tam çevrim açık görünür. Turuncu çubukların uzunluğu, görünen çevrimlerin en uzununa göre süreyi karşılaştırır. Son 50 ısı talebi çevrimi altında tam ve kısmi çevrimlerin geçmişini açabilirsiniz. Bu liste seçili takvim dönemiyle sınırlı değildir. Başlangıç ve bitişteki son bildirilen oda sıcaklığı, ilk hedef ve süre görünür. Kayıt boşluğu, yeniden başlatma, havalandırma veya hedef değişimi olan çevrimlerde süre gizlenir. Beş dakikadan eski uç değerler çizgiyle gösterilir. Bildirim sayısı aynı sıcaklık kaydının tekrar okunmasını içermez. Önceki saatlik verilerden çevrim üretilmez. Mevcut saklama ve silme ayarları geçerlidir.
 
 ## Kısa çevrimler
 

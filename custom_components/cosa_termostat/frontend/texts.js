@@ -723,7 +723,12 @@ const TABLE = {
 
   report: {
     recentRuns: ['Son 5 tamamlanan ısıtma çevrimi', 'Last 5 completed heating cycles'],
-    runScope: ['Tüm kayıtlardaki son çevrimler; seçili dönemle sınırlı değildir. Eksik ölçüm: -', 'Most recent cycles across records, not limited to the selected period. Missing readings: -'],
+    runScope: [
+      'Bu liste seçili dönemden bağımsızdır. Çubuklar süreleri listedeki en uzun çevrimle karşılaştırır. Eksik veya beş dakikadan eski ölçümler çizgiyle gösterilir.',
+      'The selected period does not limit this list. Bars compare durations with the longest cycle shown. A dash marks missing readings or those over five minutes old.',
+    ],
+    runDuration: ['Süre', 'Duration'],
+    runRoom: ['Oda sıcaklığı', 'Room temperature'],
     readingRuns: ['Çevrim kayıtları yükleniyor…', 'Loading cycle records…'],
     unavailableRuns: ['Çevrim kayıtları okunamadı. Yenilemeyi deneyin.', 'Cycle records unavailable. Try refreshing.'],
     noRuns: ['Henüz tamamlanmış çevrim kaydı yok.', 'No completed cycles recorded yet.'],

@@ -60,7 +60,6 @@ export function gasCard(panel) {
     h('h2', null, comparison?.kind === 'time' ? gas.headingTime : gas.heading),
     comparisonPart(panel, answer),
     gasSplit(panel, answer),
-    gasProjection(panel, answer),
     periods.length > 0 ? periodTable(panel, answer) : noGas(panel, answer.gas));
 }
 
@@ -87,14 +86,17 @@ function comparisonPart({ t: { gas }, format }, { comparison, gas: source, hot_w
   ];
 }
 
-function gasProjection(panel, { gas: source, gas_forecast: estimate }) {
+export function gasProjection(panel) {
+  const { answer } = panel.report;
+  if (!answer?.available) return null;
+  const { gas: source, gas_forecast: estimate } = answer;
   if (!estimate || source.status !== 'ready') return null;
   const { t: { gas }, format } = panel;
   const words = gas.projection;
   const value = (kwh, m3) => amount(format, source, kwh, m3);
   const money = cost => format.money(cost, source.currency);
-  return h('div.gasProjection', { id: 'gas-projection' },
-    h('h3', null, words.heading),
+  return h('section.surface.gasProjection', { id: 'gas-projection' },
+    h('h2', null, words.heading),
     h('p.small', null, format.span(estimate.month, true)),
     estimate.available ? [
       h('div.statVal.big', { id: 'gas-projection-value' }, value(estimate.kwh)),
@@ -216,18 +218,28 @@ export function cycleHistoryCard(panel) {
   const { answer } = panel.report;
   const data = answer?.available ? answer.thermal : null;
   const { format, t: { report, unit } } = panel;
+  const temperature = (value, age) => Number.isFinite(age) && age >= 0 && age <= 300 ? format.celsius(value) : '—';
+  const interval = run => [format.dayTime(run.start), ' – ', format.dayTime(run.end, run.start)];
+  const duration = run => format.number((run.end - run.start) / 60, unit.minutes, 1);
+  const readings = run => [temperature(run.initial, run.initial_age), ' → ', temperature(run.final, run.final_age)];
   const runLine = run => h('p.small', null,
-      h('b', null, format.dayTime(run.start), ' – ', format.dayTime(run.end, run.start)),
-      ' · ', run.clean ? format.number((run.end - run.start) / 60, unit.minutes, 1) : report.partialRun,
-      ' · ', run.initial_age != null && run.initial_age <= 300 ? format.celsius(run.initial) : '—',
-      ' → ', run.final_age != null && run.final_age <= 300 ? format.celsius(run.final) : '—',
-      ' · ', report.samples(run.readings),
-      ' · ', report.runTarget, ' ', format.celsius(run.target));
+    h('b', null, interval(run)), ' · ', run.clean ? duration(run) : report.partialRun,
+    ' · ', readings(run), ' · ', report.samples(run.readings),
+    ' · ', report.runTarget, ' ', format.celsius(run.target));
   const empty = answer == null ? report.readingRuns : Array.isArray(data?.runs) ? report.noRuns : report.unavailableRuns;
   const complete = (data?.runs ?? []).filter(run => run.clean).slice(0, 5);
+  const longest = Math.max(1, ...complete.map(run => run.end - run.start));
+  const recent = run => h('li.runItem', null,
+    h('div.runWhen', null, h('b', null, interval(run)), h('span.small', null, report.samples(run.readings))),
+    h('div.runDuration', null,
+      h('span.small', null, report.runDuration), h('b', null, duration(run)),
+      h('div.durationTrack', { 'aria-hidden': 'true' },
+        h('span', { style: 'width:' + 100 * (run.end - run.start) / longest + '%' }))),
+    h('div.runRoom', null, h('span.small', null, report.runRoom), h('span', null, readings(run))),
+    h('div.runTarget', null, h('span.small', null, report.runTarget), h('span', null, format.celsius(run.target))));
   return h('section.surface', { id: 'demand-runs' },
     h('h2', null, report.recentRuns), h('p.small', null, report.runScope),
-    complete.length ? h('div.recentRuns', null, complete.map(runLine)) : h('p.small', null, empty),
+    complete.length ? h('ol.recentRuns', null, complete.map(recent)) : h('p.small', null, empty),
     data?.runs?.length > 0 && foldable(panel, 'demandRuns', report.runs,
       h('p.small', null, report.runHint),
       data.complete > 0 && h('p.small', null, report.shortRuns, ' · ', data.short, ' / ', data.complete, ' · ', format.share(data.short / data.complete)),

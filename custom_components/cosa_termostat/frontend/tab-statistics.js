@@ -3,7 +3,7 @@ import { columnChart, columnName, columnTable, columnsOf } from './chart.js';
 import { choice, foldable, noticeBox, row } from './components.js';
 import { h } from './dom.js';
 import { efficiencyCard } from './efficiency-card.js';
-import { cycleHistoryCard, gasCard, homeReportCard } from './report-card.js';
+import { cycleHistoryCard, gasCard, gasProjection, homeReportCard } from './report-card.js';
 import { PERIODS, TOLERANCES } from './prefs.js';
 import { isEnough, recordedPeriods } from './statistics.js';
 
@@ -115,15 +115,19 @@ function noResults({ t: { statistics, common, shell }, stats }, answer) {
 // ---- results
 
 function results(panel, answer) {
+  const projection = gasProjection(panel);
+  const comfort = comfortCard(panel, answer);
   const { t: { statistics } } = panel;
   return [
     answer.simulation === true && h('p.notice', { id: 'exampleNote' }, statistics.example),
     answer.recording === false && h('p.notice', null, statistics.recordingOff),
     answer.clock_question === true && clockQuestion(statistics),
     summaryTiles(panel, answer),
-    h('div.statColumns', null, demandCard(panel, answer), comfortCard(panel, answer)),
+    h('div.statColumns', null,
+      h('div.stack', null, demandCard(panel, answer), projection && comfort),
+      h('div.stack', null, projection || comfort, gasCard(panel))),
     cycleHistoryCard(panel),
-    h('div.statColumns.statEqual', null, efficiencyCard(panel, answer.efficiency), gasCard(panel)),
+    efficiencyCard(panel, answer.efficiency),
     homeReportCard(panel),
     details(panel, answer),
     storage(panel, answer),
@@ -163,6 +167,7 @@ function demandCard(panel, answer) {
     isEnough(answer.valid)
       ? h('p.muted', null, statistics.demandShare(format.share(answer.ratio), format.number(answer.starts, '', 0)))
       : tooEarly(panel, answer),
+    Number.isFinite(answer.cycle) && h('p.meanCycle', null, statistics.cycle, ' · ', h('b', null, format.duration(answer.cycle))),
     comparisonLine(panel, answer),
     recordedNote(panel, answer),
     columns.length > 0 ? [
