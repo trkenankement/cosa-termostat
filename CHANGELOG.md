@@ -1,5 +1,11 @@
 # Sürüm notları
 
+## Yayımlanmamış
+
+- Haftalık program için sabit bir saatlik ön ısıtma ile öğrenilen süre karşılaştırılabilir. Panel, seçilen hazır olma saatine göre başlangıç önerisi ve gecikme uyarısı gösterir.
+- Isı karnesi son 50 ısı talebini, sıcaklık bildirimlerini ve kısa çevrimleri gösterir.
+- Geçersiz, kesintili ve zaman aşımına uğrayan ısınmalar öğrenmeden çıkarılır. Öğrenme cihaz sayfasından duraklatılabilir.
+
 ## 2026.3
 
 - Ortalama çevrim süresi artık ilk ısıtmadan itibaren görünür. En az üç çevrim koşulu kaldırıldı; bir dakikalık çalışma da sayılır.
