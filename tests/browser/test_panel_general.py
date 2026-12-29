@@ -207,7 +207,8 @@ def test_the_hint_tells_what_a_new_target_does(open_panel, setup, text):
     page = open_panel(setup=setup)
     hint = page.locator('.targetEffect')
     if text is None:
-        expect(hint).to_have_text('')
+        expect(hint).to_have_count(0)
+        expect(page.locator('.emptyTargetEffect')).to_be_visible()
     else:
         expect(hint).to_have_text(text)
 

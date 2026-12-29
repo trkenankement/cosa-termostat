@@ -282,5 +282,6 @@ tr > :first-child { text-align: left; }
   .statsStickyFilter .dateRangeEditor .pair { grid-template-columns:minmax(0,1fr); }
   .compactDemandTop { grid-template-columns:minmax(0,1fr); }
   .compactDemandMetric { width:100%; min-width:0; }
+  .statsStickyFilter .calendarRange,.statsStickyFilter .calendarRange .muted { overflow-wrap:anywhere; white-space:normal; }
 }
 `;
