@@ -157,3 +157,17 @@ def test_never_train_on_the_tail_of_a_timed_out_demand():
     for minute in range(1, 731):
         s.observe(5060 + minute * 60, reading(True, 21.9 if minute == 730 else 20.8))
     assert len(s.warmups) == 3 and s.thermal.accuracy(55000)['timeouts'] == 1
+
+
+def test_only_scheduled_rises_match_the_two_sides_of_the_slot():
+    from datetime import datetime, timezone
+    from custom_components.cosa_termostat.home_report import matches_program_rise
+    from custom_components.cosa_termostat.protocol_core.protocol import PROFILE_CODES, WeeklyProgram
+
+    program = WeeklyProgram((PROFILE_CODES['away'] * 32 + PROFILE_CODES['home'] * 64,) * 7)
+    profiles = {'away': 17, 'home': 22}
+    for minute, match in [(54, False), (58, True), (60, True), (63, True), (67, False), (75, False)]:
+        at = datetime(2026, 1, 1, 7 + minute // 60, minute % 60, tzinfo=timezone.utc)
+        assert matches_program_rise(program, profiles, at, 17, 22) is match
+        assert not matches_program_rise(program, profiles, at, 17, 23)
+        assert not matches_program_rise(program, profiles, at, 19, 22)

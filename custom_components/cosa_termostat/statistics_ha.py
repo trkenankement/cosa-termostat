@@ -10,7 +10,7 @@ from homeassistant.util import dt as dt_util
 
 from .statistics import LocalStatistics, kept_days, numeric
 from .const import DOMAIN
-from . import demo, statistics_archive
+from . import demo, home_report, statistics_archive
 
 _LOGGER = logging.getLogger(__name__)
 SETTLE_AFTER = 15 * 60  # s of steady clock before a gap is taken as time switched off
@@ -38,6 +38,7 @@ async def _simulate(hass, runtime):
     )
     peer.live(house, dt_util.now)
     runtime.statistics, runtime.statistics_store = stats, demo.NoStore()
+    stats.thermal.pause(bool(runtime.statistics_entry.options.get('learning_paused')))
     runtime.statistics_saved_at = monotonic()
     runtime.simulated_cold = cold
 
@@ -105,6 +106,7 @@ async def _load(runtime):
         runtime.statistics_offset = (watermark if uncertain else now) - elapsed
         runtime.statistics_jump = (now - elapsed, elapsed) if uncertain else None
         runtime.statistics = LocalStatistics(data, watermark if uncertain else now)
+        runtime.statistics.thermal.pause(bool(entry.options.get('learning_paused')))
         runtime.statistics_store = store
         runtime.statistics_saved_at = monotonic()
         runtime.history_outdoor = entry.options.get('history_outdoor', True)
@@ -225,6 +227,9 @@ def confirm_clock(runtime, offset):
     stats = runtime.statistics
     # Confirmation permits normal retention and dropping future-dated rows.
     stats.hours = {k: v for k, v in stats.hours.items() if k <= now}
+    stats.thermal.excluded.update(h for h in shadow.thermal.excluded if h <= now)
+    stats.warming = None
+    stats.thermal.observe(now, None)
     if stats.through and stats.through > now:
         stats.through = None
     for hour, row in shadow.hours.items():
@@ -370,6 +375,8 @@ def tick(runtime):
         stats.thermal.pause(bool(options.get('learning_paused')))
         scheduled = bool(
             snap
+            and stats.last
+            and snap.target != stats.last[1][1]
             and (
                 snap.mode == 'schedule'
                 or (
@@ -377,6 +384,11 @@ def tick(runtime):
                     and runtime.local_control
                     and runtime.local_control.running_profile() == snap.option
                 )
+            )
+            and not snap.rollback
+            and not snap.rollback_at
+            and home_report.matches_program_rise(
+                snap.program, snap.profiles, runtime.local_now(), stats.last[1][1], snap.target
             )
         )
         stats.observe(
@@ -410,6 +422,7 @@ async def clear(runtime):
             _release(runtime)
             runtime.statistics_boot = runtime.statistics_jump = runtime.statistics_offset = None
             runtime.statistics = LocalStatistics()
+            runtime.statistics.thermal.pause(bool(runtime.statistics_entry.options.get('learning_paused')))
             runtime.statistics_pending = False
             runtime.statistics_saved_at = monotonic()
         finally:

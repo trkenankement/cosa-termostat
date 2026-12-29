@@ -50,7 +50,7 @@ Son 90 günde en az üç geçerli ölçümden derece başına dakika hesaplanır
 
 Ana kart tam hedef saatini, karşılaştırma ise hedefin 0,2 °C altına yaklaşma süresini gösterir. Zamanlama hesabı mevcut programdaki koşulları kullanır. Saati değiştirmek başlangıç sıcaklığını da değiştirebilir.
 
-Her uygun program artışında tahmin o ana kadarki ölçümlerle hesaplanır. Talep en geç beş dakika içinde görülmelidir. Süre hedef artışından başlar. Aynı gerçekleşen sürenin hem 60 dakikadan hem tahminden mutlak farkı alınır. Son 90 günde en fazla 100 sonuç tutulur. Kesintiler ve zaman aşımları ayrıca gösterilir. En az 10 tamamlanmış karşılaştırma sonrasında, ortalama mutlak hata daha düşükse ve 10 dakikadan uzun gecikmeler artmadıysa öğrenilen süre daha isabetli sayılır.
+Karşılaştırma için eski ve yeni hedeflerin haftalık programdaki geçişle eşleşmesi gerekir. Saat farkı için beş dakika pay bırakılır. Tahmin o ana kadarki ölçümlerle hesaplanır. Talep en geç beş dakika içinde görülmelidir. Süre hedef artışından başlar. Aynı gerçekleşen sürenin hem 60 dakikadan hem tahminden mutlak farkı alınır. Son 90 günde en fazla 100 sonuç tutulur. Kesintiler ve zaman aşımları ayrıca gösterilir. En az 10 tamamlanmış karşılaştırma sonrasında, ortalama mutlak hata daha düşükse ve 10 dakikadan uzun gecikmeler artmadıysa öğrenilen süre daha isabetli sayılır.
 
 Bu bir zamanlama karşılaştırmasıdır. Gaz tasarrufunu ölçmez ve programı değiştirmez. Tüketim değerlendirmesi için benzer dış hava, konfor hedefi ve kullanım koşullarında ayrı sayaç verisi gerekir.
 

@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 
 from .efficiency import ASSUMED_GAINS, heated_days
 from .gas import Period
-from .statistics import OUTDOOR, LocalStatistics, WARM_AT
+from .statistics import OUTDOOR, LocalStatistics, WARM_AT, numeric
 
 RECENT = 90 * 86400  # s; a home changes: new windows, another radiator
 COMPARED = 520 * 86400  # s: a bill and the one a year before it; an older home may have been another one
@@ -106,6 +106,21 @@ def warm_up_seconds(warmups, now: float, rise: float, outdoor: float | None) -> 
 
 def _scheduled(program, profiles, at: datetime):
     return profiles.get(program.profile_at(at.weekday(), at.hour * 4 + at.minute // 15))
+
+
+def matches_program_rise(program, profiles, now, previous, target):
+    """Check both sides of a slot boundary, allowing five minutes of clock skew."""
+    if not numeric(previous, 5, 32) or not numeric(target, 5, 32) or target - previous < 0.5:
+        return False
+    offset = now.minute % 15 * 60 + now.second
+    if offset > 450:
+        offset -= 900
+    if abs(offset) > 300:
+        return False
+    boundary = now.timestamp() - offset
+    before = datetime.fromtimestamp(boundary - 1, now.tzinfo)
+    after = datetime.fromtimestamp(boundary, now.tzinfo)
+    return _scheduled(program, profiles, before) == previous and _scheduled(program, profiles, after) == target
 
 
 def next_warm_up(program, profiles: dict, now: datetime) -> tuple[datetime, float, float] | None:

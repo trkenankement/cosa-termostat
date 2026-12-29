@@ -10,7 +10,7 @@ The main forecast estimates reaching the full target. The comparison uses the fi
 
 At least three valid recoveries in 90 days are needed. The median time per degree is used unless at least eight outdoor observations with sufficient variation show faster warming in milder weather. The forecast accounts for cooling before the next rise when enough data exists.
 
-At each qualifying scheduled rise, the estimate uses only prior observations. Demand must appear within five minutes. Both the estimate and 60 minutes are compared with the same elapsed time since the rise. Up to 100 outcomes in 90 days are retained. Interruptions and timeouts are shown separately. After ten completed comparisons, learned timing is favoured only if its mean absolute error is lower and it produces no more delays over ten minutes.
+Both the previous and new targets must match a weekly schedule change within five minutes. The estimate uses only prior observations. Demand must appear within five minutes. Both the estimate and 60 minutes are compared with the same elapsed time since the rise. Up to 100 outcomes in 90 days are retained. Interruptions and timeouts are shown separately. After ten completed comparisons, learned timing is favoured only if its mean absolute error is lower and it produces no more delays over ten minutes.
 
 ## Demand history
 
