@@ -77,6 +77,17 @@ class GasPeriodTests(unittest.TestCase):
         ])  # fmt: skip
         self.assertEqual(found[0].cost, 21 * 28.0)
 
+    def test_daily_meter_does_not_stretch_over_unobserved_days(self):
+        first = date(2026, 12, 1)
+        days = {first: 2.0, first + timedelta(days=1): 0.0, first + timedelta(days=2): 2.0}
+        days.update({first + timedelta(days=9): 3.0, first + timedelta(days=10): 4.0})
+        costs = {day: 5.0 for day in days}
+        found = self.periods(days, costs=costs)
+        self.assertEqual([(p.first, p.end, p.m3, p.cost) for p in found], [
+            (first, first + timedelta(days=3), 4.0, 15.0),
+            (first + timedelta(days=9), first + timedelta(days=11), 7.0, 10.0),
+        ])  # fmt: skip
+
     def test_partial_meter_day_excluded_from_both_totals(self):
         daily = {self.today - timedelta(days=i): 10 for i in range(35)}
         period = self.periods(daily, volume=False, costs=daily)[-1]
@@ -134,6 +145,11 @@ class CoolingTests(unittest.TestCase):
         result = hr.cooling(hours, at + 31 * 3600)
         self.assertTrue(result['available'])
         self.assertAlmostEqual(result['time_constant'], 40.0, delta=0.6)
+
+    def test_future_hours_do_not_train_cooling(self):
+        now = int(START.timestamp())
+        hours = {now + (i + 1) * 3600: row(24 - i * 0.2, 5.0) for i in range(20)}
+        self.assertFalse(hr.cooling(hours, now)['available'])
 
     def test_heated_or_half_recorded_hours_do_not_count(self):
         at = int(START.timestamp())
@@ -280,6 +296,27 @@ class WeatherTests(unittest.TestCase):
         self.assertEqual(hr._partner(spans, lambda _i: True, 2), 0)
         self.assertEqual(hr._partner(spans, lambda i: i == 1, 2), 1)
         self.assertIsNone(hr._partner(spans, lambda _i: False, 2))
+
+    def test_after_multiple_missing_months_use_the_latest_eligible_pair(self):
+        months = [(date(2026, m, 1), date(2026, m + 1, 1)) for m in (7, 8, 9, 10)]
+        good = {'covered': hr.WEEK, 'weather': 48, 'heat_per_day': 3600}
+        empty = {'covered': 0, 'weather': None, 'heat_per_day': None}
+        found = hr.compare_heating(months, [good, good, empty, empty])
+        self.assertEqual(found['first'], ['2026-07-01', '2026-07-31'])
+        self.assertEqual(found['second'], ['2026-08-01', '2026-08-31'])
+
+    def test_future_buckets_are_not_used_in_daily_heat_report(self):
+        now = START.timestamp() + 1800
+        stats = LocalStatistics(now=now)
+        stats.hours = {
+            int(START.timestamp()) - 3600: row(21, 5, heat=900),
+            int(START.timestamp()): row(28, 5, heat=3600),
+            int(START.timestamp()) + 3600: row(28, 5, heat=3600),
+        }
+        stats.through = now + 3600  # after a backward system clock correction
+        daily, _room = hr._daily(stats, UTC, hr.ASSUMED_GAINS, now)
+        self.assertEqual(set(daily), {date(2026, 10, 31)})
+        self.assertEqual(daily[date(2026, 10, 31)][1], 900)
 
     def test_a_year_ago_is_still_known(self):
         stats = recorded(430, lambda day: 8.0 if day % 365 < 90 else 20.0, lambda day: 900.0 if day % 365 < 90 else 0.0)

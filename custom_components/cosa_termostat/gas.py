@@ -69,6 +69,7 @@ def bill_spans(days, dates='auto') -> list[tuple[date, date]]:
 
 def periods(daily, costs, is_volume: bool, factor: float, today: date, dates='auto') -> list[Period]:
     """``daily``: {day: gas in m³ or kWh}, ``costs``: {day: money}; both hold what was added on that day."""
+    daily = _valid_days(daily)
     used = {day: amount for day, amount in sorted(daily.items()) if amount > 0}
     if not used:
         return []
@@ -87,20 +88,9 @@ def periods(daily, costs, is_volume: bool, factor: float, today: date, dates='au
                 paid[nearest] += cost
         spans = bill_spans(days, dates)
         return [period(*span, used[day], paid[day]) for span, day in zip(spans, days) if span[1] <= today]
-    months: dict[date, list[float]] = {}
-    for day, amount in used.items():
-        if day >= today:
-            continue
-        months.setdefault(day.replace(day=1), [0.0, 0.0])[0] += amount
-    for day, cost in costs.items():
-        if days[0] <= day < today and day.replace(day=1) in months:
-            months[day.replace(day=1)][1] += cost
-    begin = days[0]  # the meter may have been added in the middle of a month
-    return [
-        period(max(month, begin), min(_month_after(month), today), amount, cost)
-        for month, (amount, cost) in months.items()
-        if max(month, begin) < min(_month_after(month), today)
-    ]
+    # An unobserved day is not zero consumption. Use the same contiguous
+    # calendar-month spans as the two-unit meter path, keeping observed zeroes.
+    return _paired_daily(daily, {}, costs, is_volume, factor, today)
 
 
 def _valid_days(daily) -> dict[date, float]:

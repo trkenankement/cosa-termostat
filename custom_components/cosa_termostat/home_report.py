@@ -40,7 +40,7 @@ def cooling(hours: dict, now: float, gains: float = ASSUMED_GAINS, *, excluded=(
         if any(h in excluded for h in (hour - 3600, hour, hour + 3600)):
             continue
         before, after = hours.get(hour - 3600), hours.get(hour + 3600)
-        if hour < now - RECENT or before is None or after is None:
+        if hour < now - RECENT or hour + 7200 > now or before is None or after is None:
             continue
         if before[1] or row[1] or after[1] or min(before[0], row[0], after[0]) < FULL_HOUR:
             continue
@@ -174,10 +174,13 @@ def _daily(stats: LocalStatistics, zone, gains: float, now: float) -> tuple[dict
     """Per local day: recorded s, heating s, outdoor C s, its s, K h of this home, K h at one fixed room
     temperature. The fixed one tells the weather apart from what the owner changed: the mean of the days with
     heating, for a warm summer says nothing about it. A day without heating needed no heat."""
+    # The clock may be behind the last persisted observation. Do not use a
+    # future bucket, or a current bucket that already contains future samples.
+    latest = int(now // 3600) * 3600 if stats.through is not None and stats.through > now else now
     known = [
         (datetime.fromtimestamp(hour, zone).date(), row[0], row[1], row[4], row[OUTDOOR], row[OUTDOOR + 1])
         for hour, row in sorted(stats.hours.items())
-        if row[0] > 0 and hour >= now - COMPARED
+        if row[0] > 0 and now - COMPARED <= hour < latest
     ]
     heated = heated_days((day, heat, valid) for day, valid, heat, *_rest in known)
     seconds = sum(row[1] for row in known if row[0] in heated)
@@ -303,10 +306,11 @@ def compare_heating(months: list[tuple[date, date]], measured) -> dict | None:
         m = measured[i]
         return m['covered'] >= WEEK and m['weather'] >= COLD_DAY and bool(m['heat_per_day'])
 
-    last = len(months) - 1
-    if not enough(last):
-        last -= 1
-    j = _partner(months, enough, last) if last > 0 and enough(last) else None
+    # There may be several empty or insufficiently observed recent months.
+    last = next((i for i in range(len(months) - 1, -1, -1) if enough(i)), None)
+    if last is None or last == 0:
+        return None
+    j = _partner(months, enough, last)
     if j is None:
         return None
     a, b = measured[last], measured[j]
