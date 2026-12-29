@@ -422,7 +422,7 @@ async def create_runtime(config_dir, data, executor):
         device_store = DeviceStore(path)
         profile = await executor(device_store.load)
         stored_state = await executor(device_store.load_state)
-        context = await executor(device_store.tls_context)
+        context = await executor(device_store.tls_context, profile['host'])
         template = profile['template']
         auto = AutoStartup(template, DeviceState(_identity(template), stored_state))
         auth = DeviceStore.peer_auth(profile)

@@ -18,7 +18,7 @@ import re
 import ssl
 from typing import Any
 
-from .certs import generate
+from .certs import generate, matches_address
 from .protocol_core import protocol as p
 from .protocol_core.addresses import is_lan_ipv4
 from .protocol_core.private_files import open_private_dir, open_private_file, read_private_file, write_atomic
@@ -183,7 +183,7 @@ class DeviceStore:
     def save_state(self, state: dict) -> None:
         write_private(self.directory, 'state.json', _json(state))
 
-    def _load_tls(self) -> ssl.SSLContext:
+    def _load_tls(self, host: str) -> ssl.SSLContext:
         dfd = _dir_fd(self.directory)
         fds = []
         try:
@@ -193,25 +193,32 @@ class DeviceStore:
                         dfd, name, limit=MAX_TLS_FILE, error=StoreError, message='TLS file permissions invalid'
                     )
                 )
+            # Inspect the same securely opened certificate that TLS will use.
+            pem = os.pread(fds[0], MAX_TLS_FILE + 1, 0)
+            if len(pem) > MAX_TLS_FILE:
+                raise StoreError('TLS file too large')
+            if not matches_address(pem, host):
+                raise ssl.SSLError('TLS certificate does not match the stored address')
             return server_context(f'/proc/self/fd/{fds[0]}', f'/proc/self/fd/{fds[1]}')
         finally:
             for fd in fds:
                 os.close(fd)
             os.close(dfd)
 
-    def tls_context(self) -> ssl.SSLContext:
+    def tls_context(self, host: str | None = None) -> ssl.SSLContext:
         # TLS settings the device firmware is known to accept.
+        host = self.load()['host'] if host is None else host
         try:
-            context = self._load_tls()
+            context = self._load_tls(host)
         except ssl.SSLError:
-            # A certificate and key that do not belong together (an interrupted host
-            # change) would otherwise keep the entry retrying forever. The certificate
-            # only carries the HA address, so a new pair for the stored host is safe.
-            _LOGGER.warning('COSA Termostat: the TLS certificate and key did not match; created a new pair')
-            cert, key = generate(self.load()['host'])
+            # A host change writes three files. An interruption can leave even
+            # a matching key/certificate pair for an address not present in the
+            # committed profile. Rebuild only TLS files for that stored address.
+            _LOGGER.warning('COSA Termostat: TLS identity did not match the stored profile; created a new pair')
+            cert, key = generate(host)
             write_private(self.directory, 'server.key', key)
             write_private(self.directory, 'server.pem', cert)
-            context = self._load_tls()
+            context = self._load_tls(host)
         context.maximum_version = ssl.TLSVersion.TLSv1_2
         context.set_ciphers('ECDHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384')
         return context
