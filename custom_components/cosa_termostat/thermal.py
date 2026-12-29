@@ -1,0 +1,172 @@
+"""Small local event history. Only observed demand edges delimit a complete run."""
+
+from dataclasses import dataclass, asdict, fields
+
+
+def valid(x, lo, hi):
+    return type(x) in (int, float) and lo <= x <= hi
+
+
+@dataclass
+class Run:
+    start: float
+    initial: float
+    target: float
+    end: float | None = None
+    final: float | None = None
+    clean: bool = True
+    readings: int = 0
+    initial_age: float | None = None
+    final_age: float | None = None
+
+    def valid(self, now):
+        return (
+            valid(self.start, 0, now)
+            and valid(self.initial, -30, 60)
+            and valid(self.target, 5, 32)
+            and type(self.clean) is bool
+            and type(self.readings) is int
+            and self.readings >= 0
+            and all(age is None or valid(age, 0, 21600) for age in (self.initial_age, self.final_age))
+            and (
+                (self.end is None and self.final is None)
+                or (valid(self.end, self.start, now) and valid(self.final, -30, 60))
+            )
+        )
+
+
+def restore(data, now):
+    if not isinstance(data, dict):
+        return None
+    try:
+        row = Run(**{k.name: data[k.name] for k in fields(Run) if k.name in data})
+        return row if row.valid(now) else None
+    except TypeError:
+        return None
+
+
+class Thermal:
+    def __init__(self, data, now):
+        data = data if isinstance(data, dict) else {}
+        rows = data.get('runs')
+        self.runs = (
+            [r for d in rows[-50:] if (r := restore(d, now)) and r.end is not None] if isinstance(rows, list) else []
+        )
+        self.live = restore(data.get('live'), now)
+        if self.live and self.live.end is not None:
+            self.live = None
+        self.last_report = None
+        scores = data.get('scores')
+        self.scores = (
+            [
+                r
+                for r in scores[-100:]
+                if isinstance(r, list)
+                and len(r) == 3
+                and valid(r[0], now - 90 * 86400, now)
+                and valid(r[1], 0, 43200)
+                and (valid(r[2], 60, 43200) or r[2] in ('timeout', 'interrupted'))
+            ]
+            if isinstance(scores, list)
+            else []
+        )
+        self.paused = False
+        paused = data.get('excluded')
+        self.excluded = {h for h in paused if valid(h, now - 91 * 86400, now)} if isinstance(paused, list) else set()
+        self.last = None
+        self.previous = None
+
+    def pause(self, value):
+        self.paused = value
+
+    def data(self):
+        return {
+            'scores': [list(r) for r in self.scores],
+            'excluded': sorted(self.excluded),
+            'runs': [asdict(r) for r in self.runs],
+            'live': asdict(self.live) if self.live else None,
+        }
+
+    def prune(self, cutoff):
+        self.scores = [r for r in self.scores if r[0] >= cutoff]
+        self.excluded = {h for h in self.excluded if h >= cutoff}
+        self.runs = [r for r in self.runs if r.start >= cutoff]
+        if self.live and self.live.start < cutoff:
+            self.live = None
+
+    def finish(self, row, outcome):
+        if 'estimate' in row:
+            self.scores = [*self.scores[-99:], [row['start'], row['estimate'], outcome]]
+
+    def accuracy(self, now):
+        records = [r for r in self.scores if now - 90 * 86400 <= r[0] <= now]
+        measured = [(estimate, actual) for _, estimate, actual in records if valid(actual, 60, 43200)]
+        count = len(measured)
+        return {
+            'count': count,
+            'timeouts': sum(r[2] == 'timeout' for r in records),
+            'interrupted': sum(r[2] == 'interrupted' for r in records),
+            'mae': sum(abs(e - a) for e, a in measured) / count if count else None,
+            'fixed': sum(abs(3600 - a) for _, a in measured) / count if count else None,
+            'late': sum(a - e > 600 for e, a in measured),
+            'fixed_late': sum(a > 4200 for _, a in measured),
+        }
+
+    def report(self, now):
+        rows = [r for r in reversed(self.runs) if r.end <= now]
+        durations = [r.end - r.start for r in rows if r.clean]
+        return {
+            'runs': [asdict(r) for r in rows],
+            'accuracy': self.accuracy(now),
+            'paused': self.paused,
+            'short': sum(x < 300 for x in durations),
+            'complete': len(durations),
+            'frequent': any(
+                a.clean
+                and b.clean
+                and c.clean
+                and a.end - a.start < 300
+                and b.end - b.start < 300
+                and c.end - c.start < 300
+                and 0 < c.start < b.start < a.start
+                and a.end - c.start <= 3600
+                for a, b, c in zip(rows, rows[1:], rows[2:])
+            ),
+        }
+
+    def observe(self, now, sample, age=0):
+        continuous = self.last is not None and 0 < now - self.last <= 90
+        if not continuous or not sample:
+            self.previous = None
+            if self.live:
+                self.live.clean = False
+        self.last = now
+        if not sample:
+            return
+        if self.paused:
+            hour = int(now // 3600) * 3600
+            if hour not in self.excluded:
+                self.excluded = {h for h in self.excluded if h >= hour - 91 * 86400}
+                self.excluded.add(hour)
+        room, target, heat, mode, _, window = sample
+        clean = not window and mode in ('manual', 'schedule')
+        age = age if valid(age, 0, 21600) else None
+        stamp = now - age if age is not None else None
+        if heat and self.live is None:
+            self.live = Run(now, room, target, clean=clean and self.previous is False, initial_age=age)
+            self.last_report = None
+        if self.live:
+            self.live.clean &= clean and self.live.target == target
+            if (
+                stamp is not None
+                and stamp >= self.live.start - 0.5
+                and (self.last_report is None or stamp > self.last_report + 0.5)
+            ):
+                self.live.readings += 1
+                self.last_report = stamp
+            if not heat:
+                run, self.live = self.live, None
+                if now > run.start:
+                    run.end, run.final, run.final_age = now, room, age
+                    self.runs = (self.runs + [run])[-50:]
+        self.previous = heat

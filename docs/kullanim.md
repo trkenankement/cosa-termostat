@@ -152,6 +152,8 @@ Aynı sekmenin altındaki iki bölüm yalnız bilgi verir, termostata komut gön
 | --- | --- | --- |
 | **Isıyı tutma** | Isıtma kapalıyken odanın saatte kaç derece soğuduğu. Küçük olması iyidir | 12 saat ısıtmasız kayıt |
 | **Isınma hızı** | 1 °C ısınmanın kaç dakika sürdüğü ve evin kaçta ısınacağı | 3 ısınma |
+| **Ön ısıtma sürelerini karşılaştır** | Sabit bir saat ile öğrenilen sürenin zamanlama hatası | Haftalık program ve karar için 10 tamamlanmış karşılaştırma |
+| **Son 50 ısı talebi çevrimi** | Bildirimler, süre ve kısa çevrimlerin payı | İstatistik kaydı |
 | **Soğuğun bedeli** | Dışarısı 1 °C soğudukça giden ek gaz | Gaz kaynağı ve dış sıcaklık kaydı |
 | **Gaz ve faturalar** | Son dönemin öncekiyle farkı. **Havanın etkisi** soğuktan ya da ılıktan gelen kısımdır; **Kalan fark** oda sıcaklığı, program, misafir gibi geri kalan her şeydir | Gaz kaynağı |
 

@@ -14,7 +14,10 @@ export class HomeReport {
     this.#panel = panel;
   }
 
+  readyAfter = 60;
+
   forget() {
+    this.readyAfter = 60;
     this.#request = null;
     this.#readAt = 0;
     this.answer = null;
@@ -38,7 +41,7 @@ export class HomeReport {
     if (this.#request !== request) return; // another device or user meanwhile
     this.#request = null;
     this.#readAt = Date.now();
-    this.answer = answer?.available || !this.answer?.available ? answer : this.answer; // a missed read keeps the last one
+    this.answer = answer?.available || !this.answer?.available ? answer : { ...this.answer, forecast: null };
     if (panel.isConnected && panel.tab === 'statistics') panel.render();
   }
 }

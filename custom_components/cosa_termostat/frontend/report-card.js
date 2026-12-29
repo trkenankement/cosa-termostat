@@ -1,5 +1,5 @@
 /* The home's heat report and the gas use; the method is described in docs/isi-karnesi.md. */
-import { foldable, row } from './components.js';
+import { choice, foldable, row } from './components.js';
 import { h } from './dom.js';
 import { SETTINGS } from './no-device.js';
 
@@ -20,6 +20,9 @@ export function homeReportCard(panel) {
     h('h2', null, report.heading),
     h('div.reportTiles', null, holding(panel, answer.cooling), warming(panel, answer.warming), loss(panel, answer)),
     forecast(panel, answer.forecast),
+    timing(panel, answer),
+    answer.thermal?.paused && h('p.small', null, report.paused),
+    cycleHistory(panel, answer.thermal),
     foldable(panel, 'report', report.how, h('p.small', null, report.method)));
 }
 
@@ -116,4 +119,54 @@ function noGas({ t: { gas } }, { status }) {
     h('p.small', null, gas.status[status] ?? gas.status.error),
     status !== 'error' && h('a.button', { href: status === 'no_source' || status === 'empty' ? '/config/energy' : SETTINGS },
       status === 'no_source' || status === 'empty' ? gas.openEnergy : gas.openSettings));
+}
+
+function timing(panel, answer) {
+  const { format, t: { report, unit } } = panel;
+  const score = answer.thermal?.accuracy;
+  const plan = answer.forecast;
+  if (!score && !plan?.near) return null;
+  const minutes = seconds => format.number(seconds / 60, unit.minutes, 1);
+  const ready = panel.report.readyAfter ?? 60;
+  const time = stamp => format.dayTime(stamp);
+  const due = plan?.start + ready * 60;
+  const duration = plan?.near;
+  const complete = score?.count > 0;
+  const tested = score?.count >= 10;
+  return foldable(panel, 'timing', report.timing,
+    h('p.small', null, report.caution),
+    duration > 0 && !answer.thermal?.paused && [
+      h('label.field', null, report.ready, choice(panel, {
+        id: 'ready-after', label: report.ready,
+        value: ready,
+        options: [0, 15, 30, 45, 60, 75, 90, 105, 120, 150, 180].map(m => [m, time(plan.start + m * 60)]),
+        onchange: value => { panel.report.readyAfter = Number(value); panel.render(); },
+      })),
+      h('p.small', null, report.scenario(time(plan.start), time(due), minutes(duration))),
+      h('p.forecast', { id: 'timing-suggestion' }, report.starts(time(due - 3600), time(due - duration))),
+      duration > ready * 60 + 600 && h('p.small', null, report.lateWarning),
+    ],
+    !duration && h('p.small', null, report.waitPlan),
+    complete && h('p.small', { id: 'timing-score' }, report.errors(score.count, minutes(score.fixed), minutes(score.mae))),
+    complete && h('p.small', null, report.lateCount(score.fixed_late, score.late)),
+    score && h('p.small', null, report.missed(score.timeouts, score.interrupted)),
+    h('p.small', null, !tested ? report.waitScores :
+      score.mae < score.fixed && score.late <= score.fixed_late ? report.better : report.keep),
+  );
+}
+
+function cycleHistory(panel, data) {
+  const { format, t: { report, unit } } = panel;
+  if (!data?.runs?.length) return null;
+  return foldable(panel, 'demandRuns', report.runs,
+    h('p.small', null, report.runHint),
+    data.complete > 0 && h('p.small', null, report.shortRuns, ' · ', data.short, ' / ', data.complete, ' · ', format.share(data.short / data.complete)),
+    data.frequent && h('p.small', null, report.frequent),
+    data.runs.map(run => h('p.small', null,
+      h('b', null, format.dayTime(run.start), ' – ', format.dayTime(run.end, run.start)),
+      ' · ', run.clean ? format.number((run.end - run.start) / 60, unit.minutes, 1) : report.partialRun,
+      ' · ', run.initial_age != null && run.initial_age <= 300 ? format.celsius(run.initial) : '—',
+      ' → ', run.final_age != null && run.final_age <= 300 ? format.celsius(run.final) : '—',
+      ' · ', report.samples(run.readings),
+      ' · ', report.runTarget, ' ', format.celsius(run.target))));
 }

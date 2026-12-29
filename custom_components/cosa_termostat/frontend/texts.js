@@ -707,6 +707,42 @@ const TABLE = {
   },
 
   report: {
+    paused: ['Öğrenme duraklatıldı. Isıtma ve süre kaydı devam ediyor.', 'Learning paused. Heating and time records continue.'],
+    timing: ['Ön ısıtma sürelerini karşılaştır', 'Compare warm-up times'],
+    caution: ['Bu hesap programı değiştirmez. Programı zaten erkene aldıysanız hazır olmasını istediğiniz saati seçin. Sonuçlar zamanlama tahminidir, gaz tasarrufunu göstermez.',
+      'This estimate leaves your schedule unchanged. If you already moved heating earlier, choose the intended ready time. Timing estimates do not measure gas savings.'],
+    ready: ['Oda ne zaman hazır olsun?', 'When should the room be ready?'],
+    scenario: [
+      (start, ready, duration) => 'Program ' + start + ' saatinde başlıyor. ' + ready + ' için hedefin 0,2 °C yakınına gelme süresi yaklaşık ' + duration + '.',
+      (start, ready, duration) => 'Scheduled start ' + start + '. To be within 0.2 °C of target by ' + ready + ', allow about ' + duration + '.'],
+    starts: [
+      (fixed, learned) => 'Bir saat önceden başlatırsanız ' + fixed + '. Öğrenilen süreye göre yaklaşık ' + learned + '.',
+      (fixed, learned) => 'Start one hour ahead at ' + fixed + '. Estimated start using learned timing is ' + learned + '.'],
+    lateWarning: ['Mevcut başlangıç saatiyle oda geç ısınabilir.', 'The current start may leave the room cold at the selected time.'],
+    waitPlan: ['Öneri için güncel bir ölçüm, yeterli ısınma geçmişi ve programda yaklaşan bir sıcaklık artışı gerekir.',
+      'A recommendation needs a recent reading, enough history and a coming scheduled temperature increase.'],
+    errors: [
+      (n, fixed, learned) => n + ' tamamlanmış ölçümde ortalama mutlak süre hatası bir saatlik tahminde ' + fixed + ', öğrenilen tahminde ' + learned + '.',
+      (n, fixed, learned) => 'Mean absolute timing error over ' + n + ' completed measurements was ' + fixed + ' for one hour and ' + learned + ' for learned timing.'],
+    lateCount: [
+      (fixed, learned) => '10 dakikadan fazla geciken ölçüm sayısı bir saatlik tahminde ' + fixed + ', öğrenilen tahminde ' + learned + '.',
+      (fixed, learned) => 'More than 10 minutes late on ' + fixed + ' occasions for one hour and ' + learned + ' for learned timing.'],
+    missed: [
+      (timeout, interrupted) => timeout + ' zaman aşımı ve ' + interrupted + ' kesintili ölçüm ortalamaya katılmadı.',
+      (timeout, interrupted) => timeout + ' timeouts and ' + interrupted + ' interrupted measurements were excluded.'],
+    waitScores: ['Karşılaştırma için en az 10 tamamlanmış ölçüm bekleniyor. Bu sırada programınızı koruyun.',
+      'Keep your schedule while at least 10 completed measurements are collected.'],
+    better: ['Bu ölçümlerde öğrenilen süre daha isabetliydi. Başlangıcı değiştirirseniz koşullar da değişebilir.',
+      'Learned timing was more accurate in this sample. Conditions may differ if you change the start.'],
+    keep: ['Bu ölçümlerde bir saatlik başlangıcı değiştirmek için yeterli üstünlük görülmedi.',
+      'These measurements show no clear advantage over starting an hour ahead.'],
+    samples: [n => n + ' sıcaklık bildirimi', n => n + ' temperature reports'],
+    runs: ['Son 50 ısı talebi çevrimi', 'Last 50 heating demand cycles'],
+    partialRun: ['Eksik veya değişen koşullar', 'Incomplete or changed conditions'],
+    shortRuns: ['5 dakikadan kısa talep', 'Demand under 5 minutes'],
+    frequent: ['Listede bir saat içinde art arda üç kısa çevrim var.', 'Three consecutive short runs within an hour appear in this list.'],
+    runTarget: ['Hedef', 'Target'],
+    runHint: ['Isı talebi süreleri brülörün yanma süresini göstermez. Eksik çevrimlerde süre, beş dakikadan eski ölçümlerde sıcaklık gösterilmez.', 'Demand times do not measure burner runtime. Incomplete cycles have no duration. Temperatures over five minutes old are hidden.'],
     heading: ['Evinizin ısı karnesi', 'Heat report of your home'],
     holding: ['Isıyı tutma', 'Holding heat'],
     perHour: [value => `saatte ${value}`, value => `${value} an hour`],
