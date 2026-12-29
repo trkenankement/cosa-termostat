@@ -13,7 +13,7 @@ import json
 import math
 import re
 from types import MappingProxyType
-from typing import Any, Mapping
+from typing import Any, Mapping, TypeGuard
 
 PROFILES = ('home', 'sleep', 'away', 'custom')
 PROFILE_CODES = MappingProxyType(dict(zip(PROFILES, '2345')))
@@ -385,7 +385,7 @@ def ventilation_start(s: Snapshot, now: datetime, *, clock_offset: int = 0) -> C
     )
 
 
-def valid_rollback(back) -> bool:
+def valid_rollback(back: object) -> TypeGuard[dict[str, str]]:
     """The device can choose the profile itself when resuming a program."""
     if not isinstance(back, dict):
         return False
