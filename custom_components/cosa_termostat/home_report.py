@@ -337,7 +337,15 @@ def calendar_months(daily, today: date) -> list[tuple[date, date]]:
 # --- One report for the panel ----------------------------------------------------
 
 
-def report(stats: LocalStatistics, zone_name: str, now: float, gas=(), summer=(6, 7, 8, 9)) -> dict:
+def report(
+    stats: LocalStatistics,
+    zone_name: str,
+    now: float,
+    gas=(),
+    summer=(6, 7, 8, 9),
+    *,
+    simulated_base_kwh: float | None = None,
+) -> dict:
     """Everything but the forecast. ``gas``: periods of ``gas.periods``, oldest first."""
     try:
         zone = ZoneInfo(zone_name)
@@ -348,7 +356,12 @@ def report(stats: LocalStatistics, zone_name: str, now: float, gas=(), summer=(6
     daily, _room = _daily(stats, zone, ASSUMED_GAINS, now)
     if gas:
         measured = [_measured(daily, period.first, period.end) for period in gas]
-        base, source = hot_water(gas, measured, summer)
+        # The demo generates winter records only. Its known daily allowance
+        # is labelled explicitly and must never be inferred from a summer date.
+        if simulated_base_kwh is None:
+            base, source = hot_water(gas, measured, summer)
+        else:
+            base, source = simulated_base_kwh, 'simulation'
         comparison, loss = compare_gas(gas, measured, base), heat_loss(gas, measured, base)
         rows = [
             {

@@ -347,6 +347,7 @@ async def ws_home_report(hass, connection, msg):
             time(),
             source.pop('periods'),
             (12, 1, 2, 3) if south else (6, 7, 8, 9),
+            simulated_base_kwh=demo.HOT_WATER * gas.KWH_PER_M3 if runtime.simulation else None,
         )
         # An unrecognised Energy unit has no defensible conversion to kWh.
         if source.get('converted') is False:

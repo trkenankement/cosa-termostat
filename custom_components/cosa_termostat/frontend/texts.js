@@ -873,6 +873,7 @@ const TABLE = {
       'Insufficient outdoor or heating data to isolate the effect of weather.',
     ],
     water: {
+      simulation: [use => 'Simülasyonda sıcak su ve ocak için günde ' + use + ' varsayıldı.', use => 'The simulation assumes ' + use + ' a day for hot water and cooking.'],
       summer: [use => `Sıcak su ve ocak: günde ${use} (ısı talebi görülmeyen yaz dönemlerinden).`, use => `Hot water and cooking: ${use} a day (from summer periods without recorded heating).`],
       fit: [use => `Sıcak su ve ocak: günde yaklaşık ${use} (faturalardan tahmin).`, use => `Hot water and cooking: about ${use} a day (estimated from the bills).`],
       unknown: [

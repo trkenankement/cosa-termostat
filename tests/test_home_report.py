@@ -277,6 +277,16 @@ class WeatherTests(unittest.TestCase):
             result = hr.report(stats, 'UTC', START.timestamp(), [summer])
             self.assertEqual(result['hot_water'], {'kwh_per_day': None, 'source': None})
 
+    def test_winter_demo_uses_its_own_baseline_only_when_explicit(self):
+        stats, bills = self.home(8.2, 3.2)
+        now = (START + timedelta(days=60)).timestamp()
+        live = hr.report(stats, 'UTC', now, bills[1:])
+        simulated = hr.report(stats, 'UTC', now, bills[1:], simulated_base_kwh=demo.HOT_WATER * gas.KWH_PER_M3)
+        self.assertEqual(live['hot_water'], {'kwh_per_day': None, 'source': None})
+        self.assertFalse(live['loss']['available'])
+        self.assertEqual(simulated['hot_water']['source'], 'simulation')
+        self.assertTrue(simulated['loss']['available'])
+
     def test_loss_and_hot_water_of_a_known_home(self):
         result = self.report(*self.home(8.2, 3.2))
         self.assertEqual(result['hot_water'], {'kwh_per_day': 5.0, 'source': 'summer'})

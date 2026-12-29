@@ -228,6 +228,7 @@ async def test_report_and_card_answer_only_administrators(
     assert f"= '{element}';" in module
     assert report['available'] and report['gas']['status'] == 'ready' and len(report['periods']) == 13
     assert report['cooling']['available'] and report['warming']['available'] and report['loss']['available']
+    assert report['hot_water'] == {'kwh_per_day': pytest.approx(6.384), 'source': 'simulation'}
     assert card['program'] is True and len(card['today']) == 96 and card['profiles']['home'] == 22.0
     await admin.send_json_auto_id({'type': 'cosa_termostat/card', 'entity_id': 'climate.other'})
     assert (await admin.receive_json())['error']['code'] == 'not_found'
