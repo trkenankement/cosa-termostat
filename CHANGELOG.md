@@ -1,6 +1,6 @@
 # Sürüm notları
 
-## Yayımlanmamış
+## 2026.4
 
 - Haftalık program için sabit bir saatlik ön ısıtma ile öğrenilen süre karşılaştırılabilir. Panel, seçilen hazır olma saatine göre başlangıç önerisi ve gecikme uyarısı gösterir.
 - Isı karnesi son 50 ısı talebini, sıcaklık bildirimlerini ve kısa çevrimleri gösterir.
