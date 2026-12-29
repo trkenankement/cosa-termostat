@@ -102,6 +102,7 @@ export class Statistics {
     this.#panel.keepPreferences();
     this.#panel.render();
     void this.read();
+    if(this.#panel.report.isOld()) void this.#panel.report.read();
   }
 
   restoreDates(start, end) {
@@ -122,6 +123,7 @@ export class Statistics {
     }
     feedback.dropAt('dates');
     this.customRange = { start, end };
+    this.#panel.open.dates=false;
     this.choose('custom');
   }
 

@@ -87,3 +87,7 @@ Isıtma sisteminizde yaptığınız değişiklikler sizin sorumluluğunuzdadır 
 ## Lisans
 
 [MIT](LICENSE)
+
+## İstatistik ekranı
+
+Seçili dönemdeki ısı talebi, oda/hedef sıcaklığı, konfor, model tasarrufları ve yeterli kayıt varsa ısıtma karnesi ile çevrimler birlikte gösterilir. Ay sonu gaz/maliyet tahmini ve bu ayın önceki üç takvim ayıyla karşılaştırması her zaman güncel aya aittir; tarih filtresinden bağımsızdır. Eksik kayıtlarda değer uydurulmaz. [Hesaplama ve kapsam](docs/isi-karnesi.md).

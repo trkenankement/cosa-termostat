@@ -1,10 +1,11 @@
 /* Statistics: how long the boiler was asked to heat, comfort, and an estimate of the savings. */
-import { columnChart, columnName, columnTable, columnsOf } from './chart.js';
+import { columnName, columnTable, columnsOf } from './chart.js';
 import { choice, foldable, noticeBox, row } from './components.js';
 import { h } from './dom.js';
+import { glyph } from './icons.js';
 import { efficiencyCard } from './efficiency-card.js';
-import { cycleHistoryCard, gasCard, gasProjection, homeReportCard } from './report-card.js';
-import { PERIODS, TOLERANCES } from './prefs.js';
+import { cycleHistoryCard, gasCard, gasProjection, homeReportCard, selectedRuns } from './report-card.js';
+import { PERIODS } from './prefs.js';
 import { isEnough, recordedPeriods } from './statistics.js';
 
 const DAY = 86400;
@@ -15,7 +16,6 @@ export function statisticsTab(panel) {
   const { t, stats } = panel;
   const answer = stats.current;
   return [
-    periodChoice(panel),
     answer?.available && stats.isReading && h('p.small.updating', { role: 'status' }, t.statistics.updating),
     answer?.available ? results(panel, answer) : noResults(panel, answer),
   ];
@@ -23,17 +23,26 @@ export function statisticsTab(panel) {
 
 // ---- the period
 
-function periodChoice(panel) {
-  const { stats } = panel;
-  const isOpen = panel.open.dates === true || stats.period === 'custom';
-  const openDates = () => {
-    panel.open.dates = !isOpen || stats.period === 'custom';
-    panel.render();
+export function periodChoice(panel) {
+  const { stats, t:{statistics},format }=panel;
+  const isOpen=panel.open.dates===true;
+  const focus=id=>requestAnimationFrame(()=>panel.shadowRoot?.getElementById(id)?.focus({preventScroll:true}));
+  const closeDates=()=>{
+    panel.open.dates=false;panel.feedback.dropAt('dates');panel.render();
+    focus(stats.period==='custom'?'stats-edit-custom':panel.isPhone?'stats-period':'stats-dates');
   };
-  return h('div.stack.periods', null,
-    panel.isPhone ? periodList(panel, isOpen, openDates) : periodButtons(panel, isOpen, openDates),
-    stats.period !== 'custom' && calendarNavigation(panel),
-    isOpen && dateRange(panel));
+  const openDates=()=>{
+    if(isOpen){closeDates();return;}
+    if(!stats.dates.start)stats.dates.start=stats.range.start;
+    if(!stats.dates.end)stats.dates.end=stats.range.end;
+    panel.open.dates=true;panel.render();focus('stats-start');
+  };
+  return h('div.stack.periods',null,
+    panel.isPhone?periodList(panel,isOpen,openDates):periodButtons(panel,isOpen,openDates),
+    stats.period!=='custom'?calendarNavigation(panel):h('div.customRangeBar.calendarNavigation',{role:'group','aria-label':statistics.calendarNavigation},
+      h('div.calendarRange',{id:'shown-range','aria-live':'polite'},h('b',null,format.span([stats.range.start,stats.range.end],true))),
+      h('button.quiet',{id:'stats-edit-custom','aria-expanded':isOpen,onclick:openDates},statistics.editDates)),
+    isOpen&&dateRange(panel,closeDates));
 }
 
 function choosePeriod(panel, period) {
@@ -53,7 +62,7 @@ function periodButtons(panel, isOpen, openDates) {
 
 function periodList(panel, isOpen, openDates) {
   const { t: { statistics }, stats } = panel;
-  return h('label.field', null, statistics.periodLabel, choice(panel, {
+  return h('label.field', null, h('span.sr-only',null,statistics.periodLabel), choice(panel, {
     id: 'stats-period', label: statistics.periodLabel,
     options: [...PERIODS.map(period => [period, statistics.period[period]]), ['custom', statistics.customRange]],
     value: isOpen ? 'custom' : stats.period,
@@ -81,19 +90,19 @@ function calendarNavigation(panel) {
     h('button', { id: 'stats-next', 'aria-label': statistics.next, title: statistics.next, onclick: () => move(1), disabled: stats.atCurrent }, '›'));
 }
 
-function dateRange(panel) {
-  const { t: { statistics }, stats, format } = panel;
+function dateRange(panel, closeDates) {
+  const { t: { statistics }, stats } = panel;
   const field = (key, label) => h('label.field', null, label, h('input', {
     type: 'date', id: 'stats-' + key, value: stats.dates[key] ?? '',
     oninput: event => { stats.dates[key] = event.target.value; },
   }));
-  const { start, end } = stats.range;
-  return h('section.surface.stack', null,
+  return h('section.surface.stack.dateRangeEditor',{role:'region','aria-label':statistics.customRange,onkeydown:e=>{if(e.key==='Escape'){e.preventDefault();closeDates();}}},
     h('div.pair', null, field('start', statistics.start), field('end', statistics.end)),
     panel.feedback.at('dates'),
     h('div.actions', null,
-      h('button.primary', { id: 'stats-custom', onclick: () => stats.chooseDates() }, statistics.show),
-      stats.period === 'custom' && h('span.muted', { id: 'shown-range' }, `${format.fullDate(start)} – ${format.fullDate(end)}`)));
+      h('button.primary',{id:'stats-custom',onclick:()=>{stats.chooseDates();if(!panel.open.dates)requestAnimationFrame(()=>panel.shadowRoot?.getElementById('stats-edit-custom')?.focus({preventScroll:true}));}},statistics.show),
+      h('button.quiet',{id:'stats-cancel-custom',onclick:closeDates},statistics.cancelDates)));
+
 }
 
 // ---- without results
@@ -116,19 +125,18 @@ function noResults({ t: { statistics, common, shell }, stats }, answer) {
 
 function results(panel, answer) {
   const projection = gasProjection(panel);
-  const comfort = comfortCard(panel, answer);
   const { t: { statistics } } = panel;
   return [
     answer.simulation === true && h('p.notice', { id: 'exampleNote' }, statistics.example),
     answer.recording === false && h('p.notice', null, statistics.recordingOff),
     answer.clock_question === true && clockQuestion(statistics),
     summaryTiles(panel, answer),
-    h('div.statColumns', null,
-      h('div.stack', null, demandCard(panel, answer), projection && comfort),
-      h('div.stack', null, projection || comfort, gasCard(panel))),
-    cycleHistoryCard(panel),
-    efficiencyCard(panel, answer.efficiency),
+    demandCard(panel, answer),
+    h('div.statColumns.gasGrid.alternativeGasGrid', null, projection, efficiencyCard(panel, answer.efficiency)),
     homeReportCard(panel),
+    heatingBehavior(panel, answer),
+    gasCard(panel),
+    cycleHistoryCard(panel),
     details(panel, answer),
     storage(panel, answer),
   ];
@@ -140,7 +148,7 @@ function summaryTiles({ t: { statistics }, format }, answer) {
     tile(statistics.demandTotal, format.duration(answer.heat)),
     tile(statistics.startsSummary, format.number(answer.starts, '', 0)),
     tile(statistics.comfort, isEnough(answer.eligible) ? format.share(answer.comfort) : statistics.notRecorded),
-    tile(statistics.meanRoom, format.celsius(answer.room) + ' / ' + format.celsius(answer.target)));
+    tile(statistics.cycleHeader, Number.isFinite(answer.cycle) ? format.duration(answer.cycle) : statistics.notRecorded));
 }
 
 /** Recording waits until the user says in Repairs which clock was right. */
@@ -160,51 +168,143 @@ function demandCard(panel, answer) {
     panel.open.statsTable = !isTable;
     panel.render();
   };
+  const selected = columns.find(column => column.label === stats.picked);
   return h('section.surface.statHero', null,
-    h('h2', null, perDay ? statistics.demandDaily : statistics.demand),
-    h('div.statVal.big', null, format.duration(perDay ? (answer.heat / answer.valid) * DAY : answer.heat)),
-    perDay && h('p.muted', null, statistics.perDay(format.duration(answer.heat))),
-    isEnough(answer.valid)
-      ? h('p.muted', null, statistics.demandShare(format.share(answer.ratio), format.number(answer.starts, '', 0)))
-      : tooEarly(panel, answer),
-    Number.isFinite(answer.cycle) && h('p.meanCycle', null, statistics.cycle, ' · ', h('b', null, format.duration(answer.cycle))),
+    h('div.demandTop.compactDemandTop',null,
+      h('h2',null,statistics.combinedChartHeading),
+      h('div.demandMetric.compactDemandMetric',null,
+        h('div.demandAverage.small',null,h('span',null,perDay ? statistics.dailyAverageShort : stats.isOneDay() ? statistics.dailyDurationShort : statistics.periodDurationShort),
+          h('b',null,format.duration(perDay ? (answer.heat / answer.valid) * DAY : answer.heat))),
+        isEnough(answer.valid) && h('div.demandRatio',null,h('span.small',null,statistics.shareShort),h('b',null,format.share(answer.ratio))))),
+    !isEnough(answer.valid) && tooEarly(panel, answer),
     comparisonLine(panel, answer),
     recordedNote(panel, answer),
     columns.length > 0 ? [
-      columnChart(panel, columns, { label: statistics.byPeriod, running }),
-      temperatureHistory(panel, columns),
+      h('div.stackedHistory', null,
+        combinedHistory(panel, columns, selected, running),
+        sharedDates(panel, columns), h('div.chartLegend.small', null, h('span.demandLabel', null, statistics.demand),
+          h('span.roomLabel', null, statistics.roomTrace), h('span.targetLabel', null, statistics.targetTrace))),
       running && running === columns.at(-1).label && h('p.small', null, statistics.stillRunning),
       h('button.quiet', { id: 'stats-table', 'aria-expanded': isTable, onclick: toggle }, isTable ? statistics.hideTable : statistics.showTable),
       isTable && columnTable(panel, columns, answer.without_records),
     ] : h('p.small', null, statistics.noRecords),
-    answer.years && yearsTable(panel, answer.years),
-    h('p.small', null, statistics.demandNote));
+    answer.years && yearsTable(panel, answer.years));
 }
 
-/** The same recorded hourly/daily/monthly means as the bars and table, never interpolating across gaps. */
-function temperatureHistory({ t: { statistics }, format }, columns) {
+/** Compact, contextual selected-point tooltip, never consuming layout space. */
+function chartTooltip(panel, part, index, count) {
+  if (!part) return null;
+  const { t: { statistics, unit }, format } = panel;
+  const metric = (label, value, cls) => h('div.tooltipMetric',null,
+    h('span',{class:cls},label),h('b',null,value));
+  const partial = Number.isFinite(part.recorded_hours) && Number.isFinite(part.expected_hours)
+    && part.recorded_hours < part.expected_hours * 0.9;
+  const known = key => part.valid > 0 && Number.isFinite(part[key]);
+  return h('div.chartTooltip',{id:'point-tooltip',role:'tooltip',style:'--point:'+100*(index+.5)/count+'%'},
+    h('b.tooltipDate',null,columnName(format,part.label,false,true)),
+    metric(statistics.table.heating, known('seconds') ? format.duration(part.seconds) : '—','tooltipDemand'),
+    metric(statistics.table.room, known('room') ? format.celsius(part.room) : '—','tooltipRoom'),
+    metric(statistics.table.target, known('target') ? format.celsius(part.target) : '—','tooltipTarget'),
+    !part.valid ? h('span.small',null,statistics.notRecorded) : partial && h('span.small',null,
+      statistics.chartCoverage(format.number(part.recorded_hours,unit.hours,1),format.number(part.expected_hours,unit.hours,0))));
+}
+
+function sharedDates({ format, isPhone }, columns) {
+  const fontSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const count = Math.max(1,Math.floor((isPhone?4:8)*(16/fontSize)**1.5));
+  const every=Math.max(1,Math.ceil(columns.length/count));
+  // Each label has its own intrinsic width, anchored at the same x coordinate as its data point.
+  return h('div.sharedDates.small',{'aria-hidden':'true'},columns.flatMap((part,i)=>
+    (i%every===0 || (count>1&&i===columns.length-1&&i%every>=Math.max(2,Math.ceil(every*.8)))) ?
+      [h('span',{style:'left:'+100*(i+.5)/columns.length+'%'},columnName(format,part.label,true,columns.length>12))] : []));
+}
+
+const chartGestures=new WeakMap();
+/** One shared time axis; demand and temperature keep independent, explicitly labelled scales. */
+function combinedHistory(panel, columns, selected, running) {
+  const { t: { statistics, unit }, format, stats, isPhone } = panel;
+  const amount = part => part.valid > 0 && Number.isFinite(part.seconds) && part.seconds >= 0;
   const present = (part, key) => part.valid > 0 && Number.isFinite(part[key]);
-  const values = columns.flatMap(part => ['room', 'target'].filter(key => present(part, key)).map(key => part[key]));
-  if (!values.length) return null;
-  const lo = Math.floor(Math.min(...values));
-  const hi = Math.max(lo + 1, Math.ceil(Math.max(...values)));
-  const x = i => 10 + 280 * (i + 0.5) / columns.length;
-  const y = t => 100 - (t - lo) / (hi - lo) * 90;
-  const series = (key, lineClass) => columns.flatMap((part, i) => !present(part, key) ? [] : [
-    i > 0 && present(columns[i - 1], key) && h('line', { class: lineClass, x1: x(i - 1), y1: y(columns[i - 1][key]), x2: x(i), y2: y(part[key]) }),
-    h('circle', { class: lineClass, cx: x(i), cy: y(part[key]), r: 1.5 }),
+  const values = columns.flatMap(part=>['room','target'].filter(key=>present(part,key)).map(key=>part[key]));
+  const largest = Math.max(60,...columns.filter(amount).map(part=>part.seconds));
+  const steps = [300,600,900,1200,1800,3600,7200,18000,36000,72000,180000,360000,720000];
+  const step = steps.find(value=>largest/value<=4) ?? Math.ceil(largest/(4*3600))*3600;
+  const top = Math.ceil(largest/step)*step;
+  const timeUnit = top<=3600 ? unit.minutes : unit.hours;
+  const divisor = top<=3600 ? 60 : 3600;
+  const leftTicks = Array.from({ length:Math.round(top/step)+1 },(_,i)=>i*step);
+  const minTemp = values.length ? Math.min(...values) : null;
+  const maxTemp = values.length ? Math.max(...values) : null;
+  const span = values.length ? maxTemp-minTemp : 0;
+  const tStep = span<=2 ? .5 : span<=4 ? 1 : Math.ceil(span/4);
+  const lo = values.length ? Math.floor(minTemp/tStep)*tStep : 0;
+  const topTick = values.length ? Math.max(lo+tStep,Math.ceil(maxTemp/tStep)*tStep) : 1;
+  const hi = topTick + tStep*.35;
+  const rightTicks = values.length ? Array.from({length:Math.round((topTick-lo)/tStep)+1},(_,i)=>lo+i*tStep) : [];
+  const x = i=>300*(i+.5)/columns.length;
+  const yDemand = value=>184-168*value/top;
+  const yTemp = value=>184-168*(value-lo)/(hi-lo);
+  const at = columns.findIndex(part=>part.label===selected?.label);
+  const select = part => { const label = part?.label ?? null; if (stats.picked!==label) {stats.picked=label;panel.render();} };
+  const clear = () => select(null);
+  const pointAt=(node,clientX)=>{const rect=node.getBoundingClientRect();return columns[Math.max(0,Math.min(columns.length-1,Math.floor((clientX-rect.left)/Math.max(1,rect.width)*columns.length)))];};
+  const down=e=>{if(e.pointerType!=='touch')return;chartGestures.set(e.currentTarget,{id:e.pointerId,x:e.clientX,y:e.clientY,drag:false,vertical:false,suppressUntil:0});};
+  const move=e=>{
+    const g=chartGestures.get(e.currentTarget);if(!g||g.id!==e.pointerId||g.vertical)return;
+    const dx=Math.abs(e.clientX-g.x),dy=Math.abs(e.clientY-g.y);
+    if(!g.drag){
+      if(dy>=10&&dy>dx*1.2){g.vertical=true;return;}
+      if(dx>=10&&dx>dy*1.2){g.drag=true;try{e.currentTarget.setPointerCapture(e.pointerId);}catch { /* Pointer capture may end before the redraw. */ }}
+    }
+    if(g.drag){e.preventDefault();select(pointAt(e.currentTarget,e.clientX));}
+  };
+  const up=e=>{
+    const g=chartGestures.get(e.currentTarget);if(!g||g.id!==e.pointerId)return;
+    if(g.drag){g.suppressUntil=Date.now()+500;select(pointAt(e.currentTarget,e.clientX));try{e.currentTarget.releasePointerCapture(e.pointerId);}catch { /* Pointer capture may end before the redraw. */ }}
+    else if(g.vertical)g.suppressUntil=Date.now()+500;
+  };
+  const cancel=e=>{const g=chartGestures.get(e.currentTarget);if(g){g.vertical=true;g.suppressUntil=Date.now()+500;}};
+  const tap=(e,part)=>{const g=chartGestures.get(e.currentTarget.parentElement);if(g?.suppressUntil>Date.now())return;select(part);};
+
+  const onkey = event => {
+    if (event.key==='Escape') { event.preventDefault(); clear(); return; }
+    const next = {ArrowLeft:Math.max(0,at-1),ArrowRight:Math.min(columns.length-1,at+1),Home:0,End:columns.length-1}[event.key];
+    if (next===undefined) return;
+    event.preventDefault();select(columns[next]);
+  };
+  const barWidth = Math.min(isPhone?32:17,300/columns.length*.62);
+  const series = (key,lineClass) => columns.flatMap((part,i)=>!present(part,key)?[]:[
+    i>0 && present(columns[i-1],key) && h('line',{class:lineClass,x1:x(i-1),y1:yTemp(columns[i-1][key]),x2:x(i),y2:yTemp(part[key])}),
+    h('line',{class:lineClass+' pointMarker',x1:x(i),x2:x(i),y1:yTemp(part[key]),y2:yTemp(part[key]),style:'stroke-width:'+(i===at?8:5)}),
   ]);
-  const stamp = ({ label }) => label.includes(':') ? label : columnName(format, label, true, true);
-  return h('div.temperatureHistory', null,
-    h('h3', null, statistics.temperatureHistory),
-    h('p.small', null, statistics.temperatureHistoryNote),
-    h('div.temperaturePlot', null,
-      h('div.temperatureAxis.small', null, h('span', null, format.celsius(hi, 0)), h('span', null, format.celsius(lo, 0))),
-      h('svg', { viewBox: '0 0 300 110', preserveAspectRatio: 'none', role: 'img', 'aria-label': statistics.temperatureHistory },
-        series('room', 'roomTrace'), series('target', 'targetTrace')),
-      h('div.temperatureDates.small', null, h('span', null, stamp(columns[0])),
-        columns.length > 1 && h('span', null, stamp(columns.at(-1))))),
-    h('p.small', null, h('span.roomLabel', null, statistics.roomTrace), ' · ', h('span.targetLabel', null, statistics.targetTrace)));
+  const axisLabel = (part,y) => h('span',{style:'top:'+y/2+'%'},part);
+  const describe = part => [columnName(format,part.label,false,true),
+    amount(part)?format.duration(part.seconds):statistics.notRecorded,
+    present(part,'room')?statistics.roomTrace+' '+format.celsius(part.room):null,
+    present(part,'target')?statistics.targetTrace+' '+format.celsius(part.target):null].filter(Boolean).join(', ');
+  return h('div.combinedHistory',null,
+    h('div.combinedPlot',null,
+      h('div.combinedAxis.leftAxis.small',{'aria-hidden':'true'},leftTicks.map(v=>axisLabel(format.number(v/divisor,v===top?timeUnit:'',step%divisor?1:0),yDemand(v)))),
+      h('div.combinedCanvas',null,
+        h('svg',{viewBox:'0 0 300 200',preserveAspectRatio:'none','aria-hidden':'true'},
+          leftTicks.map(v=>h('line.tempGrid',{x1:0,x2:300,y1:yDemand(v),y2:yDemand(v)})),
+          at>=0 && h('rect.chartSelection',{x:at*300/columns.length,width:300/columns.length,y:16,height:168}),
+          columns.map((part,i)=>amount(part)
+            ? part.seconds>0 ? h('rect',{class:part.label===running?'demandBar partialBar':'demandBar',x:x(i)-barWidth/2,y:yDemand(part.seconds),width:barWidth,height:184-yDemand(part.seconds),rx:1.1})
+              : h('line.demandZero',{x1:x(i)-barWidth/2,x2:x(i)+barWidth/2,y1:184,y2:184})
+            : h('line.missingMark',{x1:x(i)-barWidth/3,x2:x(i)+barWidth/3,y1:184,y2:184})),
+          at>=0 && h('line.chartCursor',{x1:x(at),x2:x(at),y1:16,y2:184}),
+          series('room','roomTrace'),series('target','targetTrace')),
+        h('div.combinedHitArea',{id:'chart',role:'listbox',tabindex:0,'aria-label':statistics.combinedChartLabel,
+          'aria-orientation':'horizontal','aria-activedescendant':selected?'column-'+selected.label:undefined,
+          'aria-describedby':selected?'point-tooltip':undefined,onkeydown:onkey,
+          onfocus:e=>{if(e.target.matches(':focus-visible')&&!selected)select(columns[0]);},onblur:clear,
+          onpointerleave:e=>{if(e.pointerType==='mouse')clear();},onpointerdown:down,onpointermove:move,onpointerup:up,onpointercancel:cancel},
+          columns.map(part=>h('div.combinedHit.column',{id:'column-'+part.label,role:'option','aria-label':describe(part),
+            'aria-selected':part.label===selected?.label,onpointerenter:e=>{if(e.pointerType==='mouse')select(part);},onclick:e=>tap(e,part)}))),
+        chartTooltip(panel,selected,at,columns.length)),
+      h('div.combinedAxis.rightAxis.small',{'aria-hidden':'true'},rightTicks.length
+        ? rightTicks.map(v=>axisLabel(format.number(v,v===topTick?'\u00b0C':'',tStep<1?1:0),yTemp(v))) : h('span',{style:'top:50%'},'—'))));
 }
 
 /** This year and the last one side by side: what a day of each month needed. */
@@ -251,32 +351,34 @@ function tooEarly({ t: { statistics }, stats }, answer) {
   return [h('p.collecting', null, h('b', null, statistics.collecting)), h('p.small', null, statistics.collectingNote)];
 }
 
-function comfortCard(panel, answer) {
-  const { t: { statistics }, format, stats } = panel;
-  const share = format.share(answer.comfort);
-  const tolerance = format.celsius(stats.shownTolerance);
-  return h('section.surface.comfort', { 'aria-busy': stats.isReading ? 'true' : undefined },
-    h('h2', null, statistics.comfort),
-    isEnough(answer.eligible)
-      ? [h('div.statVal.big', null, share), h('p.muted', null, statistics.comfortText(share, tolerance)),
-        answer.above >= 0.01 && h('p.small', { id: 'comfort-above' }, statistics.warmer(format.share(answer.above), tolerance))]
-      : tooEarly(panel, answer),
-    row('home', statistics.meanRoom, `${format.celsius(answer.room)} / ${format.celsius(answer.target)}`),
-    h('p.small', { id: 'tolerance-label' }, statistics.tolerance),
-    h('div.segments', { role: 'group', 'aria-labelledby': 'tolerance-label' }, TOLERANCES.map(tolerance => h('button', {
-      id: 'tolerance-' + tolerance, 'aria-pressed': stats.tolerance === tolerance, onclick: () => stats.chooseTolerance(tolerance),
-    }, format.degrees(tolerance)))));
+/** Expose only existing verified diagnostic fields, with their original time scope. */
+function heatingBehavior(panel, answer) {
+  const { format, t: { statistics, unit } } = panel;
+  const runs=selectedRuns(panel), count=runs.length;
+  const short=runs.filter(run=>run.end-run.start<300).length;
+  const shortKnown=count>0;
+  // Aggregate prediction accuracy has no per-event timestamp in the fixture.
+  const score=panel.report.selected?.thermal?.accuracy;
+  const scoreKnown=Number.isFinite(score?.count)&&score.count>=10&&Number.isFinite(score.mae);
+  const deviationKnown = isEnough(answer.eligible) && Number.isFinite(answer.mae);
+  const metric = (icon, label, value, note) => h('div.behaviorMetric', null, h('span.kpiLabel.small', null, glyph(icon),h('span',null,label)), h('b', { class: value === statistics.behaviorUnknown ? 'behaviorMissing' : '' }, value), note && h('span.small', null, note));
+  return h('section.surface.folded', { id:'heating-behavior' },
+    foldable(panel,'selectedBehavior',statistics.behaviorHeading,
+    h('div.behaviorGrid.withAccuracy', null,
+      metric('refresh',statistics.shortDemandTitle, shortKnown ? format.number(short, '', 0) + ' / ' + format.number(count, '', 0) : statistics.behaviorUnknown,
+        statistics.selectedShortScope),
+      metric('signal',statistics.targetDeviationTitle, deviationKnown ? format.celsius(answer.mae, 2) : statistics.behaviorUnknown, statistics.targetDeviationScope),
+      metric('timer',statistics.accuracyTitle, scoreKnown ? format.number(score.mae / 60, unit.minutes, 1) : statistics.behaviorUnknown, scoreKnown ? statistics.accuracyErrorNote : statistics.selectedAccuracyScope))));
 }
 
 function details(panel, answer) {
   const { t: { statistics, common, unit }, format } = panel;
   return h('section.surface.folded', null, foldable(panel, 'statistics', common.details, h('div', null,
     row('flame', statistics.cycle, format.duration(answer.cycle)),
-    row('info', statistics.deviation, format.celsius(answer.mae, 2)),
     row('info', statistics.below, format.number(answer.cold, unit.degreeHours, 2)),
     row('info', statistics.above, format.number(answer.hot, unit.degreeHours, 2)),
     row('timer', statistics.recorded, recordedTime(format, answer))),
-  h('p.small', null, statistics.comfortNote)));
+  ));
 }
 
 function recordedTime(format, { coverage, valid }) {

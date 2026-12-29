@@ -3,7 +3,7 @@
 import pytest
 
 pytest.importorskip('playwright', reason='needs playwright and Chromium (CI "browser" job)')
-from panel_page import DESKTOP, FULL, PHONE, tab  # noqa: E402
+from panel_page import DESKTOP, FULL, PHONE, scrolled, swipe, tab  # noqa: E402
 from playwright.sync_api import expect  # noqa: E402
 
 THREE_DAYS = (
@@ -30,8 +30,8 @@ def statistics(open_panel, setup=FULL, size=DESKTOP, language='tr', period=None)
 @pytest.mark.parametrize(
     ('language', 'described'),
     [
-        ('tr', ['1 Ara, 1 sa 0 dk, oda 20,5 °C, hedef 21,0 °C', '2 Ara, kayıt yok']),
-        ('en', ['1 Dec, 1 h 0 min, room 20.5 °C, target 21.0 °C', '2 Dec, no records']),
+        ('tr', ['1 Ara, 1 sa 0 dk, Oda (düz çizgi) 20,5 °C, Hedef (kesikli çizgi) 21,0 °C', '2 Ara, kayıt yok']),
+        ('en', ['1 Dec, 1 h 0 min, Room (solid line) 20.5 °C, Target (dashed line) 21.0 °C', '2 Dec, no records']),
     ],
 )
 def test_the_chart_can_be_read_with_the_keyboard(open_panel, language, described):
@@ -43,9 +43,9 @@ def test_the_chart_can_be_read_with_the_keyboard(open_panel, language, described
             ).replace('2 Dec', page.evaluate("ui().format.date('2026-12-02',{day:'numeric',month:'short'})"))
             for text in described
         ]
-    chart = page.get_by_role('listbox')
+    chart = page.locator('#chart')
     chart.focus()
-    for key, column in (('ArrowRight', 0), ('ArrowRight', 1), ('End', 3), ('ArrowRight', 3), ('Home', 0)):
+    for key, column in (('Home', 0), ('ArrowRight', 1), ('End', 3), ('ArrowRight', 3), ('Home', 0)):
         page.keyboard.press(key)
         picked = page.locator('.column[aria-selected=true]')
         expect(picked).to_have_count(1)
@@ -54,27 +54,29 @@ def test_the_chart_can_be_read_with_the_keyboard(open_panel, language, described
     assert (
         page.locator('.column').evaluate_all("list=>list.slice(0,2).map(e=>e.getAttribute('aria-label'))") == described
     )
-    expect(page.locator('.chartTip b')).to_have_text(described[0].split(', ')[1])
+    expect(page.locator('#point-tooltip .tooltipMetric b').first).to_have_text(described[0].split(', ')[1])
     page.keyboard.press('Escape')
-    expect(page.locator('.chartTip')).to_have_count(0)
+    expect(page.locator('#point-tooltip')).to_have_count(0)
 
 
 def test_a_mouse_and_a_finger_show_the_same_numbers(open_panel):
     page = statistics(open_panel, THREE_DAYS)
     page.locator('.column').nth(2).hover()
-    expect(page.locator('.chartTip')).to_contain_text('2 sa 0 dk')
+    expect(page.locator('#point-tooltip')).to_contain_text('2 sa 0 dk')
     page.mouse.move(5, 5)
-    expect(page.locator('.chartTip')).to_have_count(0)
+    expect(page.locator('#point-tooltip')).to_have_count(0)
     phone = statistics(open_panel, THREE_DAYS, PHONE)
     phone.locator('.column').nth(2).tap()
-    expect(phone.locator('.chartTip')).to_contain_text('2 sa 0 dk')
-    expect(phone.locator('.chartTip')).to_contain_text('3 Ara')
+    expect(phone.locator('#point-tooltip')).to_contain_text('2 sa 0 dk')
+    expect(phone.locator('#point-tooltip')).to_contain_text('3 Ara')
 
 
 def test_a_day_without_records_keeps_its_place(open_panel):
     page = statistics(open_panel, THREE_DAYS)
-    heights = page.locator('.column i').evaluate_all('list=>list.map(e=>Math.round(e.getBoundingClientRect().height))')
-    assert len(heights) == 4 and heights[1] == 0 and heights[2] == pytest.approx(2 * heights[0], abs=1)
+    heights = page.locator('.demandBar').evaluate_all('list=>list.map(e=>Math.round(e.getBoundingClientRect().height))')
+    assert page.locator('#chart .column').count() == 4
+    assert page.locator('.missingMark').count() == 1
+    assert len(heights) == 3 and heights[1] == pytest.approx(2 * heights[0], abs=1)
 
 
 def test_the_numbers_are_also_a_table(open_panel):
@@ -105,10 +107,11 @@ def test_a_year_is_shown_by_month(open_panel):
 
 def test_the_daily_mean_stands_first_and_the_sum_below(open_panel):
     page = statistics(open_panel, THREE_DAYS)
-    expect(page.locator('.statHero .big')).to_have_text('5 sa 0 dk')
+    expect(page.locator('.statHero .demandAverage b')).to_have_text('5 sa 0 dk')
     expect(page.locator('.statSummaryTile').first).to_contain_text('Toplam ısı talebi süresi')
-    expect(page.locator('.statHero h2')).to_have_text('Günlük ortalama ısı talebi süresi')
-    expect(page.locator('.statHero')).to_contain_text('Toplam 15 sa 0 dk')
+    expect(page.locator('.statHero h2')).to_have_text('Isıtma ve sıcaklık')
+    expect(page.locator('.demandAverage')).to_contain_text('Günlük ortalama')
+    expect(page.locator('.statSummaryTile').first).to_contain_text('15 sa 0 dk')
 
 
 @pytest.mark.parametrize(
@@ -160,14 +163,12 @@ def test_the_tolerance_is_a_choice_and_keeps_the_page(open_panel):
     page.evaluate(
         '()=>{const call=fakeHass.callWS;fakeHass.callWS=async m=>{const a=await call(m);if(m.tolerance===1){await pause(400);a.comfort=0.99;}return a;};}'
     )
-    page.locator('#tolerance-1').click()
-    expect(page.locator('.comfort')).to_contain_text(
-        'en çok 0,5 °C altında'
-    )  # still the numbers of the previous choice, and named so
-    expect(page.locator('.chart')).to_have_count(1)
-    expect(page.locator('.comfort')).to_contain_text(
-        'Sürenin %99 kadarında oda yeterince sıcaktı: hedefte, üstünde ya da en çok 1,0 °C altında.'
-    )
+    tab(page, 'device')
+    expect(page.locator('#comfort-preference')).to_have_value('0.5')
+    page.locator('#comfort-preference').select_option('1')
+    tab(page, 'statistics')
+    expect(page.locator('#chart')).to_be_visible()
+    expect(page.locator('.statSummaryTile').nth(2)).to_contain_text('%99')
     assert page.evaluate("sent('statistics').at(-1).tolerance") == 1
 
 
@@ -176,10 +177,7 @@ def test_a_warm_day_without_heating(open_panel):
         open_panel,
         FULL + "Object.assign(stats,{heat:0,comfort:1,above:0.9,efficiency:{available:false,reason:'no_heating'}});",
     )
-    expect(page.locator('.comfort .statVal')).to_have_text('%100')
-    expect(page.locator('#comfort-above')).to_have_text(
-        'Sürenin %90 kadarında oda hedeften 0,5 °C ve daha fazla sıcaktı.'
-    )
+    expect(page.locator('.statSummaryTile').nth(2).locator('.statVal')).to_have_text('%100')
     expect(page.locator('#stats-efficiency')).to_contain_text('neredeyse hiç ısıtma gerekmedi')
 
 
@@ -194,7 +192,9 @@ def test_the_period_is_a_list_on_a_phone(open_panel):
     page.locator('#stats-start').fill('2025-11-01')
     page.locator('#stats-end').fill('2025-11-03')
     page.locator('#stats-custom').click()
-    expect(page.locator('#shown-range')).to_have_text('1 Kasım 2025 – 3 Kasım 2025')
+    expect(page.locator('#shown-range')).to_have_text('1 Kas – 3 Kas 2025')
+    expect(page.locator('#stats-start')).to_have_count(0)
+    expect(page.locator('#stats-edit-custom')).to_be_visible()
     expect(page.locator('#stats-period')).to_have_value('custom')
     page.locator('#stats-period').select_option('7')
     page.wait_for_function("sent('statistics').at(-1).days==='calendar_week'")
@@ -276,14 +276,14 @@ def test_only_today_is_called_unfinished(open_panel, missing, columns):
     page.evaluate('missing=>{stats.without_records=missing}', missing)
     tab(page, 'statistics')
     expect(page.locator('.column')).to_have_count(columns)
-    expect(page.locator('.column.running')).to_have_count(int(columns == 6))
+    expect(page.locator('.partialBar')).to_have_count(int(columns == 6 and '2026-12-06' not in missing))
     expect(page.get_by_text('Son sütun henüz bitmedi.')).to_have_count(int(columns == 6))
 
 
 def test_a_partly_recorded_day_is_marked(open_panel):
     page = statistics(open_panel, THREE_DAYS + 'Object.assign(stats.series[0],{recorded_hours:6,expected_hours:24});')
     page.locator('.column').first.hover()
-    expect(page.locator('.chartTip')).to_contain_text('24 saatin 6,0 saati kayıtlı')
+    expect(page.locator('#point-tooltip')).to_contain_text('Kayıt: 6,0 sa / 24 sa')
     page.locator('#stats-table').click()
     expect(page.locator('#stats-values tbody tr').first).to_contain_text('24 saatin 6,0 saati kayıtlı')
     expect(page.locator('#stats-values tbody tr').last).not_to_contain_text('kayıtlı')
@@ -303,8 +303,9 @@ def test_one_chosen_day_has_no_daily_mean(open_panel, day, asked):
     tab(page, 'statistics')
     choose_dates(page, day, day)
     assert page.evaluate("sent('statistics').at(-1).days") == asked
-    expect(page.locator('.statHero h2')).to_have_text('Isı talebi süresi')
-    expect(page.locator('.statHero .big')).to_have_text('15 sa 0 dk')
+    expect(page.locator('.statHero h2')).to_have_text('Isıtma ve sıcaklık')
+    expect(page.locator('.demandAverage')).to_contain_text('Günlük süre')
+    expect(page.locator('.statHero .demandAverage b')).to_have_text('15 sa 0 dk')
 
 
 def test_chosen_dates_are_there_at_the_next_visit(open_panel):
@@ -313,7 +314,9 @@ def test_chosen_dates_are_there_at_the_next_visit(open_panel):
     choose_dates(page, '2026-12-01', '2026-12-03')
     page.evaluate('ui().remove();mount()')
     tab(page, 'statistics')
-    expect(page.locator('#shown-range')).to_have_text('1 Aralık 2026 – 3 Aralık 2026')
+    expect(page.locator('#shown-range')).to_have_text('1 Ara – 3 Ara 2026')
+    expect(page.locator('#stats-start')).to_have_count(0)
+    page.locator('#stats-edit-custom').click()
     expect(page.locator('#stats-start')).to_have_value('2026-12-01')
 
 
@@ -334,13 +337,16 @@ def test_the_names_stand_below_their_columns_without_touching(open_panel, size, 
     page = open_panel(size, setup=FULL)
     page.evaluate("font=>{document.documentElement.style.fontSize=font+'px'}", font)
     tab(page, 'statistics')
-    page.locator('.columnName').first.wait_for()
-    boxes = page.locator('.columnName').evaluate_all(
-        """list=>list.map(e=>{const a=e.getBoundingClientRect(),b=e.parentElement.getBoundingClientRect();
+    page.locator('.sharedDates span').first.wait_for()
+    boxes = page.locator('.sharedDates span').evaluate_all(
+        """list=>list.map(e=>{
+        const a=e.getBoundingClientRect(),root=e.getRootNode(),columns=[...root.querySelectorAll('#chart .column')];
+        const index=Math.round(parseFloat(e.style.left)*columns.length/100-.5);
+        const b=columns[index].getBoundingClientRect();
         return [a.left,a.right,a.left+a.width/2-b.left-b.width/2];})"""
     )
-    assert all(abs(offset) < 1 for *_, offset in boxes)
-    assert all(left[1] < right[0] for left, right in zip(boxes, boxes[1:], strict=False))
+    assert all(abs(offset) < 1 for *_, offset in boxes), boxes
+    assert all(left[1] <= right[0] for left, right in zip(boxes, boxes[1:], strict=False))
     assert boxes[-1][1] <= size['viewport']['width']
 
 
@@ -386,9 +392,12 @@ def test_three_years_of_months_fit(open_panel, screen):
         *([screen] if screen else []),
     )
     assert page.locator('.column').count() == 36
-    boxes = [name.bounding_box() for name in page.locator('.columnName').all()]
-    assert all(left['x'] + left['width'] <= right['x'] for left, right in zip(boxes, boxes[1:]))
-    assert page.locator('.columnName').first.inner_text() == 'Oca 24'
+    boxes = page.locator('.sharedDates span').evaluate_all(
+        """list=>list.filter(e=>e.textContent).map(e=>{const r=document.createRange();r.selectNodeContents(e);
+          const a=r.getBoundingClientRect();return [a.left,a.right];})"""
+    )
+    assert all(left[1] <= right[0] for left, right in zip(boxes, boxes[1:]))
+    assert page.locator('.sharedDates span').first.inner_text() == 'Oca 24'
 
 
 def test_the_periods_do_not_repeat_each_other(open_panel):
@@ -485,13 +494,56 @@ def test_design_a_numeric_savings_and_temperature_gap(open_panel, size):
         size,
     )
     expect(page.locator('.statSummaryTile')).to_have_count(4)
-    expect(page.locator('.temperatureDates span')).to_have_count(2)
-    expect(page.locator('.temperatureHistory circle.roomTrace')).to_have_count(3)
-    expect(page.locator('.temperatureHistory line.roomTrace')).to_have_count(1)
+    expect(page.locator('.sharedDates span')).to_have_count(4)
+    expect(page.locator('.combinedHistory line.roomTrace.pointMarker')).to_have_count(3)
+    expect(page.locator('.combinedHistory line.roomTrace:not(.pointMarker)')).to_have_count(1)
     estimate = page.locator('#stats-efficiency')
     expect(estimate).to_contain_text('Isıtma performansı ve tasarruf önerileri')
     expect(estimate).to_contain_text('%8,5')
     expect(estimate).to_contain_text('%4,7')
     expect(estimate).to_contain_text('22,0 °C')
     expect(estimate).to_contain_text('45,0 °C / 55,0 °C')
-    expect(estimate).to_contain_text('mevcut düşük ayarı koruyun')
+    expect(estimate).to_contain_text('düşük ayarı koruyun')
+
+
+@pytest.mark.parametrize('width', [320, 390])
+def test_compact_sticky_custom_editor_closes_after_apply(open_panel, width):
+    page = statistics(open_panel, THREE_DAYS, {**PHONE, 'viewport': {'width': width, 'height': 700}})
+    initial = page.locator('.statsStickyFilter').bounding_box()
+    page.evaluate('window.scrollTo(0, 400)')
+    page.wait_for_timeout(100)
+    assert scrolled(page) > 0
+    sticky = page.locator('.statsStickyFilter').bounding_box()
+    assert sticky['y'] == pytest.approx(initial['y'], abs=1)
+    page.locator('#stats-period').select_option('custom')
+    editor = page.locator('.dateRangeEditor')
+    expect(editor).to_be_visible()
+    assert page.locator('.statsStickyFilter').bounding_box()['height'] == pytest.approx(sticky['height'], abs=1)
+    assert editor.bounding_box()['height'] <= page.viewport_size['height'] * 0.42 + 1
+    page.locator('#stats-start').fill('2025-11-01')
+    page.locator('#stats-end').fill('2025-11-03')
+    page.locator('#stats-custom').click()
+    expect(editor).to_have_count(0)
+    expect(page.locator('#shown-range')).to_have_text('1 Kas – 3 Kas 2025')
+    assert page.evaluate("sent('statistics').at(-1).start") == '2025-11-01'
+    page.locator('#stats-edit-custom').click()
+    expect(page.locator('#stats-start')).to_have_value('2025-11-01')
+    page.locator('#stats-cancel-custom').click()
+    expect(editor).to_have_count(0)
+    assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+
+
+def test_horizontal_chart_touch_scrubs_but_vertical_touch_scrolls(open_panel):
+    page = statistics(open_panel, THREE_DAYS, PHONE)
+    chart = page.locator('#chart')
+    chart.scroll_into_view_if_needed()
+    first = page.locator('#chart .column').first
+    expect(first).to_be_visible()
+    width = chart.bounding_box()['width']
+    before = scrolled(page)
+    swipe(page, width * 0.5, 0, cell='#chart .column:first-child')
+    expect(page.locator('#chart .column').nth(2)).to_have_attribute('aria-selected', 'true')
+    expect(page.locator('#point-tooltip')).to_contain_text('2 sa 0 dk')
+    assert scrolled(page) == pytest.approx(before, abs=2)
+    swipe(page, 0, -120, cell='#chart .column:first-child')
+    assert scrolled(page) > before

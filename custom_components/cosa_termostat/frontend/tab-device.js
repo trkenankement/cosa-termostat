@@ -4,7 +4,7 @@ import { choice, commandButton, foldable, noticeBox, row } from './components.js
 import { h } from './dom.js';
 import { heatingBand } from './heating-band.js';
 import { noDeviceCard } from './no-device.js';
-import { DIAL_STEPS } from './prefs.js';
+import { DIAL_STEPS, TOLERANCES } from './prefs.js';
 import { PROFILES } from './program-model.js';
 
 const DURATIONS = [15, 30, 45, 60, 75, 90];
@@ -45,6 +45,7 @@ function settings(panel, live, locked) {
     h('h2', null, t.device.settings),
     h('div.deviceRows', null,
       live && view.control && [windowDetection(panel, view.control, lockedBy), ventilationTime(panel, view.control, lockedBy)],
+      comfortPreference(panel),
       live && heatingBand(panel, lockedBy)),
     feedback.at('device'),
     h('div.deviceRows.panelPrefs', null, stepSize(panel)));
@@ -79,6 +80,18 @@ function ventilationTime(panel, { duration, capabilities }, lockedBy) {
     disabled: !allowed,
     onchange: value => void panel.commands.control('window_duration', { minutes: Number(value) }),
     'aria-describedby': panel.busy || !allowed ? lockedBy : undefined,
+  }));
+}
+
+/** A panel statistics preference, independent of any physical thermostat command. */
+function comfortPreference(panel) {
+  const { t:{ statistics },format,stats } = panel;
+  return row('gear', statistics.comfortPreference, choice(panel, {
+    id: 'comfort-preference',
+    label: statistics.comfortPreference,
+    options: TOLERANCES.map(tolerance => [tolerance, format.celsius(tolerance)]),
+    value: stats.tolerance,
+    onchange: value => stats.chooseTolerance(Number(value)),
   }));
 }
 

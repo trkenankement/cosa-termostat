@@ -7,16 +7,21 @@ import { TARGET } from './temperature-input.js';
 import { noDeviceCard } from './no-device.js';
 import { isRunByHomeAssistant } from './view.js';
 
+const lastNormalEffects=new WeakMap();
+const generalSuccessSlot=feedback=>feedback.current?.tone==='ok'&&['dial','mode','profiles','vent'].includes(feedback.current.slot)?feedback.current.slot:null;
+const atGeneral=(feedback,slot)=>generalSuccessSlot(feedback)===slot?null:feedback.at(slot);
 export function generalTab(panel) {
   const { view, feedback, t } = panel;
   const control = view?.available && view.control;
   if (!control) return noDeviceCard(panel);
+  const success=generalSuccessSlot(feedback);
   return [
     control.window_detected && noticeBox('', 'window', { id: 'windowOpen' },
       h('b', null, t.general.windowOpen), h('p', null, t.general.windowOpenNote)),
     h('div.columns', null,
       targetCard(panel, view),
-      h('div.stack', null, modeCard(panel, view), ventilationCard(panel, control), feedback.at('vent'))),
+      h('div.stack', null, modeCard(panel, view), ventilationCard(panel, control), atGeneral(feedback,'vent'))),
+    success&&h('div.generalStatusCenter',null,feedback.at(success)),
   ];
 }
 
@@ -34,7 +39,10 @@ function targetCard(panel, view) {
   const target = dial.shown(control.target);
   const allowed = capabilities.manual_target === true;
   const room = control.temperature ?? view.room?.temperature;
-  const effect = targetEffect(panel, view);
+  const airing=control.ventilation===true||view.mode==='ventilation';
+  const normalEffect=targetEffect(panel,view);
+  if (allowed) lastNormalEffects.set(panel,normalEffect);
+  const effect=airing?(lastNormalEffects.get(panel)??normalEffect):normalEffect;
   return h('section.surface.hero', { 'aria-label': t.general.readings },
     dial.draw({
       value: target, room, profile: control.option, allowed,
@@ -44,8 +52,8 @@ function targetCard(panel, view) {
         h('span.roomNow', null, t.general.roomShort, ' ', h('b', null, format.celsius(room))),
       ],
     }),
-    allowed || isLockedForNow(panel, view)
-      ? [targetSteps(panel, target, allowed), stateLine(panel, control), feedback.at('dial'), effect && h('p.small.targetEffect', null, effect)]
+    allowed || isLockedForNow(panel, view) || airing
+      ? [targetSteps(panel, target, allowed), stateLine(panel, control), atGeneral(feedback,'dial'), h('p.small.targetEffect',{class:airing?'disabledTargetEffect':'','aria-disabled':airing},effect||'\u00a0')]
       : [
         stateLine(panel, control),
         isOtherMode(view) ? h('p.small', null, t.general.targetOtherMode)
@@ -55,7 +63,7 @@ function targetCard(panel, view) {
 
 function targetSteps(panel, shown, allowed) {
   const { t } = panel;
-  return h('div.dialSteps', null, temperatureSteps(panel, TARGET, {
+  return h('div.dialSteps', {'aria-disabled':!allowed}, temperatureSteps(panel, TARGET, {
     idPrefix: 'target-', shown, allowed, decrease: t.general.decreaseTarget, increase: t.general.increaseTarget,
   }, h('span.small.sending', { 'aria-hidden': 'true' }, panel.temperatures.isSending(TARGET) ? t.common.sending : '')));
 }
@@ -113,8 +121,8 @@ function modeCard(panel, view) {
       }),
       h('p.small.modeNote', null, modeText(panel, view)),
       h('div.profileButtons', null, PROFILES.map(profile => profileOption(panel, view, profile)))),
-    feedback.at('mode'),
-    feedback.at('profiles'));
+    atGeneral(feedback,'mode'),
+    atGeneral(feedback,'profiles'));
 }
 
 function profileOption(panel, view, profile) {

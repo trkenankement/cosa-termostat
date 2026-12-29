@@ -171,3 +171,27 @@ def test_only_scheduled_rises_match_the_two_sides_of_the_slot():
         assert matches_program_rise(program, profiles, at, 17, 22) is match
         assert not matches_program_rise(program, profiles, at, 17, 23)
         assert not matches_program_rise(program, profiles, at, 19, 22)
+
+
+def test_selected_thermal_uses_complete_events_and_enough_observations():
+    from custom_components.cosa_termostat.thermal import Run
+
+    t = Thermal({}, 20000)
+    t.runs = [
+        Run(900, 20, 22, 1050, 21),
+        Run(1000, 20, 22, 1200, 21),
+        Run(2000, 20, 22, 2600, 21),
+        Run(3000, 20, 22, 3100, 21, clean=False),
+        Run(9900, 20, 22, 10100, 21),
+        Run(10000, 20, 22, 10150, 21),
+    ]
+    t.scores = [[1000 + i * 600, 120, 180] for i in range(10)]
+    t.scores += [[900, 120, 180], [9900, 120, 180], [8000, 120, 'interrupted']]
+    selected = t.report(10000, since=1000)
+    assert selected['complete'] == 2 and selected['short'] == 1
+    assert len(selected['runs']) == 3  # incomplete cycles remain marked clean=False
+    assert selected['accuracy']['count'] == 10 and selected['accuracy']['mae'] == 60
+    assert selected['accuracy']['interrupted'] == 0  # completion timestamp unknown
+    too_few = t.report(4000, since=1000)['accuracy']
+    assert too_few['count'] < 10 and too_few['mae'] is None
+    assert t.report(20000)['accuracy']['count'] == 12

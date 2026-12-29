@@ -195,10 +195,10 @@ def test_a11_date_range_names_the_real_problem(page, start, end, message):
 @pytest.mark.parametrize(
     ('saving', 'expected', 'unexpected'),
     [
-        (-0.2, 'Kombi ayarınız zaten uygun', '%−0,2'),
-        (0.3, 'Kombi ayarınız zaten uygun', 'kazandırır'),
-        (-3.1, 'gazı yaklaşık %3,1 artırır', 'kazandırır'),
-        (2.1, 'gazın yaklaşık %2,1 kadarını kazandırır', 'zaten uygun'),
+        (-0.2, 'Gaz farkı belirgin değil.', 'Ek gaz.'),
+        (0.3, 'Gaz farkı belirgin değil.', 'gaz tasarrufu.'),
+        (-3.1, 'Ek gaz.', 'Mevcut ayara göre gaz tasarrufu.'),
+        (2.1, 'Mevcut ayara göre gaz tasarrufu.', 'Ek gaz.'),
     ],
 )
 def test_a12_saving_is_only_called_a_saving_when_it_is_one(page, saving, expected, unexpected):
@@ -214,9 +214,9 @@ def test_a12_saving_is_only_called_a_saving_when_it_is_one(page, saving, expecte
         'flow': {'saving': saving, 'efficiency_now': 87, 'efficiency_recommended': 88},
     }
     statistics(page, {**DAY, 'efficiency': estimate})
-    card = page.locator('#stats-efficiency').inner_text()
-    assert expected in card
-    assert unexpected not in card
+    card = page.locator('#stats-efficiency .efficiencyMetric').last
+    expect(card).to_contain_text(expected)
+    expect(card).not_to_contain_text(unexpected)
 
 
 @pytest.mark.parametrize(

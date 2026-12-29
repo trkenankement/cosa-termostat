@@ -31,7 +31,7 @@ Günlük sayaç kayıtları takvim aylarına göre gruplanır. Tüketimin sıfı
 
 ## Isıyı tutma
 
-Isıtmanın kapalı olduğu tam saatlerde odanın saatte kaç derece soğuduğu. Isıtma kapandıktan sonraki ilk saat, petekler hâlâ sıcak olduğu için sayılmaz. En az 12 saat gerekir; son 90 gün kullanılır. Güneşli saatler ve komşu daireler soğumayı yavaşlatır, bu yüzden değer yalnız binanın değil, evin yaşanan hâlidir.
+Isıtmanın kapalı olduğu tam saatlerde odanın saatte kaç derece soğuduğu. Isıtma kapandıktan sonraki ilk saat, petekler hâlâ sıcak olduğu için sayılmaz. Seçili dönemde en az 12 uygun tam saat gerekir; ısıtmasız ilk saat ve sonraki iki ölçüm dönemin içinde olmalıdır. Güneşli saatler ve komşu daireler soğumayı yavaşlatır, bu yüzden değer yalnız binanın değil, evin yaşanan hâlidir.
 
 ## Isınma hızı
 
@@ -39,20 +39,13 @@ Isıtmanın kapalı olduğu tam saatlerde odanın saatte kaç derece soğuduğu.
 
 Başlangıç ve bitişte en fazla beş dakikalık sıcaklık bilgisi kullanılır. Hedef, profil veya mod değişirse, havalandırma algılanırsa, istatistik kaydı 90 saniyeden uzun kesilirse ya da sıcaklık bilgisi 30 dakikadan fazla eskirse ölçüm kesilir. 12 saati aşan veya eşiğe ulaşmayan kayıtlar öğrenmeye girmez.
 
-Son 90 günde en az üç geçerli ölçümden derece başına dakika hesaplanır. Normalde bu sürelerin ortancası kullanılır. Dış sıcaklık kaydı olan en az sekiz ölçümde hava yeterince değişmişse ve daha sıcak havada süre kısalıyorsa tahmin hava koşullarına uyarlanır. Odanın program başlangıcına kadar ne kadar soğuyabileceği, yeterli ısıtmasız kayıt varsa hesaba katılır.
+Seçili dönemde başlayıp biten en az üç geçerli ölçümden derece başına dakika hesaplanır. Normalde bu sürelerin ortancası kullanılır. Dış sıcaklık kaydı olan en az sekiz ölçümde hava yeterince değişmişse ve daha sıcak havada süre kısalıyorsa tahmin hava koşullarına uyarlanır. Modelin öğrenme geçmişi seçili istatistik döneminden bağımsız olarak korunur.
 
-## Ön ısıtma sürelerini karşılaştır
+## Akıllı ısıtma doğruluğu
 
-1. Haftalık programı ve istatistik kaydını açın. Kendi dış sıcaklık kaynağınızı seçebilirsiniz. Gaz sayacı gerekmez.
-2. **İstatistik → Evinizin ısı karnesi → Ön ısıtma sürelerini karşılaştır** bölümünü açın. Önümüzdeki 24 saatteki ilk uygun hedef artışı kullanılır. Tahmin tamamlanmadan hedef değişecekse saat gösterilmez.
-3. Odanın hazır olmasını istediğiniz saati seçin. Programı zaten bir saat erkene aldıysanız varsayılan seçim uygundur. Program saati hazır olma saatiyse ilk seçeneği kullanın. Seçim yalnızca paneldeki hesabı değiştirir.
-4. Örneğin 08.00 için sabit başlangıç 07.00 olur. Öğrenilen süre 40 dakika ise 07.20, 85 dakika ise 06.35 önerilir. Mevcut başlangıçla 10 dakikadan fazla gecikme beklenirse uyarı görünür.
+Seçili dönemde başlayan ve biten, gerçekleşen süresi kayıtlı program artışlarının tahmin hatası kullanılır. Karşılaştırma için eski ve yeni hedeflerin haftalık programdaki geçişle eşleşmesi gerekir. Saat farkı için beş dakika pay bırakılır. Tahmin o ana kadarki ölçümlerle hesaplanır. Talep en geç beş dakika içinde görülmelidir. Süre hedef artışından başlar. Son 90 günde en fazla 100 sonuç tutulur; dönem filtresi bu tutulan geçmişe uygulanır. Bitiş zamanı bilinmeyen kesintiler ve zaman aşımları seçili dönem doğruluğuna katılmaz. En az 10 tamamlanmış ölçüm yoksa hata hesaplanmaz.
 
-Ana kart tam hedef saatini, karşılaştırma ise hedefin 0,2 °C altına yaklaşma süresini gösterir. Zamanlama hesabı mevcut programdaki koşulları kullanır. Saati değiştirmek başlangıç sıcaklığını da değiştirebilir.
-
-Karşılaştırma için eski ve yeni hedeflerin haftalık programdaki geçişle eşleşmesi gerekir. Saat farkı için beş dakika pay bırakılır. Tahmin o ana kadarki ölçümlerle hesaplanır. Talep en geç beş dakika içinde görülmelidir. Süre hedef artışından başlar. Aynı gerçekleşen sürenin hem 60 dakikadan hem tahminden mutlak farkı alınır. Son 90 günde en fazla 100 sonuç tutulur. Kesintiler ve zaman aşımları ayrıca gösterilir. En az 10 tamamlanmış karşılaştırma sonrasında, ortalama mutlak hata daha düşükse ve 10 dakikadan uzun gecikmeler artmadıysa öğrenilen süre daha isabetli sayılır.
-
-Bu bir zamanlama karşılaştırmasıdır. Gaz tasarrufunu ölçmez ve programı değiştirmez. Tüketim değerlendirmesi için benzer dış hava, konfor hedefi ve kullanım koşullarında ayrı sayaç verisi gerekir.
+Bu bir zamanlama karşılaştırmasıdır; gaz tasarrufunu ölçmez ve programı değiştirmez.
 
 ## Soğuğun bedeli
 
@@ -60,7 +53,7 @@ Bu bir zamanlama karşılaştırmasıdır. Gaz tasarrufunu ölçmez ve programı
 bedel = (gaz − sıcak su payı) / Σ max(0, Ti − 2,8 − To) × 24          (1 °C ve gün başına)
 ```
 
-Isıtma yapılmayan günlerin (ısı talebi sürenin %1'inden az) ihtiyacı sıfır sayılır. Yalnız en az %80'inde dış sıcaklık kaydı olan ve ısıtma gerektiren dönemler sayılır. 2,8 K, güneş, insan ve cihazların ısısıdır ([kaynağı](verim-ve-tasarruf.md#bedava-ısı)).
+Isıtma yapılmayan günlerin (ısı talebi sürenin %1'inden az) ihtiyacı sıfır sayılır. Yalnız seçili takvim aralığının bütünüyle içindeki tamamlanmış gaz dönemleri, bu dönemlerin en az %80'inde dış sıcaklık kaydı varsa ve ısıtma gerekiyorsa sayılır. Ayı kapsayan fatura bir güne/haftaya orantısal olarak bölünmez. Soğuğun parasal bedeli gösteriliyorsa oran yalnız bu uygun dönemlerin tamamında geçerli maliyet kaydı varken toplam tutarın toplam kWh'ye bölünmesiyle elde edilir; güncel ay fiyatı geçmiş döneme uygulanmaz. Sıcak su payının belirlenmesinde seçili dönemin bitiminden sonraki kayıtlar kullanılmaz. 2,8 K, güneş, insan ve cihazların ısısıdır ([kaynağı](verim-ve-tasarruf.md#bedava-ısı)).
 
 **Sıcak su ve ocak payı** sırayla şuradan bulunur:
 
@@ -68,18 +61,9 @@ Isıtma yapılmayan günlerin (ısı talebi sürenin %1'inden az) ihtiyacı sıf
 2. En az 4 kayıtlı dönem varsa gaz ile soğuk arasındaki doğrunun, soğuk sıfırken gösterdiği değer.
 3. İkisi de yoksa sıcak su payı bilinmez. Soğuğun bedeli ve hava etkisi hesaplanmaz, yalnız toplam günlük tüketim farkı gösterilir.
 
-## Önceki döneme göre karşılaştırma
+## Bu ay ve önceki 3 ay
 
-Son dönem, bir yıl önceki aynı dönemle, o yoksa ondan önceki dönemle gün başına karşılaştırılır:
-
-```text
-havanın etkisi = ısıtma_önce × (soğuk_şimdi / soğuk_önce − 1) / gaz_önce
-kalan fark     = toplam değişim − havanın etkisi
-```
-
-`soğuk`, iki dönemde de aynı oda sıcaklığıyla (ısıtma yapılan günlerin ortalaması) hesaplanan derece-saattir. Böylece odayı daha serin tutmak ya da programı değiştirmek "Kalan fark" bölümünde görünür. Bu bölüme misafir, tatil, rüzgâr ve güneş gibi hesaba girmeyen her şey de dâhildir. Cosa kaydı olmayan eski faturalarda yalnız toplam fark yazar.
-
-Gaz kaynağı yoksa iki takvim ayının ısıtma süreleri aynı yöntemle karşılaştırılır; her iki ayda da en az 7 gün kayıt gerekir. Isıtma süresi gaz değildir: petek suyu sıcaklığı değişirse aynı sürede farklı gaz yanar.
+Bu karşılaştırma, seçili istatistik döneminden bağımsız olarak güncel takvim ayını ve önceki üç tamamlanmış takvim ayını esas alır. Günlük ortalamalar yalnız tamamen örtüşen kayıtlardan hesaplanır; ay sınırını aşan faturalar bölünmez. Uygun dönemler eksikse yalnız mevcut karşılaştırılabilir dönemler kullanılır ve kapsam belirtilir. Model için uygun olan eski ayların derece-saatleri ve gaz miktarları, takvim günlerinin sayısıyla ağırlıklandırılır. Bu ay ve karşılaştırmaya giren bütün geçmiş aylar için yeterli sıcaklık kaydı gerekirdi; eksik hava kaydı olan ayı sırf hesap yapabilmek için dışarıda bırakmayız. Dış hava farkı bir nedensellik veya tasarruf kanıtı değildir; yeterli hava/ısı talebi verisi ve geçerli sıcak su payı olmadan hava etkisine ayrı bir parasal değer verilmez. Isıtma süresi gaz değildir: petek suyu sıcaklığı değişirse aynı sürede farklı gaz yanabilir.
 
 ## Kaynaklar
 
@@ -90,15 +74,15 @@ Gaz kaynağı yoksa iki takvim ayının ısıtma süreleri aynı yöntemle karş
 
 Enerji panosundaki gaz kaynağı tek kalmalıdır. Fatura ya da sayaç sistemi aynı tüketimi hem kWh hem m³ olarak kaydediyorsa, Cosa gaz ayarlarında isteğe bağlı ikinci istatistiği seçin. Yalnızca aynı gaz tüketimine ait, diğer birimdeki birikimli kaydı kullanın. İki günlük kayıt aynı güne, dönemsel faturalar aynı dönem sınırlarına göre birleştirilir. İki değer mevcutsa gerçek kaydedilmiş değerler gösterilir; biri eksikse yalnızca eksik birim belirtilen katsayıyla hesaplanır. Kapsamlar farklı olduğunda çakışan faturalar iki kez sayılmaz; farklı kayıt sıklıklarında ana kaynak kullanılır. Maliyet Enerji'deki ana kaynaktan bir kez alınır.
 
-## Son 50 ısı talebi çevrimi
+## Seçili dönem çevrimleri
 
 Isı talebi grafiğinin üstündeki ortalama çevrim süresi seçili döneme aittir. Aynı değer Ayrıntılar bölümünde de yer alır.
 
-İstatistik → Son 5 tamamlanan ısıtma çevrimi bölümünde son beş tam çevrim açık görünür. Turuncu çubukların uzunluğu, görünen çevrimlerin en uzununa göre süreyi karşılaştırır. Son 50 ısı talebi çevrimi altında tam ve kısmi çevrimlerin geçmişini açabilirsiniz. Bu liste seçili takvim dönemiyle sınırlı değildir. Başlangıç ve bitişteki son bildirilen oda sıcaklığı, ilk hedef ve süre görünür. Kayıt boşluğu, yeniden başlatma, havalandırma veya hedef değişimi olan çevrimlerde süre gizlenir. Beş dakikadan eski uç değerler çizgiyle gösterilir. Bildirim sayısı aynı sıcaklık kaydının tekrar okunmasını içermez. Önceki saatlik verilerden çevrim üretilmez. Mevcut saklama ve silme ayarları geçerlidir.
+**İstatistik → Seçili dönem çevrimleri** bölümünü açtığınızda, tutulan son 50 kayıt arasından seçili aralığın tamamında gerçekleşen son beş tam çevrim görünür. Turuncu çubuklar süreyi listedeki en uzun çevrime göre karşılaştırır. Kayıt boşluğu, yeniden başlatma, havalandırma veya hedef değişimiyle kesilmiş çevrimler tamamlanmış örnekler sayılmaz. Beş dakikadan eski uç sıcaklıklar çizgiyle gösterilir. Önceki saatlik verilerden çevrim üretilmez; liste boşsa bu, o dönemde hiç ısı talebi olmadığı anlamına gelmez. Mevcut saklama ve silme ayarları geçerlidir.
 
 ## Kısa çevrimler
 
-Listede tam izlenen taleplerden beş dakikadan kısa olanların payını ve bir saat içinde art arda üç kısa çevrim olup olmadığını gösterir. Bunlar inceleme eşikleridir. Brülör ateşlemesi veya arıza tespiti anlamına gelmez. Günlük ortalama sensörü kendi kurallarıyla çalışır.
+Seçili dönemin tutulan tam kayıtlarından beş dakikadan kısa taleplerin sayısı ve toplam kayıtlı tam çevrim sayısını ve bir saat içinde art arda üç kısa çevrim olup olmadığını gösterir. Bunlar inceleme eşikleridir. Brülör ateşlemesi veya arıza tespiti anlamına gelmez. Günlük ortalama sensörü kendi kurallarıyla çalışır.
 
 ## Öğrenmeyi duraklatma
 
@@ -106,7 +90,7 @@ Cihaz sayfasında **Öğrenmeyi duraklat** anahtarını açın. Ek ısı kaynağ
 
 ## Ay sonu gaz ve maliyet tahmini
 
-İstatistik → Gaz kartındaki hesap **takvim ayını** kapsar; fatura kesim gününe ilişkin kesin fatura tahmini değildir. Yalnız mevcut Cosa saatlik kayıtları ve Home Assistant Enerji gaz/maliyet dönemleri okunur. Bugün ve ilerideki kayıtlar kullanılmaz, tamamlanmamış veya çakışan gaz dönemleri çift sayılmaz. Ayın en az 7 tam günü ve son 7 günün her biri için en az %80 sıcaklık kaydı gerekir; ayın tamamlanmış günlerinin de en az %80'i kayıtlı olmalıdır.
+İstatistik → Bu ay gaz ve maliyet kartındaki hesap **güncel takvim ayını** kapsar, tarih filtresinden bağımsızdır; fatura kesim gününe ilişkin kesin fatura tahmini değildir. Yalnız mevcut Cosa saatlik kayıtları ve Home Assistant Enerji gaz/maliyet dönemleri okunur. Bugün ve ilerideki kayıtlar kullanılmaz, tamamlanmamış veya çakışan gaz dönemleri çift sayılmaz. Ayın en az 7 tam günü ve son 7 günün her biri için en az %80 sıcaklık kaydı gerekir; ayın tamamlanmış günlerinin de en az %80'i kayıtlı olmalıdır.
 
 - **Derece-saat modeli:** Son 400 gündeki en az 4 ayrı 14–45 günlük tamamlanmış gaz döneminden (en az 60 gün toplam) günlük tüketim ile kaydedilen ısı ihtiyacı arasında dönem uzunluğuyla ağırlıklandırılmış doğrusal ilişki kurulur. Her dönemde en az %80 gün yeterli kayıtlı olmalıdır. Isı ihtiyacı farkı en az 48 K·saat/gün ölçeğinde olmalı; R² en az 0,65, eğim pozitif ve sabit tüketim negatif olmamalıdır. Son haftanın ortanca ısı ihtiyacı kalibrasyon aralığından çok uzaksa model uygulanmaz.
 - **Ölçülmüş tüketim:** Takvim ayına bütünüyle giren tamamlanmış ve çakışmayan gaz dönemlerinin toplamı doğrudan kullanılır; ay sınırından geçen fatura oransal biçimde bölünmez. Yeterli mevcut ay gazı varsa modelin kalan tahmini mevcut tüketimle kalibre edilir; %50'den büyük uyumsuzlukta model gösterilmez. Kayıtlı kısım ile modellenen gün sayısı ayrıdır.

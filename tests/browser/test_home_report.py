@@ -10,13 +10,32 @@ from playwright.sync_api import expect  # noqa: E402
 import panel_page  # noqa: E402
 import test_weekly_panel as base  # noqa: E402
 
+# Fixed synthetic calendar dates keep month and selected-period checks independent of the test runner clock.
+NOW = '2026-12-25T20:00:00Z'
+FORECAST = {
+    'available': True,
+    'month': ['2026-12-01', '2026-12-31'],
+    'through': '2026-12-24',
+    'kwh': 837,
+    'low_kwh': 700,
+    'high_kwh': 950,
+    'measured_kwh': 510.72,
+    'measured_days': 24,
+    'modeled_days': 7,
+    'cost': 1674,
+    'low_cost': 1400,
+    'high_cost': 1900,
+    'cost_per_kwh': 2,
+    'method': 'degree_hours',
+    'cost_reference': ['2026-11-01', '2026-11-30'],
+}
 REPORT = {
     'available': True,
     'simulation': False,
     'gas': {
         'status': 'ready',
         'name': 'Fatura',
-        'unit': 'm³',
+        'unit': 'm\u00b3',
         'currency': 'TRY',
         'factor': 10.64,
         'per_kwh': 1 / 10.64,
@@ -24,78 +43,104 @@ REPORT = {
     },
     'cooling': {'available': True, 'per_hour': 0.31, 'outdoor': 6.2, 'hours': 80, 'time_constant': 40},
     'warming': {'available': True, 'minutes_per_degree': 35.4, 'outdoor': 6, 'count': 12},
-    'loss': {'available': True, 'kwh': 4.5, 'periods': 2},
+    'loss': {'available': True, 'kwh': 4.5, 'periods': 2, 'cost_per_kwh': 2},
     'hot_water': {'kwh_per_day': 6.384, 'source': 'summer'},
-    'comparison': {
-        'kind': 'gas',
-        'first': ['2026-10-15', '2026-11-13'],
-        'second': ['2026-11-14', '2026-12-13'],
-        'total': -0.12,
-        'weather': -0.08,
-        'own': -0.04,
-        'money': -61.2,
-    },
     'periods': [
-        {'span': ['2026-10-15', '2026-11-13'], 'm3': 90, 'kwh': 957.6, 'cost': 1500, 'days': 30, 'outdoor': None},
-        {'span': ['2026-11-14', '2026-12-13'], 'm3': 79.2, 'kwh': 842.7, 'cost': 1320, 'days': 30, 'outdoor': 7.4},
+        {'span': ['2026-09-01', '2026-09-30'], 'm3': 90, 'kwh': 957.6, 'cost': 1500, 'days': 30, 'outdoor': 10},
+        {'span': ['2026-10-01', '2026-10-31'], 'm3': 93, 'kwh': 989.52, 'cost': 1550, 'days': 31, 'outdoor': 10},
+        {'span': ['2026-11-01', '2026-11-30'], 'm3': 90, 'kwh': 957.6, 'cost': 1500, 'days': 30, 'outdoor': 10},
+        {'span': ['2026-12-01', '2026-12-24'], 'm3': 48, 'kwh': 510.72, 'cost': 840, 'days': 24, 'outdoor': 8},
     ],
-    'forecast': {'start': 1798203600, 'warm': 1798209600, 'room': 18.5, 'target': 22},
+    'gas_forecast': FORECAST,
 }
 ANSWER = """window.report=%s;
 const withoutReport=fakeHass.callWS;
 fakeHass.config={...fakeHass.config,time_zone:'Europe/Istanbul'};
 fakeHass.callWS=async m=>{
-  if(m.type==='cosa_termostat/home_report'){requests.push(structuredClone(m));if(report==='fails')throw {code:'unknown_error'};return structuredClone(report);}
+  if(m.type==='cosa_termostat/home_report'){
+    requests.push(structuredClone(m));if(report==='fails')throw {code:'unknown_error'};
+    const out=structuredClone(report);
+    const local=stamp=>new Date(stamp*1000).toLocaleDateString('sv-SE',{timeZone:'Europe/Istanbul'});
+    const runs=(out.thermal?.runs??[]).filter(r=>r.clean&&local(r.start)>=m.start&&local(r.end)<=m.end);
+    const thermal={...out.thermal,runs,complete:runs.length,short:runs.filter(r=>r.end-r.start<300).length};
+    out.selected={start:m.start,end:m.end,available:true,cooling:out.cooling,warming:out.warming,loss:out.loss,thermal};
+    if(out.selectedByStart?.[m.start])Object.assign(out.selected,out.selectedByStart[m.start]);
+    return out;
+  }
   if(m.type==='cosa_termostat/statistics')return structuredClone(stats);
   return withoutReport(m);
 };"""
 
 
-def open_report(open_panel, language='tr', options=panel_page.DESKTOP, **changes):
+def open_report(open_panel, language='tr', options=panel_page.DESKTOP, now=NOW, **changes):
     script = panel_page.FULL + ANSWER % json.dumps({**REPORT, **changes})
-    page = open_panel(options, script, language)
+    page = open_panel(options, script, language, now=now)
     panel_page.tab(page, 'statistics')
     page.locator('#home-report').wait_for()
     return page
 
 
-def test_the_same_month_of_two_years_shows_the_years(open_panel):
-    spans = {'first': ['2026-12-01', '2026-12-31'], 'second': ['2027-12-01', '2027-12-31']}
-    page = open_report(open_panel, comparison={**REPORT['comparison'], **spans})
-    expect(page.locator('#gas')).to_contain_text('1 Ara – 31 Ara 2027, 1 Ara – 31 Ara 2026 dönemine göre')
+def expand(page, card):
+    section = page.locator(card)
+    expect(section.locator('summary')).to_be_visible()
+    section.locator('summary').click()
+    return section
 
 
-def test_the_day_of_the_forecast_is_named_once(open_panel):
-    page = open_panel(setup=panel_page.FULL + ANSWER % json.dumps(REPORT), now='2026-12-24T09:00:00Z')
-    panel_page.tab(page, 'statistics')
-    expect(page.locator('#report-forecast')).to_contain_text(
-        'Programdaki 25 Ara 16:00 ısıtmasıyla ev yaklaşık 17:40 saatinde'
-    )
+def test_three_completed_calendar_months_compare_daily_usage_and_cost(open_panel):
+    page = open_report(open_panel, language='en')
+    gas = expand(page, '#gas')
+    expect(gas).to_contain_text('This month vs previous 3 months')
+    expect(gas).to_contain_text('3/3 months (91 days)')
+    expect(gas).to_contain_text('33')
+    expect(gas).to_contain_text('2.00 m\u00b3/day')
+    expect(gas).to_contain_text('3.00 m\u00b3/day')
+    expect(gas).to_contain_text('2.0 \u00b0C colder')
+    expect(gas).to_contain_text('Insufficient data to isolate weather impact')
+    expect(gas.locator('.smartGasTile')).to_have_count(4)
+
+
+def test_missing_reference_month_does_not_become_zero_usage(open_panel):
+    periods = [dict(period) for period in REPORT['periods']]
+    periods[0].update(span=['2026-09-02', '2026-09-30'], days=29, m3=0, kwh=0, cost=0)
+    page = open_report(open_panel, 'en', periods=periods)
+    gas = expand(page, '#gas')
+    expect(gas).to_contain_text('2/3 months (61 days)')
+    expect(gas).to_contain_text('3.00 m\u00b3/day')
+    expect(gas).to_contain_text('33')
+
+
+def test_noncalendar_bills_are_not_allocated_to_months(open_panel):
+    periods = [
+        {'span': ['2026-10-15', '2026-11-13'], 'm3': 90, 'kwh': 957.6, 'cost': 1500, 'days': 30},
+        {'span': ['2026-11-14', '2026-12-24'], 'm3': 79.2, 'kwh': 842.7, 'cost': 1320, 'days': 41},
+    ]
+    page = open_report(open_panel, 'en', periods=periods)
+    gas = expand(page, '#gas')
+    expect(gas).to_contain_text('Insufficient records for comparison')
+    expect(gas.locator('.smartGasTile')).to_have_count(0)
+    expect(page.locator('#gas-split')).to_contain_text('Insufficient records')
 
 
 def test_report_in_turkish(open_panel):
     page = open_report(open_panel)
-    expect(page.locator('#report-holding')).to_contain_text('saatte 0,31 °C')
-    expect(page.locator('#report-warming')).to_contain_text('1 °C için 35 dk')
-    expect(page.locator('#report-loss')).to_contain_text('günde 0,42 m³')
-    expect(page.locator('#report-forecast')).to_contain_text('16:00')
-    expect(page.locator('#report-forecast')).to_contain_text('17:40')
-    gas = page.locator('#gas')
-    expect(page.locator('#gas-verdict')).to_have_text('%12 daha az gaz')
-    expect(gas).to_contain_text('Kalan fark')
-    expect(gas).to_contain_text('−%8')
-    expect(gas).to_contain_text('−%4 · yaklaşık ₺61 tasarruf')
-    gas.locator('summary').click()
-    expect(page.locator('#gas-periods tbody tr')).to_have_count(2)
-    expect(page.locator('#gas-periods tbody tr').first).to_contain_text('79,2 m³')
-    expect(page.locator('#gas-periods tbody tr').first).to_contain_text('843 kWh')
+    card = page.locator('#home-report')
+    expect(card.locator('details')).not_to_have_attribute('open', '')
+    expand(page, '#home-report')
+    expect(card.locator('#report-holding')).to_contain_text('0,31')
+    expect(card.locator('#report-warming')).to_contain_text('35')
+    expect(card.locator('#report-loss')).to_contain_text('9,0')
+    expect(card.locator('#report-loss')).to_contain_text('0,42')
+    expect(page.locator('#gas')).not_to_contain_text('Kalan fark')  # old rolling comparison
+    expect(page.locator('#gas-projection')).to_contain_text('Bu ay gaz ve maliyet')
 
 
-def test_a_source_in_kwh_shows_kwh_first(open_panel):
+def test_a_source_in_kwh_shows_converted_volume_and_cost(open_panel):
     page = open_report(open_panel, 'en', gas={**REPORT['gas'], 'unit': 'kWh', 'per_kwh': 1})
-    expect(page.locator('#report-loss')).to_contain_text('4.5 kWh a day')
-    page.locator('#gas summary').click()
-    expect(page.locator('#gas-periods tbody td').first).to_have_text('843 kWh79.2 m³')
+    expand(page, '#home-report')
+    expect(page.locator('#report-loss')).to_contain_text('9.0 TL/day')
+    expect(page.locator('#report-loss')).to_contain_text('0.42 m\u00b3/day')
+    expect(page.locator('#gas-projection-value')).to_have_text('78.7 m\u00b3')
 
 
 def test_paired_source_shows_real_volume_instead_of_factor(open_panel):
@@ -106,52 +151,53 @@ def test_paired_source_shows_real_volume_instead_of_factor(open_panel):
         'companion': {'name': 'Energy record', 'status': 'measured'},
     }
     periods = [{**period, 'exact': True} for period in REPORT['periods']]
-    periods[-1].update(m3=81.5, kwh=900)
-    page = open_report(open_panel, gas=supply, periods=periods)
-    page.locator('#gas summary').click()
-    row = page.locator('#gas-periods tbody tr').first
-    expect(row).to_contain_text('81,5 m³')
-    expect(row).to_contain_text('900 kWh')
-    expect(row).to_contain_text('İki kayıt')
-    expect(page.locator('#gas')).to_contain_text('Energy record')
+    periods[-1].update(m3=72, kwh=510.72)
+    page = open_report(open_panel, 'en', gas=supply, periods=periods)
+    gas = expand(page, '#gas')
+    expect(gas).to_contain_text('3.00 m\u00b3/day')
+    expect(gas).to_contain_text('About the same gas use')
 
 
-def test_any_other_unit_is_shown_as_it_is_entered(open_panel):
-    page = open_report(open_panel, gas={**REPORT['gas'], 'unit': 'birim', 'per_kwh': 1, 'converted': False})
-    expect(page.locator('#gas-verdict')).to_have_text('%12 daha az gaz')
-    page.locator('#gas summary').click()
-    expect(page.locator('#gas-periods tbody td').first).to_have_text('843 birim')
-    expect(page.locator('#gas')).not_to_contain_text('m³')
+def test_other_units_do_not_imply_a_known_conversion(open_panel):
+    page = open_report(
+        open_panel,
+        'en',
+        gas={**REPORT['gas'], 'unit': 'unknown-unit', 'per_kwh': 1, 'converted': False},
+        gas_forecast={'available': False, 'month': FORECAST['month'], 'reason': 'unit'},
+    )
+    gas = expand(page, '#gas')
+    expect(gas.locator('.smartGasTile')).to_have_count(0)
     expect(page.locator('#gas-split')).to_have_count(0)
+    expect(page.locator('#gas-projection-value')).to_have_count(0)
 
 
 def test_missing_records_are_said_in_place_of_numbers(open_panel):
     page = open_report(
         open_panel,
+        'en',
         cooling={'available': False, 'missing': 5},
         warming={'available': False, 'missing': 3},
         loss={'available': False},
         gas={'status': 'no_source', 'factor': 10.64},
-        comparison={'kind': 'none', 'missing_days': 4},
         periods=[],
-        forecast=None,
+        gas_forecast=None,
     )
-    expect(page.locator('#report-holding')).to_contain_text('5 saat daha')
-    expect(page.locator('#report-warming')).to_contain_text('3 ısınma daha')
-    expect(page.locator('#report-loss')).to_contain_text('gaz verisi gerekiyor')
-    expect(page.locator('#report-forecast')).to_have_count(0)
-    expect(page.locator('#gas')).to_contain_text('4 gün daha')
-    expect(page.locator('#gas a')).to_have_attribute('href', '/config/energy')
+    expand(page, '#home-report')
+    for metric in ('#report-holding', '#report-warming', '#report-loss'):
+        expect(page.locator(metric)).to_contain_text('Insufficient data')
+    gas = expand(page, '#gas')
+    expect(gas.locator('a')).to_have_attribute('href', '/config/energy')
+    expect(page.locator('#gas-projection')).to_have_count(0)
 
 
 def test_statistics_stay_when_the_report_fails(open_panel):
     script = panel_page.FULL + ANSWER % '"fails"'
-    page = open_panel(setup=script)
+    page = open_panel(setup=script, now=NOW)
     panel_page.tab(page, 'statistics')
     page.locator('.statHero').wait_for()
     page.wait_for_function("sent('home_report').length===1 && !ui().stats.isReading")
     expect(page.locator('#home-report')).to_have_count(0)
-    expect(page.locator('#demand-runs')).to_contain_text('Çevrim kayıtları okunamadı')
+    expect(page.locator('#demand-runs')).to_be_visible()
     page.evaluate(f'report={json.dumps(REPORT)}')
     page.locator('#refresh').click()
     expect(page.locator('#home-report')).to_be_visible()
@@ -160,9 +206,10 @@ def test_statistics_stay_when_the_report_fails(open_panel):
 @pytest.mark.parametrize('theme', panel_page.THEME)
 def test_nothing_is_wider_than_a_phone(open_panel, theme):
     script = panel_page.FULL + ANSWER % json.dumps(REPORT) + panel_page.THEME[theme]
-    page = open_panel({**panel_page.PHONE, 'viewport': {'width': 320, 'height': 700}}, script)
+    page = open_panel({**panel_page.PHONE, 'viewport': {'width': 320, 'height': 700}}, script, now=NOW)
     panel_page.tab(page, 'statistics')
-    page.locator('#gas summary').click()
+    for card in ('#home-report', '#heating-behavior', '#gas', '#demand-runs'):
+        expand(page, card)
     assert page.evaluate('document.scrollingElement.scrollWidth') <= 320
 
 
@@ -389,54 +436,33 @@ def test_card_is_offered_and_opens_the_panel(open_card):
     assert page.evaluate('[location.pathname,moved]') == ['/cosa-termostat', 1]
 
 
-def test_timing_is_read_only_and_shows_filled_results(open_panel):
-    thermal = {
-        'accuracy': {
-            'count': 12,
-            'timeouts': 1,
-            'interrupted': 2,
-            'mae': 300,
-            'fixed': 1200,
-            'late': 0,
-            'fixed_late': 3,
-        },
-        'runs': [
-            {
-                'start': 1798203600,
-                'end': 1798207200,
-                'initial': 20,
-                'final': 22,
-                'initial_age': 60,
-                'final_age': 400,
-                'target': 22,
-                'clean': True,
-                'readings': 8,
-            }
-        ],
-        'complete': 1,
-        'short': 0,
-    }
-    page = open_report(open_panel, thermal=thermal, forecast={**REPORT['forecast'], 'near': 4800})
-    card = page.locator('#home-report')
-    card.get_by_text('Ön ısıtma sürelerini karşılaştır', exact=True).click()
-    expect(card.locator('#timing-suggestion')).to_contain_text('15:40')
-    expect(card.locator('#timing-score')).to_contain_text('12 tamamlanmış')
-    card.locator('#ready-after').select_option('90')
-    expect(card.locator('#timing-suggestion')).to_contain_text('16:10')
-    cycles = page.locator('#demand-runs')
-    expect(cycles.locator('.recentRuns')).to_contain_text('8 sıcaklık bildirimi')
-    cycles.get_by_text('Son 50 ısı talebi çevrimi', exact=True).click()
-    expect(cycles.locator('details')).to_contain_text('8 sıcaklık bildirimi')
-
-
-def test_english_timing_without_enough_history(open_panel):
+def test_selected_report_changes_and_forecast_does_not(open_panel):
     page = open_report(
-        open_panel, 'en', thermal={'accuracy': {'count': 0, 'timeouts': 0, 'interrupted': 0}}, forecast=None
+        open_panel,
+        'en',
+        selectedByStart={
+            '2026-12-01': {
+                'cooling': {'available': True, 'per_hour': 0.52, 'outdoor': 5, 'hours': 40},
+                'warming': {'available': False},
+                'loss': {'available': False},
+                'thermal': {'runs': [], 'complete': 0, 'short': 0, 'accuracy': {'count': 0}},
+            }
+        },
+        thermal={'accuracy': {'count': 12, 'mae': 300}, 'runs': []},
     )
-    card = page.locator('#home-report')
-    card.get_by_text('Compare warm-up times', exact=True).click()
-    expect(card).to_contain_text('Keep your schedule')
-    expect(card.locator('#timing-suggestion')).to_have_count(0)
+    card = expand(page, '#home-report')
+    behavior = expand(page, '#heating-behavior')
+    expect(card.locator('#report-holding')).to_contain_text('0.31')
+    expect(behavior).to_contain_text('5.0 min')
+    projection = page.locator('#gas-projection')
+    before = projection.inner_text()
+    page.locator('#stats-30').click()
+    expect(card.locator('#report-holding')).to_contain_text('0.52')
+    expect(card.locator('#report-warming')).to_contain_text('Insufficient data')
+    expect(behavior).to_contain_text('Insufficient data')
+    assert projection.inner_text() == before
+    assert page.evaluate("sent('home_report').at(-1).start") == '2026-12-01'
+    assert page.evaluate("sent('home_report').at(-1).end") == '2026-12-25'
 
 
 @pytest.mark.parametrize('options', [panel_page.DESKTOP, panel_page.PHONE])
@@ -455,32 +481,28 @@ def test_recent_cycles_and_gas_split_are_visible_on_both_sizes(open_panel, optio
     runs = [{**run, 'start': run['start'] - i * 7200, 'end': run['end'] - i * 7200} for i in range(8)]
     runs[1].update(end=runs[1]['start'] + 1800, initial_age=301, final_age=300)
     runs.insert(0, {**run, 'clean': False})
-    page = open_report(open_panel, options=options, thermal={'runs': runs, 'complete': 8, 'short': 0})
+    page = open_report(open_panel, 'en', options=options, thermal={'runs': runs, 'complete': 8, 'short': 0})
     cycles = page.locator('#demand-runs')
+    expect(cycles.locator('details')).not_to_have_attribute('open', '')
+    expand(page, '#demand-runs')
     recent = cycles.locator('.recentRuns li')
     expect(recent).to_have_count(5)
-    expect(recent.first.locator('.runDuration b')).to_have_text('60,0 dk')
-    expect(recent.first.locator('.runRoom')).to_contain_text('20,0 °C → 22,0 °C')
-    expect(recent.first.locator('.runTarget')).to_contain_text('22,0 °C')
-    expect(recent.nth(1).locator('.runRoom')).to_contain_text('— → 22,0 °C')
-    expect(recent.nth(1).locator('.runDuration b')).to_have_text('30,0 dk')
+    expect(recent.first.locator('.runDuration b')).to_have_text('60.0 min')
+    expect(recent.first.locator('.runRoom')).to_contain_text('20.0 \u00b0C')
+    expect(recent.nth(1).locator('.runRoom')).to_contain_text('\u2014')
+    expect(recent.nth(1).locator('.runDuration b')).to_have_text('30.0 min')
     bars = recent.locator('.durationTrack span')
     widths = bars.evaluate_all('(bars) => bars.map(bar => bar.getBoundingClientRect().width)')
     assert widths[0] > 0 and widths[1] == pytest.approx(widths[0] / 2, abs=1)
-    expect(page.locator('.meanCycle')).to_have_text('Ortalama çevrim süresi · 52 dk')
-    expect(cycles.locator('details')).not_to_have_attribute('open', '')
-    cycles.locator('summary').click()
-    expect(cycles.locator('details .body p')).to_have_count(11)
     split = page.locator('#gas-split')
-    expect(split).to_contain_text('Isınma gazı (tahmini)')
-    expect(split).to_contain_text('Sıcak su ve ocak (tahmini)')
-    expect(split).to_contain_text('18,0 m³')
-    expect(split).to_contain_text('61,2 m³')
+    expect(split).to_contain_text('Heating gas')
+    expect(split).to_contain_text('Hot water and cooking')
+    expect(split).to_contain_text('14.4 m\u00b3')
+    expect(split).to_contain_text('33.6 m\u00b3')
 
 
 @pytest.mark.parametrize('theme', panel_page.THEME)
 def test_recent_cycle_across_midnight_and_missing_readings_on_small_phone(open_panel, theme):
-    # The example runs from 23:50 to 00:20 in the HA time zone (UTC+3).
     run = {
         'start': 1797799800,
         'end': 1797801600,
@@ -494,84 +516,63 @@ def test_recent_cycle_across_midnight_and_missing_readings_on_small_phone(open_p
     }
     report = {**REPORT, 'thermal': {'runs': [run], 'complete': 1, 'short': 0}}
     script = panel_page.FULL + ANSWER % json.dumps(report) + panel_page.THEME[theme]
-    page = open_panel({**panel_page.PHONE, 'viewport': {'width': 320, 'height': 700}}, script, 'en')
+    page = open_panel(
+        {**panel_page.PHONE, 'viewport': {'width': 320, 'height': 700}}, script, 'en', now='2026-12-21T11:00:00Z'
+    )
     panel_page.tab(page, 'statistics')
+    expand(page, '#demand-runs')
     item = page.locator('.recentRuns li')
+    expect(item).to_have_count(0)  # A cycle crossing the selected week boundary is excluded.
+    page.locator('#stats-period').select_option('30')
+    expect(item).to_have_count(1)  # It belongs to the selected calendar month.
     expect(item.locator('.runWhen')).to_contain_text('23:50')
     expect(item.locator('.runWhen')).to_contain_text('00:20')
     expect(item.locator('.runDuration b')).to_have_text('30.0 min')
-    expect(item.locator('.runRoom')).to_contain_text('— → —')
-    expect(item.locator('.runWhen')).to_contain_text('0 temperature reports')
-    assert page.evaluate('document.scrollingElement.scrollWidth') <= 320
+    expect(item.locator('.runRoom')).to_contain_text('\u2014')
+    assert page.evaluate('document.scrollingElement.scrollWidth') <= 320, page.evaluate(
+        """[...ui().shadowRoot.querySelectorAll('*')].map(e=>({c:e.className?.baseVal??e.className,r:e.getBoundingClientRect().right,w:e.getBoundingClientRect().width})).filter(e=>e.r>320).slice(0,20)"""
+    )
 
 
-def test_incomplete_cycles_remain_in_history_only(open_panel):
+def test_incomplete_or_out_of_range_cycles_are_not_counted(open_panel):
     partial = {'clean': False, 'start': 1798203600, 'end': 1798207200, 'target': 22, 'readings': 0}
-    page = open_report(open_panel, thermal={'runs': [partial], 'complete': 0, 'short': 0})
-    cycles = page.locator('#demand-runs')
+    outside = {**partial, 'clean': True, 'start': 1798203600 - 40 * 86400, 'end': 1798207200 - 40 * 86400}
+    page = open_report(open_panel, 'en', thermal={'runs': [partial, outside], 'complete': 1, 'short': 0})
+    cycles = expand(page, '#demand-runs')
     expect(cycles.locator('.recentRuns')).to_have_count(0)
-    expect(cycles).to_contain_text('Henüz tamamlanmış çevrim kaydı yok.')
-    cycles.locator('summary').click()
-    expect(cycles.locator('details')).to_contain_text('Eksik veya değişen koşullar')
+    expect(cycles).to_contain_text('No completed recorded cycle in selected period')
 
 
 def test_gas_split_missing_baseline_is_not_reported_as_zero(open_panel):
-    page = open_report(open_panel, hot_water={'source': None, 'kwh_per_day': None})
-    expect(page.locator('#gas-split')).to_contain_text('yeterli kayıt yok')
+    page = open_report(open_panel, 'en', hot_water={'source': None, 'kwh_per_day': None})
+    expect(page.locator('#gas-split')).to_contain_text('Insufficient records')
 
 
 @pytest.mark.parametrize('options', [panel_page.DESKTOP, panel_page.PHONE])
-def test_projected_month_shows_measured_and_modelled_and_cost(open_panel, options):
-    estimate = {
-        'available': True,
-        'month': ['2026-12-01', '2026-12-31'],
-        'through': '2026-12-14',
-        'kwh': 837,
-        'low_kwh': 700,
-        'high_kwh': 950,
-        'measured_kwh': 378,
-        'measured_days': 14,
-        'modeled_days': 17,
-        'method': 'degree_hours',
-        'calibration_periods': 4,
-        'r2': 0.9,
-        'base_kwh_day': 5,
-        'slope': 0.1,
-        'recent_need': 220,
-        'calibration': 1,
-        'cost': 1674,
-        'low_cost': 1400,
-        'high_cost': 1900,
-        'cost_per_kwh': 2,
-        'cost_reference': ['2026-11-01', '2026-11-30'],
-    }
-    page = open_report(open_panel, options=options, gas_forecast=estimate)
+def test_projected_month_has_two_primary_tiles_and_stays_current(open_panel, options):
+    page = open_report(open_panel, 'en', options=options)
     projection = page.locator('#gas-projection')
-    expect(projection).to_contain_text('Ay sonu gaz ve maliyet tahmini')
+    expect(projection).to_contain_text('Gas and cost this month')
+    expect(projection.locator('.forecastKpis > .forecastKpi')).to_have_count(2)
+    expect(projection.locator('#gas-projection-value')).to_have_text('78.7 m\u00b3')
+    expect(projection).to_contain_text('1,674')
     demand = page.locator('.statHero').bounding_box()
     gas = projection.bounding_box()
-    if options == panel_page.DESKTOP:
-        assert gas['x'] > demand['x'] and gas['y'] == pytest.approx(demand['y'], abs=1)
-        assert gas['width'] == pytest.approx(demand['width'], abs=1)
-    else:
-        assert gas['y'] >= demand['y'] + demand['height']
-        assert gas['x'] == pytest.approx(demand['x'], abs=1)
+    assert gas['y'] >= demand['y'] + demand['height']
+    assert gas['x'] == pytest.approx(demand['x'], abs=1)
     assert page.locator('#gas').bounding_box()['y'] > gas['y']
-    expect(projection).to_contain_text('78,7 m³')
-    expect(projection).to_contain_text('35,5 m³')
-    expect(projection).to_contain_text('17 gün')
-    expect(projection.locator('.dayCoverage span')).to_have_count(2)
-    expect(projection).to_contain_text('kesin fatura değildir')
-    projection.locator('summary').click()
-    expect(projection).to_contain_text('4 ayrı tamamlanmış tüketim')
-    expect(projection).to_contain_text('Gelecek hava tahmini kullanılmaz')
+    if options == panel_page.DESKTOP:
+        efficiency = page.locator('#stats-efficiency').bounding_box()
+        assert gas['y'] == pytest.approx(efficiency['y'], abs=1)
+        assert gas['x'] < efficiency['x']
+    assert projection.locator('.dayCoverage').count() == 0
 
 
 def test_projection_without_weather_does_not_show_fake_values(open_panel):
     page = open_report(
         open_panel, gas_forecast={'available': False, 'month': ['2026-12-01', '2026-12-31'], 'reason': 'weather'}
     )
-    expect(page.locator('#gas-projection')).to_contain_text('yeterli sıcaklık kaydı yok')
+    expect(page.locator('#gas-projection')).to_contain_text('yeterli s\u0131cakl\u0131k kayd\u0131 yok')
     expect(page.locator('#gas-projection-value')).to_have_count(0)
 
 
@@ -586,6 +587,8 @@ def test_prior_year_benchmark_is_not_a_weather_forecast(open_panel):
         },
     )
     projection = page.locator('#gas-projection')
-    expect(projection).to_contain_text('Geçen yıl aynı ay (kayıtlı)')
-    expect(projection).to_contain_text('hava koşullarına göre düzeltilmiş tahmin değildir', ignore_case=True)
-    expect(page.locator('#gas-projection-value')).to_have_count(0)
+    expect(projection).to_contain_text('Ge\u00e7en y\u0131l ayn\u0131 ay (kay\u0131tl\u0131)')
+    expect(projection).to_contain_text(
+        'hava ko\u015fullar\u0131na g\u00f6re d\u00fczeltilmi\u015f tahmin de\u011fildir', ignore_case=True
+    )
+    expect(projection.locator('#gas-projection-value')).to_have_count(0)

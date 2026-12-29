@@ -78,3 +78,7 @@ You are responsible for the changes you make to your heating system, and they ma
 [MIT](LICENSE)
 
 For the statistics panel, measured heating demand and recorded gas are distinct from estimated savings, usage disaggregation and projected month-end consumption. The forecast assumes recent observed conditions continue (no future weather service), calibrates against complete recorded gas periods or uses comparable seasonal history, or displays a separately labelled recorded prior-year calendar-month benchmark if weather is insufficient; it estimates spending only from recent recorded effective unit cost. See [forecast methods and limitations](docs/isi-karnesi.md#ay-sonu-gaz-ve-maliyet-tahmini).
+
+## Statistics dashboard
+
+The selected interval controls heating demand, room/target temperature, comfort, model savings, and recorded heating cycles and thermal diagnostics where records are sufficient. Month-end gas/cost projection and this month versus the previous three calendar months always describe the current month independently of the date filter. Missing data is not fabricated. [Calculation and scope (Turkish)](docs/isi-karnesi.md).

@@ -230,6 +230,19 @@ async def test_report_and_card_answer_only_administrators(
     assert report['cooling']['available'] and report['warming']['available'] and report['loss']['available']
     assert report['hot_water'] == {'kwh_per_day': pytest.approx(6.384), 'source': 'simulation'}
     assert card['program'] is True and len(card['today']) == 96 and card['profiles']['home'] == 22.0
+    # A selected report is optional and does not select a different gas forecast month.
+    start = report['gas_forecast']['month'][0]
+    scoped = {**asked[0], 'start': start, 'end': start}
+    await admin.send_json_auto_id(scoped)
+    selected = (await admin.receive_json())['result']
+    assert selected['selected']['available'] and selected['selected']['start'] == start
+    assert selected['gas_forecast']['month'] == report['gas_forecast']['month']
+    assert selected['periods'] == report['periods']
+    await admin.send_json_auto_id({**asked[0], 'start': start})
+    assert (await admin.receive_json())['error']['code'] == 'invalid_format'
+    await other.send_json_auto_id(scoped)
+    assert (await other.receive_json())['error']['code'] == 'unauthorized'
+
     await admin.send_json_auto_id({'type': 'cosa_termostat/card', 'entity_id': 'climate.other'})
     assert (await admin.receive_json())['error']['code'] == 'not_found'
 
