@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 
 from .efficiency import ASSUMED_GAINS, heated_days
 from .gas import Period
-from .statistics import OUTDOOR, LocalStatistics
+from .statistics import OUTDOOR, LocalStatistics, WARM_AT
 
 RECENT = 90 * 86400  # s; a home changes: new windows, another radiator
 COMPARED = 520 * 86400  # s: a bill and the one a year before it; an older home may have been another one
@@ -28,7 +28,7 @@ SHOWN = 13  # periods: a year and the same month before
 # --- Holding and gaining heat --------------------------------------------------
 
 
-def cooling(hours: dict, now: float, gains: float = ASSUMED_GAINS) -> dict:
+def cooling(hours: dict, now: float, gains: float = ASSUMED_GAINS, *, excluded=()) -> dict:
     """How fast the room cools with the heating off, from pairs of full hours.
 
     The hour before the pair has no heating either: the radiators are cold by
@@ -37,6 +37,8 @@ def cooling(hours: dict, now: float, gains: float = ASSUMED_GAINS) -> dict:
     """
     count, drop, excess, outside = 0, 0.0, 0.0, 0.0
     for hour, row in hours.items():
+        if any(h in excluded for h in (hour - 3600, hour, hour + 3600)):
+            continue
         before, after = hours.get(hour - 3600), hours.get(hour + 3600)
         if hour < now - RECENT or before is None or after is None:
             continue
@@ -85,7 +87,7 @@ def _pace(warmups) -> tuple[float, float, float]:
 
 def warming(warmups, now: float) -> dict:
     """Minutes for 1 C more, from the timed warm-ups."""
-    rows = [row for row in warmups if row[0] >= now - RECENT]
+    rows = [row for row in warmups if now - RECENT <= row[0] <= now]
     if len(rows) < WARMUPS_NEEDED:
         return {'available': False, 'missing': WARMUPS_NEEDED - len(rows)}
     base, _slope, mean = _pace(rows)
@@ -94,7 +96,7 @@ def warming(warmups, now: float) -> dict:
 
 def warm_up_seconds(warmups, now: float, rise: float, outdoor: float | None) -> float | None:
     """Expected time for ``rise`` C more at this outdoor temperature."""
-    rows = [row for row in warmups if row[0] >= now - RECENT]
+    rows = [row for row in warmups if now - RECENT <= row[0] <= now]
     if len(rows) < WARMUPS_NEEDED or rise <= 0:
         return None
     base, slope, mean = _pace(rows)
@@ -126,7 +128,7 @@ def forecast(stats: LocalStatistics, program, profiles, room, outdoor, now: date
         return None
     at, before, after = found
     stamp = now.timestamp()
-    cool = cooling(stats.hours, stamp)
+    cool = cooling(stats.hours, stamp, excluded=stats.thermal.excluded)
     start_room = room
     if cool['available']:
         start_room -= cool['per_hour'] * (at.timestamp() - stamp) / 3600
@@ -140,7 +142,14 @@ def forecast(stats: LocalStatistics, program, profiles, room, outdoor, now: date
         slot = datetime.fromtimestamp(at.timestamp() + step * 900, now.tzinfo)
         if _scheduled(program, profiles, slot) != after:
             return None
-    return {'start': at.timestamp(), 'warm': at.timestamp() + seconds, 'room': start_room, 'target': after}
+    near = warm_up_seconds(stats.warmups, stamp, after - WARM_AT - start_room, outdoor)
+    return {
+        'start': at.timestamp(),
+        'warm': at.timestamp() + seconds,
+        'room': start_room,
+        'target': after,
+        'near': near if near and near <= 12 * 3600 else None,
+    }
 
 
 # --- Gas and weather -----------------------------------------------------------
@@ -340,7 +349,7 @@ def report(stats: LocalStatistics, zone_name: str, now: float, gas=(), summer=(6
             covered = sum(m['covered'] for m in measured[-1:])
             comparison = {'kind': 'none', 'missing_days': ceil(max(0.0, WEEK - covered) / 86400)}
     return {
-        'cooling': cooling(stats.hours, now),
+        'cooling': cooling(stats.hours, now, excluded=stats.thermal.excluded),
         'warming': warming(stats.warmups, now),
         'loss': loss,
         'hot_water': {'kwh_per_day': base, 'source': source},

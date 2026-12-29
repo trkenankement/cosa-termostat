@@ -17,7 +17,7 @@ Panel, dialogs and card are in Turkish and English. The pages under `docs/` are 
 - **Weekly program:** edit the heating hours on a phone or a computer. Start from ready-made programs and keep your own as templates.
 - **Ventilation and open windows:** heating rests while a window is open and then carries on.
 - **Statistics:** heating time, comfort and a comparison with last year.
-- **[Heat report and bills](docs/isi-karnesi.md):** how well your home holds heat, and how much of the difference between two gas bills came from the weather.
+- **[Heat report and bills](docs/isi-karnesi.md):** review weather effects on gas use. [Compare one hour with learned warm-up times](docs/learning.en.md), inspect the last 50 heating demands and pause learning without changing the schedule.
 - **[Radiator water recommendation](docs/petek-suyu-sicakligi.md):** a boiler setting that fits the weather and your home. If your boiler is connected to Home Assistant, it can be [written by itself](docs/otomatik-yazma.md).
 - **Dashboard card and thermostat dialog:** the same controls from anywhere in Home Assistant.
 - **[Automations](docs/ornekler.md):** the thermostat is an ordinary `climate` entity.

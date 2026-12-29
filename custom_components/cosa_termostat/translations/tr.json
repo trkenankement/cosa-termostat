@@ -270,7 +270,7 @@
           "gas_enabled": "Kapatırsanız ısı karnesi yalnız Cosa kayıtlarıyla hesaplanır.",
           "gas_statistic": "Enerji sayfasındaki gaz kaynakları. Tek kaynak varsa boş bıraksanız da o kullanılır. Listede yoksa önce **Ayarlar → Panolar → Enerji → Gaz tüketimi** bölümüne ekleyin.",
           "gas_dates": "Yalnız elle girilen faturalar için. Panelde faturaların tarihleri yanlış görünüyorsa değiştirin.",
-          "gas_kwh_per_m3": "Yalnız iki ölçümden biri eksikse m³ ile kWh arasında çevirmek için. Türkiye için 10,64 uygundur; faturanızda başka bir değer varsa onu yazın.",
+          "gas_kwh_per_m3": "Yalnız iki ölçümden biri eksikse m³ ile kWh arasında çevirmek için. Faturanızdaki veya sağlayıcınızın bildirdiği kWh/m³ değerini girin. Varsayılan değer 10,64’tür.",
           "gas_companion_statistic": "Ana kaynak kWh ise aynı tüketimin m³ kaydını, m³ ise kWh kaydını seçin. Enerji panosuna ikinci kaynak eklemeyin. Seçilen istatistiğin aynı gaz tüketimini ve tarihleri gösterdiğinden emin olun.",
           "options_action": "Ana menüye dönmek için Geri'yi seçin ve Gönder'e basın. Bu sayfadaki değişiklikler kaydedilmez."
         }
@@ -513,6 +513,9 @@
     "switch": {
       "window_detection": {
         "name": "Açık pencere algılama"
+      },
+      "learning_paused": {
+        "name": "Öğrenmeyi duraklat"
       }
     },
     "button": {

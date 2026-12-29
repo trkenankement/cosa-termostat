@@ -307,6 +307,13 @@ def refresh_summary(runtime):
             _LOGGER.warning('COSA Termostat statistics summary unavailable (%s)', type(err).__name__)
 
 
+def temperature_age(runtime):
+    if runtime.simulation:
+        return 0
+    seen = getattr(runtime.controller, 'reading_seen', {}).get('temperature')
+    return runtime.controller.clock() - seen if seen is not None else None
+
+
 def tick(runtime):
     stats = runtime.statistics
     if stats is None or runtime.closed or runtime.statistics_closing or runtime.clearing:
@@ -351,10 +358,34 @@ def tick(runtime):
         if not ready:
             shadow = runtime.statistics_shadow
             if shadow is not None and abs(now - monotonic() - runtime.shadow_offset) < 30:
-                shadow.observe(now, sample if enabled else None, _outdoor(runtime, now) if outdoor else None)
+                shadow.thermal.pause(bool(options.get('learning_paused')))
+                shadow.observe(
+                    now,
+                    sample if enabled else None,
+                    _outdoor(runtime, now) if outdoor else None,
+                    reading_age=temperature_age(runtime),
+                )
                 _settle(runtime, monotonic())
             return
-        stats.observe(now, sample if enabled else None, _outdoor(runtime, now) if outdoor else None)
+        stats.thermal.pause(bool(options.get('learning_paused')))
+        scheduled = bool(
+            snap
+            and (
+                snap.mode == 'schedule'
+                or (
+                    snap.mode == 'manual'
+                    and runtime.local_control
+                    and runtime.local_control.running_profile() == snap.option
+                )
+            )
+        )
+        stats.observe(
+            now,
+            sample if enabled else None,
+            _outdoor(runtime, now) if outdoor else None,
+            reading_age=temperature_age(runtime),
+            scheduled=scheduled,
+        )
         clock = monotonic()
         if stats.dirty and clock - runtime.statistics_saved_at >= options.get('history_minutes', 15) * 60:
             runtime.statistics_saved_at = clock

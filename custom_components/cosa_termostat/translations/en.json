@@ -270,7 +270,7 @@
           "gas_enabled": "When off, the home heat report uses only the records of the Cosa.",
           "gas_statistic": "Gas sources of the Energy page. If there is only one, it is used even when this is empty. If it is not in the list, first add it under **Settings → Dashboards → Energy → Gas consumption**.",
           "gas_dates": "Only for bills entered by hand. Change it if the panel shows wrong dates for them.",
-          "gas_kwh_per_m3": "Used only when one of the two measurements is missing. 10.64 suits Turkey; if your bill has another value, enter that one.",
+          "gas_kwh_per_m3": "Used only when one of the two measurements is missing. Use the kWh per m³ stated on your bill or supplied by your provider. The default is 10.64.",
           "gas_companion_statistic": "If the main source is kWh, choose the m³ record of the same use, or vice versa. Do not add a second gas source to Energy. Choose the statistic for the same gas use and dates.",
           "options_action": "Choose Back and press Submit to return to the main menu. Changes on this page are discarded."
         }
@@ -513,6 +513,9 @@
     "switch": {
       "window_detection": {
         "name": "Open window detection"
+      },
+      "learning_paused": {
+        "name": "Pause learning"
       }
     },
     "button": {

@@ -385,3 +385,51 @@ def test_card_is_offered_and_opens_the_panel(open_card):
     page.evaluate("window.moved=0;addEventListener('location-changed',()=>moved++)")
     page.locator('.plan').click()
     assert page.evaluate('[location.pathname,moved]') == ['/cosa-termostat', 1]
+
+
+def test_timing_is_read_only_and_shows_filled_results(open_panel):
+    thermal = {
+        'accuracy': {
+            'count': 12,
+            'timeouts': 1,
+            'interrupted': 2,
+            'mae': 300,
+            'fixed': 1200,
+            'late': 0,
+            'fixed_late': 3,
+        },
+        'runs': [
+            {
+                'start': 1798203600,
+                'end': 1798207200,
+                'initial': 20,
+                'final': 22,
+                'initial_age': 60,
+                'final_age': 400,
+                'target': 22,
+                'clean': True,
+                'readings': 8,
+            }
+        ],
+        'complete': 1,
+        'short': 0,
+    }
+    page = open_report(open_panel, thermal=thermal, forecast={**REPORT['forecast'], 'near': 4800})
+    card = page.locator('#home-report')
+    card.get_by_text('Ön ısıtma sürelerini karşılaştır', exact=True).click()
+    expect(card.locator('#timing-suggestion')).to_contain_text('15:40')
+    expect(card.locator('#timing-score')).to_contain_text('12 tamamlanmış')
+    card.locator('#ready-after').select_option('90')
+    expect(card.locator('#timing-suggestion')).to_contain_text('16:10')
+    card.get_by_text('Son 50 ısı talebi çevrimi', exact=True).click()
+    expect(card).to_contain_text('8 sıcaklık bildirimi')
+
+
+def test_english_timing_without_enough_history(open_panel):
+    page = open_report(
+        open_panel, 'en', thermal={'accuracy': {'count': 0, 'timeouts': 0, 'interrupted': 0}}, forecast=None
+    )
+    card = page.locator('#home-report')
+    card.get_by_text('Compare warm-up times', exact=True).click()
+    expect(card).to_contain_text('Keep your schedule')
+    expect(card.locator('#timing-suggestion')).to_have_count(0)
