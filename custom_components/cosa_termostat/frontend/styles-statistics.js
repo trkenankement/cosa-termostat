@@ -278,4 +278,9 @@ tr > :first-child { text-align: left; }
   .statsStickyFilter .customRangeBar { grid-template-columns:minmax(0,1fr) auto; }
   .statsStickyFilter .dateRangeEditor { position:absolute; z-index:4; top:100%; left:var(--space-3); right:var(--space-3); max-height:min(42dvh,280px); overflow:auto; box-shadow:0 6px 20px rgba(0,0,0,.22); background:var(--card); }
 }
+@media(max-width:360px){
+  .statsStickyFilter .dateRangeEditor .pair { grid-template-columns:minmax(0,1fr); }
+  .compactDemandTop { grid-template-columns:minmax(0,1fr); }
+  .compactDemandMetric { width:100%; min-width:0; }
+}
 `;
