@@ -1,0 +1,30 @@
+# Weekly version updates go through dev. Keep pinned actions and test packages grouped.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    cooldown:
+      default-days: 5
+  - package-ecosystem: pip
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      test-dependencies:
+        patterns:
+          - "*"
+    cooldown:
+      default-days: 5
+    ignore:
+      # Kept at the versions that Home Assistant itself installs, see requirements_test_ha.txt.
+      - dependency-name: habluetooth
+      - dependency-name: numpy
+      - dependency-name: paho-mqtt

@@ -1,0 +1,241 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: 'Validation only, beta from dev, or stable from main'
+        required: true
+        type: choice
+        default: check
+        options: [check, beta, stable]
+
+permissions:
+  contents: read
+
+concurrency:
+  # A newer push replaces the tests of an older one, but never a run that publishes.
+  group: tests-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+jobs:
+  unit:
+    name: Unit tests and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements_test.txt
+      - name: Install test requirements
+        run: python -m pip install -r requirements_test.txt
+      - name: Ruff
+        run: ruff check . && ruff format --check .
+      - name: Types of the protocol core
+        run: mypy
+      - name: Version sequence and year rollover
+        run: bash tools/test_prepare_version.sh && bash tools/test_release_plan.sh
+      - name: Unit tests
+        run: python -m coverage run --source=custom_components/cosa_termostat -m pytest -q tests --ignore=tests/ha --ignore=tests/browser
+      - name: Python coverage summary
+        run: |
+          echo '### Python coverage for this test suite' >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+          python -m coverage report -m --skip-covered | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+      - name: Panel JavaScript
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund eslint@10.17.0 @eslint/js@10.0.1 globals@17.15.1
+          npx eslint custom_components/cosa_termostat/frontend
+          for file in custom_components/cosa_termostat/frontend/*.js; do node --check "$file" || exit 1; done
+
+  ha:
+    name: Home Assistant Core tests (${{ matrix.version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [minimum, pinned]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          # Home Assistant 2026.12 needs Python >= 3.14.2; "3.14" is the newest
+          # 3.14 release, and pip refuses homeassistant on an older one.
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: |
+            requirements_test_ha.txt
+            requirements_test_ha_harness.txt
+      - name: Install test requirements
+        # The harness release pins Home Assistant 2026.10.4: install it without
+        # its dependencies, then Home Assistant 2026.12.3 and the harness's other
+        # pins from requirements_test_ha.txt (see requirements_test_ha_harness.txt).
+        run: |
+          if [ "${{ matrix.version }}" = minimum ]; then
+            sed -i 's/^homeassistant==.*/homeassistant==2026.12.0/' requirements_test_ha.txt
+          fi
+          python -m pip install --no-deps -r requirements_test_ha_harness.txt
+          python -m pip install -r requirements_test_ha.txt
+      - name: Home Assistant tests
+        run: python -m coverage run --source=custom_components/cosa_termostat -m pytest -q tests/ha
+      - name: Python coverage summary
+        run: |
+          echo '### Python coverage for this test suite' >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+          python -m coverage report -m --skip-covered | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+
+  browser:
+    name: Panel browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements_test_browser.txt
+      - name: Install test requirements
+        run: |
+          python -m pip install -r requirements_test_browser.txt
+          python -m playwright install --with-deps chromium
+      - name: Browser tests
+        run: python -m pytest -q tests/browser
+
+  validate:
+    name: Hassfest and Marketplace validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Hassfest
+        uses: home-assistant/actions/hassfest@07f46fd2e19967768b5fd3000f91f857452b767c # 2026.11.0
+      - name: Marketplace package validation
+        if: github.event.repository.private == false
+        uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main (no release tag since 22.5.0)
+        with:
+          category: integration
+
+  prepare:
+    name: Prepare next version on dev
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.repository == 'trkenankement/cosa-termostat'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Number pending release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' > "$RUNNER_TEMP/published-tags"
+          bash tools/prepare_version.sh < "$RUNNER_TEMP/published-tags"
+          git add CHANGELOG.md custom_components/cosa_termostat/manifest.json
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Prepare $(jq -r .version custom_components/cosa_termostat/manifest.json)"
+          git push origin HEAD:refs/heads/dev
+
+  simulation:
+    name: Synthetic thermostat and Home Assistant
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install isolated Home Assistant and Chromium
+        run: |
+          python -m venv --copies .venv
+          source .venv/bin/activate
+          grep -E '^(homeassistant|home-assistant-frontend)==' requirements_test_ha.txt > "$RUNNER_TEMP/ha-simulation.txt"
+          python -m pip install -r "$RUNNER_TEMP/ha-simulation.txt" -r requirements_test_browser.txt
+          python -m playwright install --with-deps chromium
+          sudo ip address add 10.77.0.1/24 dev lo
+      - name: Run synthetic device scenarios
+        env:
+          COSA_E2E: "1"
+        run: |
+          source .venv/bin/activate
+          python -c "from tests.e2e.harness import missing_prerequisite; assert not missing_prerequisite(), missing_prerequisite()"
+          # Only the isolated interpreter needs to emulate the device on port 80.
+          test ! -L .venv/bin/python
+          sudo setcap cap_net_bind_service=ep .venv/bin/python
+          python -m pytest tests/e2e/test_settings.py -k 'one_dialog_leads or page_reload_joins' -v -rs --tb=short --junitxml="$RUNNER_TEMP/simulation.xml"
+          python - "$RUNNER_TEMP/simulation.xml" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+          cases = ET.parse(sys.argv[1]).findall('.//testcase')
+          if len(cases) < 3 or any(case.find('skipped') is not None for case in cases):
+              raise SystemExit('Missing synthetic thermostat scenarios')
+          PY
+
+  release:
+    name: Publish validated version
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.channel != 'check' &&
+      github.repository == 'trkenankement/cosa-termostat' && github.event.repository.private == false
+    needs: [unit, ha, browser, validate, simulation]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: true
+      - name: Verify tested branch and publish selected channel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' > "$RUNNER_TEMP/stable-tags"
+          tag=$(bash tools/release_plan.sh "$CHANNEL" < "$RUNNER_TEMP/stable-tags")
+          manifest=custom_components/cosa_termostat/manifest.json
+          version=$(jq -er .version "$manifest")
+          test "$(grep -m1 '^## ' CHANGELOG.md)" = "## $version"
+          notes="$RUNNER_TEMP/notes.md"
+          awk -v title="## $version" '/^## / {if (found) exit; found=($0==title); next} found' CHANGELOG.md > "$notes"
+          grep -q '^-' "$notes"
+          gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" |
+            jq -e --arg ref "refs/tags/$tag" 'all(.[]; .ref != $ref)'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
+          previous=$(grep -E '^v[0-9]{4}\.[1-9][0-9]*$' "$RUNNER_TEMP/stable-tags" | sort -V | tail -1)
+          args=(--generate-notes --notes-start-tag "$previous" --notes-file "$notes" --title "COSA Termostat ${tag#v}")
+          if [[ "$CHANNEL" == beta ]]; then
+            sed -i "s/\"version\": \"$version\"/\"version\": \"${tag#v}\"/" "$manifest"
+            jq -e --arg v "${tag#v}" '.version == $v' "$manifest"
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Beta $tag" -- "$manifest"
+            git push origin "HEAD:refs/tags/$tag"
+            gh release create "$tag" --verify-tag --prerelease --latest=false "${args[@]}"
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" "${args[@]}"
+          fi

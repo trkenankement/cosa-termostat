@@ -1,0 +1,27 @@
+# Tooling configuration only; the integration is installed by Marketplace / copied
+# into custom_components, not built from this file.
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+
+[tool.ruff.format]
+quote-style = "single"
+
+[tool.ruff.lint]
+select = ["E", "W", "F"]
+ignore = ["E501"]  # long texts and tables; the formatter keeps the code itself short
+
+[tool.ruff.lint.per-file-ignores]
+"custom_components/cosa_termostat/protocol_core/__init__.py" = ["F403"]  # deliberate re-export
+
+[tool.mypy]
+# Types are checked where the thermostat protocol lives; the rest follows later.
+files = ["custom_components/cosa_termostat/protocol_core"]
+python_version = "3.13"
+explicit_package_bases = true
+follow_imports = "silent"
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_redundant_casts = true
+warn_unused_ignores = true

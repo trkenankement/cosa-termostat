@@ -1,0 +1,32 @@
+# Sürüm notları
+
+## 2026.4
+
+- Haftalık program için sabit bir saatlik ön ısıtma ile öğrenilen süre karşılaştırılabilir. Panel, seçilen hazır olma saatine göre başlangıç önerisi ve gecikme uyarısı gösterir.
+- Isı karnesi son 50 ısı talebini, sıcaklık bildirimlerini ve kısa çevrimleri gösterir.
+- Geçersiz, kesintili ve zaman aşımına uğrayan ısınmalar öğrenmeden çıkarılır. Öğrenme cihaz sayfasından duraklatılabilir.
+
+## 2026.3
+
+- Ortalama çevrim süresi artık ilk ısıtmadan itibaren görünür. En az üç çevrim koşulu kaldırıldı; bir dakikalık çalışma da sayılır.
+- Bağlantı kısa süre kesilince ya da Home Assistant yeniden başlayınca süren çevrim ortalamadan düşmez.
+- Bağlantı yokken başlayan ısıtma da başlangıç sayısına eklenir.
+
+## 2026.2
+
+- Kurulumda eski Cosa Local kaydı ve yerel bağlantı sorunları için yönlendirme eklendi. Ayarlardan değişiklikleri kaydetmeden geri dönülebilir.
+- Aynı gaz tüketiminin kWh ve m³ kayıtları birlikte kullanılabilir. Eksik ölçümlerde dönüşüm yapılır.
+- İstatistiklerde gün, hafta, ay ve yıl arasında gezinme ve son seçimi hatırlama eklendi.
+- Isıtma talebi ve oda sıcaklığı için isteğe bağlı beş sensör eklendi. Bağlantı durumu ve diske yazma aralığı açıklamaları güncellendi.
+- Havalandırma bitişinde güncel cihaz saati için en fazla beş dakikalık fark telafi edilir.
+
+## 2026.1
+
+Cosa v5 termostatı Home Assistant'tan, tamamen yerel ağda yönetin. Isıtma kontrolü için Cosa hesabı gerekmez.
+
+- **Panel:** Mod, sıcaklık, haftalık program, havalandırma ve cihaz durumu tek sayfada. Termostat penceresi ve ana ekran kartı da vardır.
+- **İstatistik:** Isıtma süresi, konfor, çevrimler ve geçen yılla karşılaştırma. Kayıtlar yalnız kendi Home Assistant'ınızda durur.
+- **Gaz ve ısı karnesi:** Enerji sayfasındaki gaz kaydınızdan ya da faturalarınızdan evin ısı ihtiyacını hesaplar.
+- **Petek suyu önerisi:** Dış sıcaklığa göre kombi suyu için öneri verir, isterseniz kendisi yazar.
+- **Güvenlik:** Bağlantı şifrelidir ve yalnız eşleştirdiğiniz cihaz kabul edilir. Cihazın parolası saklanmaz.
+- **Kılavuzlar:** [Kurulum](https://github.com/trkenankement/cosa-termostat/blob/main/docs/kurulum.md) ve [kullanım](https://github.com/trkenankement/cosa-termostat/blob/main/docs/kullanim.md).

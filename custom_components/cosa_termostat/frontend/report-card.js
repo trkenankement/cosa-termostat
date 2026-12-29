@@ -1,0 +1,172 @@
+/* The home's heat report and the gas use; the method is described in docs/isi-karnesi.md. */
+import { choice, foldable, row } from './components.js';
+import { h } from './dom.js';
+import { SETTINGS } from './no-device.js';
+
+const HARDLY = 0.01; // a change of less than 1 % says nothing
+
+/** An amount of gas in the unit in which it is entered on the Energy page. */
+function amount(format, { unit, kind, per_kwh: perKwh, per_m3: perM3 }, kwh, m3) {
+  const value = kind === 'volume' && Number.isFinite(m3) && Number.isFinite(perM3) ? m3 * perM3 : kwh * perKwh;
+  return format.number(value, unit, Math.abs(value) >= 100 ? 0 : Math.abs(value) >= 1 ? 1 : 2);
+}
+
+// ---- how the home holds heat
+
+export function homeReportCard(panel) {
+  const { t: { report }, report: { answer } } = panel;
+  if (!answer?.available) return null; // the statistics above already say what is wrong
+  return h('section.surface', { id: 'home-report' },
+    h('h2', null, report.heading),
+    h('div.reportTiles', null, holding(panel, answer.cooling), warming(panel, answer.warming), loss(panel, answer)),
+    forecast(panel, answer.forecast),
+    timing(panel, answer),
+    answer.thermal?.paused && h('p.small', null, report.paused),
+    cycleHistory(panel, answer.thermal),
+    foldable(panel, 'report', report.how, h('p.small', null, report.method)));
+}
+
+const tile = (id, name, value, note) => h('div.fact', { id },
+  h('span.muted', null, name), value && h('b', null, value), h('p.small', null, note));
+
+function holding({ t: { report }, format }, { available, per_hour: perHour, outdoor, missing }) {
+  if (!available) return tile('report-holding', report.holding, '', missing ? report.holdingMissing(missing) : report.holdingUnclear);
+  return tile('report-holding', report.holding, report.perHour(format.celsius(perHour, 2)), report.holdingNote(format.celsius(outdoor, 0)));
+}
+
+function warming({ t: { report, unit }, format }, { available, minutes_per_degree: minutes, count, missing }) {
+  if (!available) return tile('report-warming', report.warming, '', report.warmingMissing(missing));
+  return tile('report-warming', report.warming, report.perDegree(minutes < 90 ? format.number(minutes, unit.minutes, 0) : format.duration(minutes * 60)), report.warmingNote(count));
+}
+
+function loss({ t: { report }, format }, { loss: { available, kwh }, gas, hot_water: hotWater }) {
+  if (!available) return tile('report-loss', report.loss, '', gas.status === 'ready' ? report.lossUncovered : report.lossNoGas);
+  return tile('report-loss', report.loss, report.perDay(amount(format, gas, kwh)), hotWater.source ? report.lossNote : report.lossWithWater);
+}
+
+function forecast({ t: { report }, format }, expected) {
+  if (!expected) return null;
+  return h('p.forecast', { id: 'report-forecast' },
+    report.forecast(format.dayTime(expected.start), format.dayTime(expected.warm, expected.start), format.celsius(expected.target)),
+    ' ', h('span.small', null, report.forecastNote));
+}
+
+// ---- gas
+
+export function gasCard(panel) {
+  const { t: { gas }, report: { answer } } = panel;
+  if (!answer?.available) return null;
+  const { periods, comparison } = answer;
+  return h('section.surface.gasCard', { id: 'gas' },
+    h('h2', null, comparison?.kind === 'time' ? gas.headingTime : gas.heading),
+    comparisonPart(panel, answer),
+    periods.length > 0 ? periodTable(panel, answer) : noGas(panel, answer.gas));
+}
+
+function comparisonPart({ t: { gas }, format }, { comparison, gas: source, hot_water: hotWater }) {
+  if (!comparison) return null;
+  if (comparison.kind === 'none') {
+    return h('p.small', null, comparison.missing_days ? gas.moreDays(comparison.missing_days) : gas.nextMonth);
+  }
+  const { total, weather, own, money, first, second } = comparison;
+  const words = comparison.kind === 'time' ? gas.time : gas.use;
+  const share = format.percent(Math.round(Math.abs(total) * 100));
+  const verdict = Math.abs(total) < HARDLY ? words.same : words[total < 0 ? 'less' : 'more'](share);
+  const hasWeather = Number.isFinite(weather);
+  const isYears = first[1].slice(0, 4) !== second[1].slice(0, 4);
+  const ownText = format.change(own)
+    + (Number.isFinite(money) && Math.abs(own) >= HARDLY ? ` · ${gas[money < 0 ? 'saved' : 'spent'](format.money(Math.abs(money), source.currency))}` : '');
+  return [
+    h('div.statVal.big', { id: 'gas-verdict' }, verdict),
+    h('p.muted', null, gas.compared(format.span(second, isYears), format.span(first, isYears))),
+    hasWeather
+      ? [row('wind', gas.weather, format.change(weather)), row('home', gas.own, ownText, gas.ownNote)]
+      : h('p.small', null, gas.noWeather),
+    hasWeather && comparison.kind === 'gas' && h('p.small', null, waterNote(gas, format, source, hotWater)),
+  ];
+}
+
+function waterNote(gas, format, source, { kwh_per_day: perDay, source: known }) {
+  return known ? gas.water[known](amount(format, source, perDay)) : gas.water.unknown;
+}
+
+function periodTable(panel, { periods, gas: source }) {
+  const { t: { gas }, format } = panel;
+  const hasCost = periods.some(period => period.cost);
+  const other = ({ m3, kwh }) => (source.kind === 'energy' || source.unit === 'kWh') ? format.number(m3, 'm³') : format.number(kwh, 'kWh', 0);
+  return foldable(panel, 'gas', gas.periods(periods.length),
+    h('table', { id: 'gas-periods' },
+      h('thead', null, h('tr', null,
+        [gas.table.period, gas.table.gas, hasCost && gas.table.cost, gas.table.outdoor].filter(Boolean).map(name => h('th', { scope: 'col' }, name)))),
+      h('tbody', null, [...periods].reverse().map(period => {
+        return h('tr', { key: period.span[0] },
+          h('th', { scope: 'row' }, format.span(period.span), h('span.small.partly', null, period.span[1].slice(0, 4))),
+          h('td', null, amount(format, source, period.kwh, period.m3), source.converted && h('span.small.partly', null, other(period)),
+            source.companion && h('span.small.partly', null, period.exact ? gas.measured : gas.estimated)),
+          hasCost && h('td', null, format.money(period.cost, source.currency)),
+          h('td', null, format.celsius(period.outdoor)));
+      }))),
+    h('p.small', null, source.companion
+      ? gas[`companion_${source.companion.status}`](source.name, source.companion.name, format.number(source.factor, 'kWh', 2))
+      : source.converted
+      ? gas.source(source.name || gas.example, format.number(source.factor, 'kWh', 2))
+      : gas.sourceOnly(source.name)));
+}
+
+function noGas({ t: { gas } }, { status }) {
+  if (status === 'off') return null;
+  return h('div.gasHint', null,
+    h('p.small', null, gas.status[status] ?? gas.status.error),
+    status !== 'error' && h('a.button', { href: status === 'no_source' || status === 'empty' ? '/config/energy' : SETTINGS },
+      status === 'no_source' || status === 'empty' ? gas.openEnergy : gas.openSettings));
+}
+
+function timing(panel, answer) {
+  const { format, t: { report, unit } } = panel;
+  const score = answer.thermal?.accuracy;
+  const plan = answer.forecast;
+  if (!score && !plan?.near) return null;
+  const minutes = seconds => format.number(seconds / 60, unit.minutes, 1);
+  const ready = panel.report.readyAfter ?? 60;
+  const time = stamp => format.dayTime(stamp);
+  const due = plan?.start + ready * 60;
+  const duration = plan?.near;
+  const complete = score?.count > 0;
+  const tested = score?.count >= 10;
+  return foldable(panel, 'timing', report.timing,
+    h('p.small', null, report.caution),
+    duration > 0 && !answer.thermal?.paused && [
+      h('label.field', null, report.ready, choice(panel, {
+        id: 'ready-after', label: report.ready,
+        value: ready,
+        options: [0, 15, 30, 45, 60, 75, 90, 105, 120, 150, 180].map(m => [m, time(plan.start + m * 60)]),
+        onchange: value => { panel.report.readyAfter = Number(value); panel.render(); },
+      })),
+      h('p.small', null, report.scenario(time(plan.start), time(due), minutes(duration))),
+      h('p.forecast', { id: 'timing-suggestion' }, report.starts(time(due - 3600), time(due - duration))),
+      duration > ready * 60 + 600 && h('p.small', null, report.lateWarning),
+    ],
+    !duration && h('p.small', null, report.waitPlan),
+    complete && h('p.small', { id: 'timing-score' }, report.errors(score.count, minutes(score.fixed), minutes(score.mae))),
+    complete && h('p.small', null, report.lateCount(score.fixed_late, score.late)),
+    score && h('p.small', null, report.missed(score.timeouts, score.interrupted)),
+    h('p.small', null, !tested ? report.waitScores :
+      score.mae < score.fixed && score.late <= score.fixed_late ? report.better : report.keep),
+  );
+}
+
+function cycleHistory(panel, data) {
+  const { format, t: { report, unit } } = panel;
+  if (!data?.runs?.length) return null;
+  return foldable(panel, 'demandRuns', report.runs,
+    h('p.small', null, report.runHint),
+    data.complete > 0 && h('p.small', null, report.shortRuns, ' · ', data.short, ' / ', data.complete, ' · ', format.share(data.short / data.complete)),
+    data.frequent && h('p.small', null, report.frequent),
+    data.runs.map(run => h('p.small', null,
+      h('b', null, format.dayTime(run.start), ' – ', format.dayTime(run.end, run.start)),
+      ' · ', run.clean ? format.number((run.end - run.start) / 60, unit.minutes, 1) : report.partialRun,
+      ' · ', run.initial_age != null && run.initial_age <= 300 ? format.celsius(run.initial) : '—',
+      ' → ', run.final_age != null && run.final_age <= 300 ? format.celsius(run.final) : '—',
+      ' · ', report.samples(run.readings),
+      ' · ', report.runTarget, ' ', format.celsius(run.target))));
+}
