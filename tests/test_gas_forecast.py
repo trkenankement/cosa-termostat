@@ -2,7 +2,7 @@
 
 from datetime import date, timedelta
 
-from custom_components.cosa_termostat.gas import Period
+from custom_components.cosa_termostat.gas import Period, periods as gas_periods
 from custom_components.cosa_termostat.gas_forecast import forecast, valid_periods
 
 START = date(2026, 12, 1)
@@ -133,3 +133,15 @@ def test_crossing_bill_not_used_as_measured_month_part():
     periods[-1] = gas(date(2026, 11, 20), TODAY, 20)
     found = forecast(daily, periods, TODAY)
     assert not found['available'] or found['measured_kwh'] is None
+
+
+def test_partial_month_cost_cannot_be_used_as_a_tariff():
+    daily, periods = calibrated()
+    meter = {date(2026, 11, i): 39 for i in range(1, 31)}
+    periods[-2] = gas_periods(meter, {min(meter): 78}, False, 10, TODAY)[0]
+    found = forecast(daily, periods, TODAY)
+    assert found['cost_reference'] == ['2026-10-01', '2026-10-31']
+    assert found['cost_per_kwh'] == 2
+    periods = [p._replace(cost=None) for p in periods[:-2]] + periods[-2:]
+    found = forecast(daily, periods, TODAY)
+    assert found['available'] and 'cost' not in found

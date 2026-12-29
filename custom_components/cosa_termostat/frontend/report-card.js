@@ -99,6 +99,10 @@ function gasProjection(panel, { gas: source, gas_forecast: estimate }) {
     estimate.available ? [
       h('div.statVal.big', { id: 'gas-projection-value' }, value(estimate.kwh)),
       h('p.small', null, words.range(value(estimate.low_kwh), value(estimate.high_kwh))),
+      h('div.dayCoverage', { 'aria-hidden': 'true' },
+        h('span', { style: 'flex:' + estimate.measured_days }),
+        h('span', { style: 'flex:' + estimate.modeled_days })),
+      h('p.small', null, words.dayLegend),
       row('info', words.recorded,
         Number.isFinite(estimate.measured_kwh) ? value(estimate.measured_kwh, estimate.measured_m3) : words.noRecorded,
         words.recordedNote(estimate.measured_days, format.fullDate(estimate.through))),
@@ -122,6 +126,7 @@ function gasProjection(panel, { gas: source, gas_forecast: estimate }) {
 }
 
 function gasSplit({ t: { gas }, format }, { periods, gas: source, hot_water: hotWater }) {
+  if (source.status !== 'ready' || source.converted === false) return null;
   const period = periods.at(-1);
   const base = hotWater?.kwh_per_day;
   if (!period || !Number.isFinite(base) || !Number.isFinite(period.days) || !(period.kwh > 0)) {
@@ -144,7 +149,7 @@ function waterNote(gas, format, source, { kwh_per_day: perDay, source: known }) 
 
 function periodTable(panel, { periods, gas: source }) {
   const { t: { gas }, format } = panel;
-  const hasCost = periods.some(period => period.cost);
+  const hasCost = periods.some(period => Number.isFinite(period.cost));
   const other = ({ m3, kwh }) => (source.kind === 'energy' || source.unit === 'kWh') ? format.number(m3, 'm³') : format.number(kwh, 'kWh', 0);
   return foldable(panel, 'gas', gas.periods(periods.length),
     h('table', { id: 'gas-periods' },
@@ -208,7 +213,8 @@ function timing(panel, answer) {
 }
 
 export function cycleHistoryCard(panel) {
-  const data = panel.report.answer?.thermal;
+  const { answer } = panel.report;
+  const data = answer?.available ? answer.thermal : null;
   const { format, t: { report, unit } } = panel;
   const runLine = run => h('p.small', null,
       h('b', null, format.dayTime(run.start), ' – ', format.dayTime(run.end, run.start)),
@@ -217,10 +223,11 @@ export function cycleHistoryCard(panel) {
       ' → ', run.final_age != null && run.final_age <= 300 ? format.celsius(run.final) : '—',
       ' · ', report.samples(run.readings),
       ' · ', report.runTarget, ' ', format.celsius(run.target));
+  const empty = answer == null ? report.readingRuns : Array.isArray(data?.runs) ? report.noRuns : report.unavailableRuns;
   const complete = (data?.runs ?? []).filter(run => run.clean).slice(0, 5);
   return h('section.surface', { id: 'demand-runs' },
     h('h2', null, report.recentRuns), h('p.small', null, report.runScope),
-    complete.length ? h('div.recentRuns', null, complete.map(runLine)) : h('p.small', null, report.noRuns),
+    complete.length ? h('div.recentRuns', null, complete.map(runLine)) : h('p.small', null, empty),
     data?.runs?.length > 0 && foldable(panel, 'demandRuns', report.runs,
       h('p.small', null, report.runHint),
       data.complete > 0 && h('p.small', null, report.shortRuns, ' · ', data.short, ' / ', data.complete, ' · ', format.share(data.short / data.complete)),

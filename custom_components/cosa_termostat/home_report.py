@@ -223,11 +223,13 @@ def _measured(daily, first: date, end: date) -> dict:
 def hot_water(gas: list[Period], measured, summer) -> tuple[float | None, str | None]:
     """(kWh a day that is not for heating, where it comes from).
 
-    Summer bills hold hot water and cooking only. Without them a line through
+    Only use summers with recorded heating inactivity. Without them a line through
     gas against cold gives it at no cold, if enough periods were recorded.
     """
     warm = []
-    for period in gas:
+    for period, data in zip(gas, measured):
+        if data['recorded'] < COVERED * period.days * 86400 or data['heat_per_day'] != 0:
+            continue
         days = [period.first + timedelta(days=i) for i in range(period.days)]
         if period.days >= 14 and sum(day.month in summer for day in days) >= 0.9 * len(days):
             warm.append(period.kwh / period.days)

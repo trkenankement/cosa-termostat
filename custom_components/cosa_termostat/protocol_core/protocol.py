@@ -24,6 +24,7 @@ MIN_TEMP = 5.0
 MAX_TEMP = 32.0
 TEMP_STEP = 0.1
 DEFAULT_DURATION = 15
+POWER_SOURCES = ('battery', 'usb', 'adapter', 'plugged', 'unplugged', 'mains', 'charging', 'discharging')
 NORMAL_MODES = ('manual', 'schedule')  # the thermostat takes settings
 ROLLBACK_MODES = (*NORMAL_MODES, 'station', 'auto')  # what the thermostat itself goes back to after ventilation
 READ_MODES = (*ROLLBACK_MODES, 'ventilation')
@@ -384,19 +385,28 @@ def ventilation_start(s: Snapshot, now: datetime, *, clock_offset: int = 0) -> C
     )
 
 
+def valid_rollback(back) -> bool:
+    """The device can choose the profile itself when resuming a program."""
+    if not isinstance(back, dict):
+        return False
+    if set(back) == {'mode'}:
+        return back['mode'] in ('schedule', 'auto')
+    return set(back) == {'mode', 'option'} and back['mode'] in ROLLBACK_MODES and back['option'] in PROFILES
+
+
 def can_stop_ventilation(s: Snapshot) -> bool:
     return (
         s.mode == 'ventilation'
         and s.rollback is not None
         and s.rollback.get('mode') in NORMAL_MODES
-        and s.rollback.get('option') in PROFILES
+        and valid_rollback(dict(s.rollback))
     )
 
 
 def ventilation_stop(s: Snapshot) -> Command:
     if s.rollback is None or not can_stop_ventilation(s):
         raise ValueError('confirmed ventilation return state required')
-    mode, option = s.rollback['mode'], s.rollback['option']
+    mode, option = s.rollback['mode'], s.rollback.get('option')
     u = {
         'mode': mode,
         'previousMode': 'ventilation',
@@ -495,9 +505,9 @@ def sensor_projection(identity: DeviceIdentity, event: Telemetry) -> dict[str, A
     # Store only bounded known enum values; do not expose arbitrary strings
     # supplied by a peer as HA sensor state/attributes.
     enums = {
-        'powerSource': ('battery', 'adapter', 'plugged', 'unplugged', 'mains', 'charging', 'discharging'),
+        'powerSource': POWER_SOURCES,
         'combiState': ('on', 'off'),
-        'pairState': ('connected', 'disconnected', 'paired', 'unpaired', 'pairing'),
+        'pairState': ('connected', 'disconnected', 'connectionLost', 'unknown', 'paired', 'unpaired', 'pairing'),
         'failState': ('true', 'false'),
     }
     for key, allowed in enums.items():

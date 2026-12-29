@@ -119,6 +119,18 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(self.c.snapshot())
         self.assertEqual(self.transport.sent, [])
 
+    async def test_mode_only_ventilation_return(self):
+        for mode in ('schedule', 'auto', 'manual'):
+            self.control(mode='ventilation', rollback={'mode': mode}, rollbackAt='2026-12-05T22:24:00.000Z')
+            snap = self.c.snapshot()
+            if mode == 'manual':
+                self.assertIsNone(snap)
+                continue
+            self.assertIsNotNone(snap)
+            self.assertEqual(p.can_stop_ventilation(snap), mode == 'schedule')
+            if mode == 'schedule':
+                self.assertNotIn('option', p.ventilation_stop(snap).updates())
+
     async def test_snapshot_reuse_invalidation_and_freshness(self):
         before = self.c.snapshot()
         self.assertIsNotNone(before)

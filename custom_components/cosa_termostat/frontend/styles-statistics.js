@@ -20,6 +20,7 @@ export const STATISTICS = `
 .temperatureHistory { width: 100%; min-width: 0; }
 .temperaturePlot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2); align-items: stretch; }
 .temperaturePlot svg { width: 100%; max-height: 180px; }
+.temperatureDates { grid-column: 2; display: flex; justify-content: space-between; }
 .temperatureAxis { display: flex; flex-direction: column; justify-content: space-between; }
 .roomTrace, .targetTrace { stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .roomTrace { stroke: var(--text); fill: var(--text); }
@@ -28,7 +29,14 @@ export const STATISTICS = `
 .targetLabel { color: var(--text); }
 .flowGuidance { margin-block: var(--space-3); padding: var(--space-3); border: var(--line); border-radius: var(--round-small); }
 .gasSplit, .gasProjection { margin-block: var(--space-3); }
-.gasProjection { padding-block-start: var(--space-3); border-top: var(--line); }
+.gasProjection { padding: var(--space-3); background: var(--tint); border-radius: var(--round-small); }
+.dayCoverage { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin-block: var(--space-3); }
+.dayCoverage span:first-child { background: var(--main); }
+.dayCoverage span:last-child { background: repeating-linear-gradient(120deg, var(--main) 0 2px, transparent 2px 5px); }
+.statSummaryTile:first-child { border-inline-start: 4px solid var(--heat); }
+.recentRuns p + p { border-top: var(--line); padding-block-start: var(--space-2); }
+.roomLabel::before, .targetLabel::before { content: ''; display: inline-block; width: 18px; vertical-align: middle; margin-inline-end: 5px; border-block-start: 2px solid var(--text); }
+.targetLabel::before { border-block-start: 2px dashed var(--heat); }
 .statHero { display: grid; gap: var(--space-2); justify-items: start; }
 .statHero h2 { margin: 0; }
 .verdict { font-size: var(--font-title); font-weight: 500; }

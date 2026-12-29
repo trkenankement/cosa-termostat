@@ -337,6 +337,9 @@ class TestProtocol(unittest.TestCase):
         # The receiver ignores childLock as a write; P04 on the thermostat sets it.
         self.assertFalse(hasattr(p, 'child_lock_command'))
 
+    def test_usb_power_is_not_a_battery_percentage(self):
+        self.assertEqual(p.sensor_projection(ID, ev(receiver(powerSource='usb'))), {'powerSource': 'usb'})
+
     def test_battery_unknown(self):
         d = receiver(
             temperature=23.8, humidity=54.4, powerSource='battery', batteryChargeRatio=None, batteryVoltage=None

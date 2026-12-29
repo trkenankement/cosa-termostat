@@ -94,6 +94,22 @@ class FinishedVentilationTests(unittest.TestCase):
         self.assertFalse(endpoint['rollback'])
         self.assertIsNone(endpoint['rollbackAt'])
 
+    def test_elapsed_turbo_is_never_replayed_without_its_timer(self):
+        _, auto, _ = build()
+        auto.state.endpoint.update(mode='turbo', rollbackAt='2020-01-01T00:00:00Z', option='home')
+        for back, mode in [
+            ({'mode': 'manual', 'option': 'sleep'}, 'manual'),
+            ({'mode': 'schedule'}, 'schedule'),
+            ({}, None),
+        ]:
+            auto.state.endpoint['rollback'] = back
+            endpoint = json.loads(auto.config())['endpoint']
+            self.assertEqual(endpoint.get('mode'), mode)
+            self.assertNotIn('targetTemperature', endpoint)
+            self.assertEqual(endpoint.get('option'), 'sleep' if mode == 'manual' else None)
+            self.assertIsNone(endpoint['rollbackAt'])
+            self.assertFalse(endpoint['rollback'])
+
     def test_running_ventilation_is_kept(self):
         endpoint = self.endpoint_after('2999-01-01T00:00:00Z')
         self.assertEqual(endpoint['mode'], 'ventilation')

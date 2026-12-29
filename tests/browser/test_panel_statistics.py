@@ -106,7 +106,9 @@ def test_a_year_is_shown_by_month(open_panel):
 def test_the_daily_mean_stands_first_and_the_sum_below(open_panel):
     page = statistics(open_panel, THREE_DAYS)
     expect(page.locator('.statHero .big')).to_have_text('5 sa 0 dk')
-    expect(page.locator('.statHero')).to_contain_text('günde ortalama · toplam 15 sa 0 dk')
+    expect(page.locator('.statSummaryTile').first).to_contain_text('Toplam ısı talebi süresi')
+    expect(page.locator('.statHero h2')).to_have_text('Günlük ortalama ısı talebi süresi')
+    expect(page.locator('.statHero')).to_contain_text('Toplam 15 sa 0 dk')
 
 
 @pytest.mark.parametrize(
@@ -301,7 +303,7 @@ def test_one_chosen_day_has_no_daily_mean(open_panel, day, asked):
     tab(page, 'statistics')
     choose_dates(page, day, day)
     assert page.evaluate("sent('statistics').at(-1).days") == asked
-    expect(page.locator('.statHero')).not_to_contain_text('günde ortalama')
+    expect(page.locator('.statHero h2')).to_have_text('Isı talebi süresi')
     expect(page.locator('.statHero .big')).to_have_text('15 sa 0 dk')
 
 
@@ -483,6 +485,7 @@ def test_design_a_numeric_savings_and_temperature_gap(open_panel, size):
         size,
     )
     expect(page.locator('.statSummaryTile')).to_have_count(4)
+    expect(page.locator('.temperatureDates span')).to_have_count(2)
     expect(page.locator('.temperatureHistory circle.roomTrace')).to_have_count(3)
     expect(page.locator('.temperatureHistory line.roomTrace')).to_have_count(1)
     estimate = page.locator('#stats-efficiency')

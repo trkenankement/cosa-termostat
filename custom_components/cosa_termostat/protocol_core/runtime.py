@@ -283,12 +283,7 @@ class LiveState:
         if not {'rollback', 'rollbackAt', 'openWindowEnable', 'openWindowDuration', 'openWindowState'} <= s.keys():
             return None
         rollback, at = s['rollback'], s['rollbackAt']
-        if rollback not in (None, {}) and (
-            not isinstance(rollback, dict)
-            or set(rollback) != {'mode', 'option'}
-            or rollback.get('mode') not in p.ROLLBACK_MODES
-            or rollback.get('option') not in p.PROFILES
-        ):
+        if rollback not in (None, {}) and not p.valid_rollback(rollback):
             return None
         if at not in (None, ''):
             try:

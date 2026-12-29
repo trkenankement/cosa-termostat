@@ -49,6 +49,12 @@ def panel_view(runtime):
     view['status'] = {
         k: diagnostics.get(k) is True for k in ('initialized', 'connected', 'live_ready', 'pending_write')
     }
+    if view['status']['connected'] and not view['status']['live_ready']:
+        pair = controller.live.health.get('pairState')
+        if pair in ('connectionLost', 'disconnected'):
+            view['pair_problem'] = 'lost'
+        elif pair in ('unknown', 'unpaired'):
+            view['pair_problem'] = 'unpaired'
     view['room'] = {} if runtime.closed else _room_readings(controller)
     snap = runtime.snapshot()
     if snap is None or not view.get('available'):
@@ -67,7 +73,7 @@ def panel_view(runtime):
     for key, lo, hi in (('temperature', -30, 60), ('humidity', 0, 100), ('rssi', -150, 0)):
         if not p.number(sensors[key], lo, hi):
             sensors[key] = None
-    if sensors['powerSource'] not in ('battery', 'adapter', 'plugged', 'unplugged', 'mains', 'charging', 'discharging'):
+    if sensors['powerSource'] not in p.POWER_SOURCES:
         sensors['powerSource'] = None
     view['pid'] = _pid_window(runtime)
     view['control'] = {

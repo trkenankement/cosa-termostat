@@ -88,6 +88,23 @@ class GasPeriodTests(unittest.TestCase):
             (first + timedelta(days=9), first + timedelta(days=11), 7.0, 10.0),
         ])  # fmt: skip
 
+    def test_infrequent_use_with_measured_zeroes_is_a_meter(self):
+        days = {date(2026, 12, i): 10 if i in (1, 8) else 0 for i in range(1, 15)}
+        expected = gas.Period(date(2026, 12, 1), date(2026, 12, 15), 20, 200, None)
+        self.assertEqual(self.periods(days), [expected])
+        companion = {day: value * 10 for day, value in days.items()}
+        paired = gas.paired_periods(days, {}, True, 10, self.today, companion=companion)
+        self.assertEqual(paired, [expected._replace(exact=True)])
+
+    def test_meter_cost_requires_every_day_and_resets_at_month_boundary(self):
+        first = date(2026, 11, 29)
+        days = {first + timedelta(days=i): 1 for i in range(4)}
+        for damaged in (None, float('nan'), float('inf'), False):
+            costs = dict.fromkeys(days, 0)
+            costs[first] = 5
+            costs[date(2026, 11, 30)] = damaged
+            self.assertEqual([p.cost for p in self.periods(days, costs=costs)], [None, 0])
+
     def test_partial_meter_day_excluded_from_both_totals(self):
         daily = {self.today - timedelta(days=i): 10 for i in range(35)}
         period = self.periods(daily, volume=False, costs=daily)[-1]
@@ -241,6 +258,7 @@ class WeatherTests(unittest.TestCase):
         need = [18.2 - first, (18.2 - second) * change]
         stats = recorded(60, lambda day: first if day < 30 else second, lambda day: 100 * need[day >= 30])
         begin = START.date()
+        stats.hours.update(recorded(31, 25, 0, start=datetime(2026, 7, 1, tzinfo=UTC)).hours)
         summer = gas.Period(date(2026, 7, 1), date(2026, 8, 1), 15.5, 155.0, None)
         bills = [summer] + [
             gas.Period(begin + timedelta(days=30 * i), begin + timedelta(days=30 * (i + 1)), kwh / 10, kwh, kwh * 1.5)
@@ -250,6 +268,14 @@ class WeatherTests(unittest.TestCase):
 
     def report(self, stats, bills=()):
         return hr.report(stats, 'UTC', (START + timedelta(days=60)).timestamp(), bills)
+
+    def test_summer_baseline_needs_recorded_absence_of_heating(self):
+        start = datetime(2026, 7, 1, tzinfo=UTC)
+        summer = gas.Period(start.date(), date(2026, 8, 1), 15.5, 155.0, None)
+        for days, heat in ((0, 0), (24, 0), (31, 1)):
+            stats = recorded(days, 25, heat, start=start)
+            result = hr.report(stats, 'UTC', START.timestamp(), [summer])
+            self.assertEqual(result['hot_water'], {'kwh_per_day': None, 'source': None})
 
     def test_loss_and_hot_water_of_a_known_home(self):
         result = self.report(*self.home(8.2, 3.2))

@@ -1,5 +1,5 @@
 /* Statistics: how long the boiler was asked to heat, comfort, and an estimate of the savings. */
-import { columnChart, columnTable, columnsOf } from './chart.js';
+import { columnChart, columnName, columnTable, columnsOf } from './chart.js';
 import { choice, foldable, noticeBox, row } from './components.js';
 import { h } from './dom.js';
 import { efficiencyCard } from './efficiency-card.js';
@@ -133,7 +133,7 @@ function results(panel, answer) {
 function summaryTiles({ t: { statistics }, format }, answer) {
   const tile = (name, value) => h('div.surface.statSummaryTile', null, h('span.muted', null, name), h('b.statVal', null, value));
   return h('div.statSummary', null,
-    tile(statistics.demand, format.duration(answer.heat)),
+    tile(statistics.demandTotal, format.duration(answer.heat)),
     tile(statistics.startsSummary, format.number(answer.starts, '', 0)),
     tile(statistics.comfort, isEnough(answer.eligible) ? format.share(answer.comfort) : statistics.notRecorded),
     tile(statistics.meanRoom, format.celsius(answer.room) + ' / ' + format.celsius(answer.target)));
@@ -157,7 +157,7 @@ function demandCard(panel, answer) {
     panel.render();
   };
   return h('section.surface.statHero', null,
-    h('h2', null, statistics.demand),
+    h('h2', null, perDay ? statistics.demandDaily : statistics.demand),
     h('div.statVal.big', null, format.duration(perDay ? (answer.heat / answer.valid) * DAY : answer.heat)),
     perDay && h('p.muted', null, statistics.perDay(format.duration(answer.heat))),
     isEnough(answer.valid)
@@ -189,13 +189,16 @@ function temperatureHistory({ t: { statistics }, format }, columns) {
     i > 0 && present(columns[i - 1], key) && h('line', { class: lineClass, x1: x(i - 1), y1: y(columns[i - 1][key]), x2: x(i), y2: y(part[key]) }),
     h('circle', { class: lineClass, cx: x(i), cy: y(part[key]), r: 1.5 }),
   ]);
+  const stamp = ({ label }) => label.includes(':') ? label : columnName(format, label, true, true);
   return h('div.temperatureHistory', null,
     h('h3', null, statistics.temperatureHistory),
     h('p.small', null, statistics.temperatureHistoryNote),
     h('div.temperaturePlot', null,
       h('div.temperatureAxis.small', null, h('span', null, format.celsius(hi, 0)), h('span', null, format.celsius(lo, 0))),
-      h('svg', { viewBox: '0 0 300 110', role: 'img', 'aria-label': statistics.temperatureHistory },
-        series('room', 'roomTrace'), series('target', 'targetTrace'))),
+      h('svg', { viewBox: '0 0 300 110', preserveAspectRatio: 'none', role: 'img', 'aria-label': statistics.temperatureHistory },
+        series('room', 'roomTrace'), series('target', 'targetTrace')),
+      h('div.temperatureDates.small', null, h('span', null, stamp(columns[0])),
+        columns.length > 1 && h('span', null, stamp(columns.at(-1))))),
     h('p.small', null, h('span.roomLabel', null, statistics.roomTrace), ' · ', h('span.targetLabel', null, statistics.targetTrace)));
 }
 

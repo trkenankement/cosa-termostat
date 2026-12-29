@@ -412,6 +412,7 @@
       "power_source": {
         "name": "Power source",
         "state": {
+          "usb": "Powered by USB",
           "battery": "Running on battery",
           "adapter": "Adapter connected",
           "plugged": "Adapter connected",

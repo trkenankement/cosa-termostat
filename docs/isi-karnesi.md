@@ -27,7 +27,7 @@ Faturanızı ya da sayacınızı Home Assistant'ta **Ayarlar → Panolar → Ene
 - Sayaçta tüketim ve bedel yalnız tamamlanmış günlerden toplanır.
 - Tutar başka bir güne yazılmışsa en çok 10 gün uzaktaki faturaya eklenir.
 
-Her gün artan bir sayaçta dönemler takvim aylarıdır.
+Günlük sayaç kayıtları takvim aylarına göre gruplanır. Tüketimin sıfır olduğu kayıtlı günler sayaç sıklığına dahildir. Kaydı olmayan günler dönemi böler.
 
 ## Isıyı tutma
 
@@ -64,7 +64,7 @@ Isıtma yapılmayan günlerin (ısı talebi sürenin %1'inden az) ihtiyacı sıf
 
 **Sıcak su ve ocak payı** sırayla şuradan bulunur:
 
-1. Haziran-Eylül faturalarının ortancası (güney yarım kürede Aralık-Mart).
+1. Haziran-Eylül aylarına (güney yarım kürede Aralık-Mart) en az %90 oranında denk gelen, en az 14 günlük dönemlerin günlük tüketim ortancası alınır. Dönemin en az %80’inde termostat kaydı olmalı ve kayıtlarda hiç ısı talebi görülmemelidir.
 2. En az 4 kayıtlı dönem varsa gaz ile soğuk arasındaki doğrunun, soğuk sıfırken gösterdiği değer.
 3. İkisi de yoksa sıcak su payı bilinmez. Soğuğun bedeli ve hava etkisi hesaplanmaz, yalnız toplam günlük tüketim farkı gösterilir.
 
@@ -110,7 +110,7 @@ Cihaz sayfasında **Öğrenmeyi duraklat** anahtarını açın. Ek ısı kaynağ
 - **Ölçülmüş tüketim:** Takvim ayına bütünüyle giren tamamlanmış ve çakışmayan gaz dönemlerinin toplamı doğrudan kullanılır; ay sınırından geçen fatura oransal biçimde bölünmez. Yeterli mevcut ay gazı varsa modelin kalan tahmini mevcut tüketimle kalibre edilir; %50'den büyük uyumsuzlukta model gösterilmez. Kayıtlı kısım ile modellenen gün sayısı ayrıdır.
 - **Mevsimsel alternatif:** Model kalibre edilemezse önce önceki yılın aynı ayının, sonra önceki ayın eksiksiz takvim dönemine bakılır. Mevcut hava koşullarıyla ölçülmüş karşılaştırma (en az %80 kayıt, fark en fazla 24 K·saat/gün ya da büyük değerin %25'i) yapılır. Karşılaştırılabilir bir dönem bulunmazsa sayı verilmez.
 - **Tahmin aralığı:** Model hatası ve son 7 gün içindeki ısı ihtiyacı değişiminden oluşan senaryo aralığıdır; mevsimsel alternatifte modellenen kısım için ±%30 senaryo gösterilir. İstatistiksel güven aralığı değildir. Gelecekteki hava bilinmez, son haftanın gözlenmiş koşulları varsayılır; değişen hava, kullanım, kombi ayarı ve binanın durumu sonucu etkiler.
-- **Maliyet:** En son 90 gün içinde tamamlanmış fiyat kaydı olan geçmiş dönemin toplam maliyeti/kWh oranı kullanılır. Bu, gerçekleşmiş ortalama birim maliyettir, resmi güncel tarife değildir. Tarife, sabit bedeller, vergiler ve fatura kesim günü değişirse gerçek harcama farklılaşır. Yakın dönem maliyet kaydı yoksa para tahmini yapılmaz.
+- **Maliyet:** En son 90 gün içinde tamamlanmış fiyat kaydı olan geçmiş dönemin toplam maliyeti/kWh oranı kullanılır. Bu, gerçekleşmiş ortalama birim maliyettir, resmi güncel tarife değildir. Tarife, sabit bedeller, vergiler ve fatura kesim günü değişirse gerçek harcama farklılaşır. Günlük sayaçta dönemin her günü için geçerli maliyet kaydı gerekir. Eksik tutarlar sıfır sayılmaz. Yakın dönem maliyet kaydı yoksa para tahmini yapılmaz.
 
 Tüm hesaplar yereldir; yeni dış servis, hava tahmini, kayıt dosyası, sensör veya termostat komutu oluşturulmaz. Gaz tahmininin ısıtma ve sıcak su/ocak payları ayrı model tahminleridir, sayaç ölçümü değildir.
 

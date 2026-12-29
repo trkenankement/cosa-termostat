@@ -34,9 +34,15 @@ class Period(NamedTuple):
 
 
 def is_billed(days) -> bool:
-    """Whether ``days`` (sorted, with gas) are single entries, one for each bill."""
+    """Whether ``days`` (sorted, including observed zeroes) are single entries, one for each bill."""
     gaps = [(b - a).days for a, b in zip(days, days[1:])]
     return not gaps or median(gaps) >= BILL_GAP
+
+
+def _billed(values, today):
+    # Today's unfinished meter reading must not change an established cadence.
+    closed = sorted(day for day in values if day < today)
+    return is_billed(closed if len(closed) >= 2 else sorted(values))
 
 
 def _month_after(day: date) -> date:
@@ -69,36 +75,20 @@ def bill_spans(days, dates='auto') -> list[tuple[date, date]]:
 
 def periods(daily, costs, is_volume: bool, factor: float, today: date, dates='auto') -> list[Period]:
     """``daily``: {day: gas in m³ or kWh}, ``costs``: {day: money}; both hold what was added on that day."""
-    daily = _valid_days(daily)
-    used = {day: amount for day, amount in sorted(daily.items()) if amount > 0}
-    if not used:
-        return []
-
-    def period(first, end, amount, cost):
-        m3, kwh = (amount, amount * factor) if is_volume else (amount / factor, amount)
-        return Period(first, end, m3, kwh, cost if cost else None)
-
-    days = list(used)
-    if is_billed(days):
-        # The cost may have been entered on another day than the gas.
-        paid = dict.fromkeys(days, 0.0)
-        for day, cost in costs.items():
-            nearest = min(days, key=lambda known: abs((known - day).days))
-            if abs((nearest - day).days) <= 10:
-                paid[nearest] += cost
-        spans = bill_spans(days, dates)
-        return [period(*span, used[day], paid[day]) for span, day in zip(spans, days) if span[1] <= today]
+    daily = _valid_days(daily, today)
+    if _billed(daily, today):
+        return _paired_bills(daily, {}, costs, is_volume, factor, today, dates)
     # An unobserved day is not zero consumption. Use the same contiguous
     # calendar-month spans as the two-unit meter path, keeping observed zeroes.
     return _paired_daily(daily, {}, costs, is_volume, factor, today)
 
 
-def _valid_days(daily) -> dict[date, float]:
+def _valid_days(daily, today) -> dict[date, float]:
     """Keep observed zeroes (coverage), but not a missing or damaged reading."""
     return {
         day: amount
         for day, amount in daily.items()
-        if type(amount) in (float, int) and math.isfinite(amount) and amount >= 0
+        if day <= today and type(amount) in (float, int) and math.isfinite(amount) and amount >= 0
     }
 
 
@@ -128,7 +118,7 @@ def _paired_bills(primary, companion, costs, is_volume, factor, today, dates):
             combined.append(((start, end), day, 0.0, value))
     paid = dict.fromkeys((row[1] for row in combined), 0.0)
     for day, cost in costs.items():
-        if paid:
+        if paid and day <= today and type(cost) in (float, int) and math.isfinite(cost):
             nearest = min(paid, key=lambda known: abs((known - day).days))
             if abs((nearest - day).days) <= 10:
                 paid[nearest] += cost
@@ -144,11 +134,11 @@ def _paired_daily(primary, companion, costs, is_volume, factor, today):
     result = []
     start = end = None
     m3 = kwh = cost = 0.0
-    exact = True
+    exact = cost_complete = True
 
     def finish():
         if start is not None and end is not None and m3 > 0 and kwh > 0:
-            result.append(Period(start, end, m3, kwh, cost or None, exact))
+            result.append(Period(start, end, m3, kwh, cost if cost_complete else None, exact))
 
     for day in sorted(primary.keys() | companion.keys()):
         if day >= today:
@@ -157,13 +147,18 @@ def _paired_daily(primary, companion, costs, is_volume, factor, today):
             finish()
             start = day
             m3 = kwh = cost = 0.0
-            exact = True
+            exact = cost_complete = True
         end = day + timedelta(days=1)
         amount, other = primary.get(day, 0.0), companion.get(day, 0.0)
         volume, energy, measured = _both(amount, other, is_volume, factor)
         m3 += volume
         kwh += energy
-        cost += costs.get(day, 0.0)
+        # Never divide a partial cost by the full period's consumption.
+        price = costs.get(day)
+        if type(price) in (float, int) and math.isfinite(price):
+            cost += price
+        else:
+            cost_complete = False
         # Both zero readings are a covered day, never inferred gas.
         exact &= measured or (amount == other == 0 and day in primary and day in companion)
     finish()
@@ -179,15 +174,13 @@ def paired_periods(
     aligned on identical period bounds. Mixing these cadences could count the
     same gas twice, so in that case the Energy source alone is used.
     """
-    primary, other = _valid_days(daily), _valid_days(companion)
-    primary_used = sorted(day for day, amount in primary.items() if amount > 0 and day < today)
-    other_used = sorted(day for day, amount in other.items() if amount > 0 and day < today)
-    if not other_used:
+    primary, other = _valid_days(daily, today), _valid_days(companion, today)
+    if not any(other.values()):
         return periods(primary, costs, is_volume, factor, today, dates)
-    if not primary_used:
+    if not any(primary.values()):
         return periods(other, costs, not is_volume, factor, today, dates)
-    billed = is_billed(primary_used)
-    if billed != is_billed(other_used):
+    billed = _billed(primary, today)
+    if billed != _billed(other, today):
         return periods(primary, costs, is_volume, factor, today, dates)
     if billed:
         return _paired_bills(primary, other, costs, is_volume, factor, today, dates)

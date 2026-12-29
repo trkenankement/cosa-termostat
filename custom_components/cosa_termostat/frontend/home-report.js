@@ -41,7 +41,7 @@ export class HomeReport {
     if (this.#request !== request) return; // another device or user meanwhile
     this.#request = null;
     this.#readAt = Date.now();
-    this.answer = answer?.available || !this.answer?.available ? answer : { ...this.answer, forecast: null };
+    this.answer = answer ?? { available: false };
     if (panel.isConnected && panel.tab === 'statistics') panel.render();
   }
 }

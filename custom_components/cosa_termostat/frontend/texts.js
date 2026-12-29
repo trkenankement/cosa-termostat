@@ -291,6 +291,9 @@ const TABLE = {
   // In place of the controls while the state of the thermostat is unknown.
   noDevice: {
     noData: ['Termostat bağlandı, bilgileri bekleniyor', 'The thermostat is connected, waiting for its data'],
+    pairLost: ['Termostat ile kontrol ünitesi arasındaki bağlantı kesildi', 'The thermostat lost contact with the control unit'],
+    pairMissing: ['Kontrol ünitesi eşli bir termostat bildirmiyor', 'The control unit reports no paired thermostat'],
+    pairHelp: ['İki cihazın da gücünü kontrol edin. Kontrol ünitesini metal yüzeylerden uzaklaştırıp yeniden deneyin.', 'Check power to both devices. Move the control unit away from metal surfaces and try again.'],
     noDataNote: [
       'Birkaç dakika sürerse termostatın pilini kontrol edin.',
       'If this takes more than a few minutes, check the battery of the thermostat.',
@@ -545,13 +548,15 @@ const TABLE = {
       'Bu dönemde oran hesaplamaya yetecek kayıt yok.',
       'This period has too few records for shares.',
     ],
-    demand: ['Isıtma süresi', 'Heating time'],
+    demand: ['Isı talebi süresi', 'Heating demand duration'],
+    demandTotal: ['Toplam ısı talebi süresi', 'Total heating demand duration'],
+    demandDaily: ['Günlük ortalama ısı talebi süresi', 'Average daily heating demand duration'],
     temperatureHistory: ['Oda ve hedef sıcaklığı', 'Room and target temperature'],
     temperatureHistoryNote: ['Üstteki ısıtma sütunlarıyla aynı dönemlerin kayıtlı ortalamaları; kesin açılış/kapanış anları değildir. Ayrıntılar tabloda.', 'Recorded means for the periods in the heating columns above; not exact on/off times. Details in the table.'],
     roomTrace: ['Oda (düz çizgi)', 'Room (solid line)'],
     targetTrace: ['Hedef (kesikli çizgi)', 'Target (dashed line)'],
     startsSummary: ['Isı talebi başlangıcı', 'Heat demand starts'],
-    perDay: [total => `günde ortalama · toplam ${total}`, total => `a day on average · ${total} in total`],
+    perDay: [total => `Toplam ${total}`, total => `${total} in total`],
     demandShare: [
       (share, starts) => `Sürenin ${share} kadarı · ${starts} kez ısı talebi başladı`,
       (share, starts) => `${share} of the time · started ${starts} times`,
@@ -719,6 +724,8 @@ const TABLE = {
   report: {
     recentRuns: ['Son 5 tamamlanan ısıtma çevrimi', 'Last 5 completed heating cycles'],
     runScope: ['Tüm kayıtlardaki son çevrimler; seçili dönemle sınırlı değildir. Eksik ölçüm: -', 'Most recent cycles across records, not limited to the selected period. Missing readings: -'],
+    readingRuns: ['Çevrim kayıtları yükleniyor…', 'Loading cycle records…'],
+    unavailableRuns: ['Çevrim kayıtları okunamadı. Yenilemeyi deneyin.', 'Cycle records unavailable. Try refreshing.'],
     noRuns: ['Henüz tamamlanmış çevrim kaydı yok.', 'No completed cycles recorded yet.'],
     paused: ['Öğrenme duraklatıldı. Isıtma ve süre kaydı devam ediyor.', 'Learning paused. Heating and time records continue.'],
     timing: ['Ön ısıtma sürelerini karşılaştır', 'Compare warm-up times'],
@@ -814,11 +821,12 @@ const TABLE = {
       recorded: ['Bu ay kayıtlı tüketim', 'Recorded consumption this month'],
       noRecorded: ['Fatura/sayaç kaydı yok', 'No bill/meter records'],
       recordedNote: [(days, through) => `${through} tarihine kadar ${days} kayıtlı gün; bugün hariç.`, (days, through) => `${days} recorded days through ${through}, excluding today.`],
-      modeled: ['Modelle hesaplanan günler', 'Modelled days'],
+      dayLegend: ['Düz alan kayıtlı günleri, taralı alan tahmin edilen günleri gösterir.', 'Solid shows recorded days, stripes show estimated days.'],
+      modeled: ['Tahmin edilen gün sayısı', 'Modelled days'],
       days: [days => `${days} gün`, days => `${days} days`],
       cost: ['Ay sonu tahmini harcama', 'Estimated month-end spending'],
       costBasis: [(rate, span) => `${span} döneminde gerçekleşen birim maliyet: ${rate}. Güncel tarife veya kesin fatura değildir.`, (rate, span) => `Recorded effective unit cost for ${span}: ${rate}. Not a current tariff or exact bill.`],
-      noCost: ['Yakın dönem maliyet kaydı yok; TL tahmini gösterilemiyor.', 'No recent cost records; currency estimate unavailable.'],
+      noCost: ['Son 90 günde tam maliyet kaydı bulunamadı. Yalnızca tüketim tahmini gösteriliyor.', 'No complete cost records in the last 90 days. Only consumption is estimated.'],
       method: ['Tahmin nasıl hesaplandı?', 'How was the estimate calculated?'],
       regression: [
         (count, r2, base, slope, weather, factor) => `${count} ayrı tamamlanmış tüketim dönemindeki gaz ve derece-saat ilişkisi (R² ${r2}). Günlük sabit tüketim ${base}; ısı ihtiyacı katsayısı ${slope}; son 7 gün ortanca ısı ihtiyacı ${weather}; mevcut tüketim düzeltme katsayısı ${factor}.`,
@@ -840,7 +848,7 @@ const TABLE = {
     splitHeading: ['Isınma gazı / sıcak su ve ocak', 'Heating gas / hot water and cooking'],
     splitHeating: ['Isınma gazı (tahmini)', 'Heating gas (estimated)'],
     splitWater: ['Sıcak su ve ocak (tahmini)', 'Hot water and cooking (estimated)'],
-    splitUnavailable: ['Isınma ve sıcak su/ocak payını ayırmak için yeterli fatura verisi yok.', 'Insufficient bill data to separate heating from hot water and cooking.'],
+    splitUnavailable: ['Isınma ile sıcak su ve ocak kullanımını ayırmak için yeterli kayıt yok.', 'Insufficient records to separate heating from hot water and cooking.'],
     splitNote: ['Bileşenler ayrı sayaçla ölçülmedi; toplam gazla sınırlı tahmindir.', 'Components are not separately metered; estimates are capped at total gas.'],
     heading: ['Gaz ve faturalar', 'Gas and bills'],
     headingTime: ['Önceki döneme göre ısıtma', 'Heating compared with before'],
@@ -865,11 +873,11 @@ const TABLE = {
       'Insufficient outdoor or heating data to isolate the effect of weather.',
     ],
     water: {
-      summer: [use => `Sıcak su ve ocak: günde ${use} (yaz faturalarından).`, use => `Hot water and cooking: ${use} a day (from the summer bills).`],
+      summer: [use => `Sıcak su ve ocak: günde ${use} (ısı talebi görülmeyen yaz dönemlerinden).`, use => `Hot water and cooking: ${use} a day (from summer periods without recorded heating).`],
       fit: [use => `Sıcak su ve ocak: günde yaklaşık ${use} (faturalardan tahmin).`, use => `Hot water and cooking: about ${use} a day (estimated from the bills).`],
       unknown: [
-        'Tahmini: yaz faturası olmadığı için sıcak su ve ocak payı ayrılamadı.',
-        'Estimate: without a summer bill, hot water and cooking could not be separated.',
+        'Sıcak su ve ocak payını ayırmak için yeterli kayıt yok.',
+        'Insufficient records to separate hot water and cooking.',
       ],
     },
     moreDays: [
@@ -959,6 +967,7 @@ const TABLE = {
     disconnected: ['Bağlı değil', 'Disconnected'],
     power: ['Güç kaynağı', 'Power source'],
     powerSource: {
+      usb: ['USB ile çalışıyor', 'Powered by USB'],
       battery: ['Pille çalışıyor', 'Running on battery'],
       adapter: ['Adaptöre bağlı', 'Adapter connected'],
       plugged: ['Adaptöre bağlı', 'Adapter connected'],

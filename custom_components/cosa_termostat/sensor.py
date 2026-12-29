@@ -53,7 +53,7 @@ SUMMARY_KEYS = ('heating_today', 'heating_month', 'room_mean_24h', 'heating_star
 
 ENUMS = {
     'mode': p.READ_MODES,
-    'powerSource': ('battery', 'adapter', 'plugged', 'unplugged', 'mains', 'charging', 'discharging'),
+    'powerSource': p.POWER_SOURCES,
 }
 
 

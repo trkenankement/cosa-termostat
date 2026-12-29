@@ -122,6 +122,7 @@ def test_any_other_unit_is_shown_as_it_is_entered(open_panel):
     page.locator('#gas summary').click()
     expect(page.locator('#gas-periods tbody td').first).to_have_text('843 birim')
     expect(page.locator('#gas')).not_to_contain_text('m³')
+    expect(page.locator('#gas-split')).to_have_count(0)
 
 
 def test_missing_records_are_said_in_place_of_numbers(open_panel):
@@ -150,6 +151,7 @@ def test_statistics_stay_when_the_report_fails(open_panel):
     page.locator('.statHero').wait_for()
     page.wait_for_function("sent('home_report').length===1 && !ui().stats.isReading")
     expect(page.locator('#home-report')).to_have_count(0)
+    expect(page.locator('#demand-runs')).to_contain_text('Çevrim kayıtları okunamadı')
     page.evaluate(f'report={json.dumps(REPORT)}')
     page.locator('#refresh').click()
     expect(page.locator('#home-report')).to_be_visible()
@@ -467,7 +469,7 @@ def test_recent_cycles_and_gas_split_are_visible_on_both_sizes(open_panel, optio
 
 def test_gas_split_missing_baseline_is_not_reported_as_zero(open_panel):
     page = open_report(open_panel, hot_water={'source': None, 'kwh_per_day': None})
-    expect(page.locator('#gas-split')).to_contain_text('yeterli fatura verisi yok')
+    expect(page.locator('#gas-split')).to_contain_text('yeterli kayıt yok')
 
 
 @pytest.mark.parametrize('options', [panel_page.DESKTOP, panel_page.PHONE])
@@ -501,6 +503,7 @@ def test_projected_month_shows_measured_and_modelled_and_cost(open_panel, option
     expect(projection).to_contain_text('78,7 m³')
     expect(projection).to_contain_text('35,5 m³')
     expect(projection).to_contain_text('17 gün')
+    expect(projection.locator('.dayCoverage span')).to_have_count(2)
     expect(projection).to_contain_text('kesin fatura değildir')
     projection.locator('summary').click()
     expect(projection).to_contain_text('4 ayrı tamamlanmış tüketim')

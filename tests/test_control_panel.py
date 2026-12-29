@@ -53,6 +53,21 @@ class PanelTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('endpoint', json.dumps(v))
         self.assertNotIn(self.peer.identity.endpoint, json.dumps(v))
 
+    def test_power_and_pair_status_are_allowlisted(self):
+        self.c.live.sensors['powerSource'] = 'usb'
+        self.assertEqual(panel_view(self.runtime)['control']['powerSource'], 'usb')
+        for state, issue in [
+            ('disconnected', 'lost'),
+            ('connectionLost', 'lost'),
+            ('unknown', 'unpaired'),
+            ('raw', None),
+        ]:
+            self.peer._emit(
+                {'endpoint': self.peer.identity.endpoint, 'device': self.peer.identity.receiver, 'pairState': state}
+            )
+            view = panel_view(self.runtime)
+            self.assertEqual(view.get('pair_problem'), issue)
+
     def test_bad_sensor_fields_not_exposed(self):
         self.c.live.sensors.update(
             {'temperature': 'secret', 'humidity': True, 'rssi': -999, 'powerSource': 'secret', 'raw': 'secret'}
