@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 
 from .efficiency import ASSUMED_GAINS, heated_days
 from .gas import Period
+from .gas_forecast import forecast as gas_forecast, valid_periods
 from .statistics import OUTDOOR, LocalStatistics, WARM_AT, numeric
 
 RECENT = 90 * 86400  # s; a home changes: new windows, another radiator
@@ -270,7 +271,7 @@ def split_change(before: float, now: float, base: float, weather_before: float, 
 
 def compare_gas(gas: list[Period], measured, base: float | None) -> dict | None:
     """The latest gas period beside an earlier one."""
-    if len(gas) < 2:
+    if len(gas) < 2 or any(p.days <= 0 or p.kwh <= 0 for p in gas):
         return None
     last = len(gas) - 1
     spans = [(period.first, period.end) for period in gas]
@@ -340,7 +341,8 @@ def report(stats: LocalStatistics, zone_name: str, now: float, gas=(), summer=(6
         zone = ZoneInfo(zone_name)
     except (ValueError, TypeError, KeyError):
         zone = timezone.utc
-    gas = list(gas)
+    today = datetime.fromtimestamp(now, zone).date()
+    gas = valid_periods(gas, today)
     daily, _room = _daily(stats, zone, ASSUMED_GAINS, now)
     if gas:
         measured = [_measured(daily, period.first, period.end) for period in gas]
@@ -374,4 +376,5 @@ def report(stats: LocalStatistics, zone_name: str, now: float, gas=(), summer=(6
         'hot_water': {'kwh_per_day': base, 'source': source},
         'comparison': comparison,
         'periods': rows,
+        'gas_forecast': gas_forecast(daily, gas, today),
     }

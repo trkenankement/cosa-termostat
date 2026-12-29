@@ -107,7 +107,7 @@ Kendi programınızı da **Şu anki programı şablon olarak kaydet** ile saklay
 | --- | --- |
 | **Isıtma süresi** | Termostatın ısı istediği süre. Brülörün yandığı süre ya da gaz tüketimi değildir |
 | **Konfor** | Odanın yeterince sıcak olduğu süre: hedefte, üstünde ya da en çok seçtiğiniz fark kadar altında. Dışarıda profili ve havalandırma sayılmaz |
-| **Verim ve tasarruf** | Kombinin tahmini verimi, odayı 1 °C düşürmenin ve programın kazancı. [Hesaptır](verim-ve-tasarruf.md), sayaç ölçümü değildir |
+| **Isıtma performansı ve tasarruf önerileri** | Kombinin tahmini verimi, odayı 1 °C düşürmenin ve programın kazancı. [Hesaptır](verim-ve-tasarruf.md), sayaç ölçümü değildir |
 | **Ayrıntılar** | Sapma, çevrim süresi, kayıtlı süre |
 
 - **Yıl** görünümünde içinde bulunduğunuz yıl, geçen yılla ay ay karşılaştırılır: günde ortalama ısıtma, dış sıcaklık ve oda. Süren ay, geçen yılın aynı gününe kadar olan kısmıyla karşılaştırılır.
@@ -157,7 +157,7 @@ Aynı sekmenin altındaki iki bölüm yalnız bilgi verir, termostata komut gön
 | **Soğuğun bedeli** | Dışarısı 1 °C soğudukça giden ek gaz | Gaz kaynağı ve dış sıcaklık kaydı |
 | **Gaz ve faturalar** | Son dönemin öncekiyle farkı. **Havanın etkisi** soğuktan ya da ılıktan gelen kısımdır; **Kalan fark** oda sıcaklığı, program, misafir gibi geri kalan her şeydir | Gaz kaynağı |
 
-Faturalarınız ya da sayacınız Home Assistant'ın **Enerji** sayfasındaysa buraya kendiliğinden gelir. m³ de kWh de olur. Ayrıntısı: [ısı karnesi](isi-karnesi.md).
+Faturalarınız ya da sayacınız Home Assistant'ın **Enerji** sayfasındaysa buraya kendiliğinden gelir. m³ de kWh de olur. Yeterli gaz ve sıcaklık geçmişinde ay sonu gaz ve maliyet tahmini görünür; kaydedilen ve modellenen tüketim ayrıdır. Ayrıntısı: [ısı karnesi](isi-karnesi.md).
 
 ### Kayıtların saklanması
 

@@ -3,7 +3,7 @@
 > **Kısaca**
 > - Panelin **İstatistik** sekmesindeki iki kart, evinizin ısıyı nasıl tuttuğunu ve gazın nereye gittiğini gösterir.
 > - Gaz miktarı ve tutarı Home Assistant'ın **Enerji** sayfasından okunur. Orada hiçbir şey değiştirilmez.
-> - Hepsi tahmindir. Yeterli kayıt yoksa sayı yerine neyin eksik olduğu yazar.
+> - Isı talebi süreleri ve Enerji sayfasından okunan gaz miktarları kayıtlardır. Isınma hızı, tasarruflar, gazın kullanım alanına ayrılması ve ay sonu tahmini model hesaplarıdır; yeterli veri yoksa neyin eksik olduğu yazar.
 > - Bu kartlar termostata komut göndermez.
 
 ## Gaz kaynağı
@@ -92,7 +92,7 @@ Enerji panosundaki gaz kaynağı tek kalmalıdır. Fatura ya da sayaç sistemi a
 
 ## Son 50 ısı talebi çevrimi
 
-İstatistik → Evinizin ısı karnesi bölümünde tamamlanan çevrimleri en yeniden başlayarak açabilirsiniz. Başlangıç ve bitişteki son bildirilen oda sıcaklığı, ilk hedef ve süre görünür. Kayıt boşluğu, yeniden başlatma, havalandırma veya hedef değişimi olan çevrimlerde süre gizlenir. Beş dakikadan eski uç değerler çizgiyle gösterilir. Bildirim sayısı aynı sıcaklık kaydının tekrar okunmasını içermez. Önceki saatlik verilerden çevrim üretilmez. Mevcut saklama ve silme ayarları geçerlidir.
+İstatistik → Son 5 tamamlanan ısıtma çevrimi bölümünde son beş tam çevrim açık görünür; Son 50 ısı talebi çevrimi altında tam ve kısmi çevrimlerin geçmişini açabilirsiniz. Bu liste seçili takvim dönemiyle sınırlı değildir. Başlangıç ve bitişteki son bildirilen oda sıcaklığı, ilk hedef ve süre görünür. Kayıt boşluğu, yeniden başlatma, havalandırma veya hedef değişimi olan çevrimlerde süre gizlenir. Beş dakikadan eski uç değerler çizgiyle gösterilir. Bildirim sayısı aynı sıcaklık kaydının tekrar okunmasını içermez. Önceki saatlik verilerden çevrim üretilmez. Mevcut saklama ve silme ayarları geçerlidir.
 
 ## Kısa çevrimler
 
@@ -101,3 +101,17 @@ Listede tam izlenen taleplerden beş dakikadan kısa olanların payını ve bir 
 ## Öğrenmeyi duraklatma
 
 Cihaz sayfasında **Öğrenmeyi duraklat** anahtarını açın. Ek ısı kaynağı etkisini yitirince kapatın. Otomasyonlar da aynı anahtarı kullanabilir. Seçim yeniden başlatmada korunur. Devam eden ısınma ve petek suyu öğrenme dönemleri kesilir. Önceki katsayılar korunur. Duraklamaya değen tam saatler soğuma hesabından çıkarılır. Isı talebi, fatura ve süre kayıtları devam eder.
+
+## Ay sonu gaz ve maliyet tahmini
+
+İstatistik → Gaz kartındaki hesap **takvim ayını** kapsar; fatura kesim gününe ilişkin kesin fatura tahmini değildir. Yalnız mevcut Cosa saatlik kayıtları ve Home Assistant Enerji gaz/maliyet dönemleri okunur. Bugün ve ilerideki kayıtlar kullanılmaz, tamamlanmamış veya çakışan gaz dönemleri çift sayılmaz. Ayın en az 7 tam günü ve son 7 günün her biri için en az %80 sıcaklık kaydı gerekir; ayın tamamlanmış günlerinin de en az %80'i kayıtlı olmalıdır.
+
+- **Derece-saat modeli:** Son 400 gündeki en az 4 ayrı 14–45 günlük tamamlanmış gaz döneminden (en az 60 gün toplam) günlük tüketim ile kaydedilen ısı ihtiyacı arasında dönem uzunluğuyla ağırlıklandırılmış doğrusal ilişki kurulur. Her dönemde en az %80 gün yeterli kayıtlı olmalıdır. Isı ihtiyacı farkı en az 48 K·saat/gün ölçeğinde olmalı; R² en az 0,65, eğim pozitif ve sabit tüketim negatif olmamalıdır. Son haftanın ortanca ısı ihtiyacı kalibrasyon aralığından çok uzaksa model uygulanmaz.
+- **Ölçülmüş tüketim:** Takvim ayına bütünüyle giren tamamlanmış ve çakışmayan gaz dönemlerinin toplamı doğrudan kullanılır; ay sınırından geçen fatura oransal biçimde bölünmez. Yeterli mevcut ay gazı varsa modelin kalan tahmini mevcut tüketimle kalibre edilir; %50'den büyük uyumsuzlukta model gösterilmez. Kayıtlı kısım ile modellenen gün sayısı ayrıdır.
+- **Mevsimsel alternatif:** Model kalibre edilemezse önce önceki yılın aynı ayının, sonra önceki ayın eksiksiz takvim dönemine bakılır. Mevcut hava koşullarıyla ölçülmüş karşılaştırma (en az %80 kayıt, fark en fazla 24 K·saat/gün ya da büyük değerin %25'i) yapılır. Karşılaştırılabilir bir dönem bulunmazsa sayı verilmez.
+- **Tahmin aralığı:** Model hatası ve son 7 gün içindeki ısı ihtiyacı değişiminden oluşan senaryo aralığıdır; mevsimsel alternatifte modellenen kısım için ±%30 senaryo gösterilir. İstatistiksel güven aralığı değildir. Gelecekteki hava bilinmez, son haftanın gözlenmiş koşulları varsayılır; değişen hava, kullanım, kombi ayarı ve binanın durumu sonucu etkiler.
+- **Maliyet:** En son 90 gün içinde tamamlanmış fiyat kaydı olan geçmiş dönemin toplam maliyeti/kWh oranı kullanılır. Bu, gerçekleşmiş ortalama birim maliyettir, resmi güncel tarife değildir. Tarife, sabit bedeller, vergiler ve fatura kesim günü değişirse gerçek harcama farklılaşır. Yakın dönem maliyet kaydı yoksa para tahmini yapılmaz.
+
+Tüm hesaplar yereldir; yeni dış servis, hava tahmini, kayıt dosyası, sensör veya termostat komutu oluşturulmaz. Gaz tahmininin ısıtma ve sıcak su/ocak payları ayrı model tahminleridir, sayaç ölçümü değildir.
+
+Yeterli sıcaklık kaydı olmadığında, önceki yılın aynı takvim ayı eksiksiz gaz kayıtlarıyla tamamen örtüşüyorsa o ayın gerçek kayıtlı gazı ayrı bir tarihsel kıyas olarak gösterilir. Hava düzeltmesi, güncel ay tüketimi veya tahmin değildir; kısmi veya takvim ayı sınırlarını aşan faturalar bölünmez.

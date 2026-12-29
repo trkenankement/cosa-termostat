@@ -60,6 +60,7 @@ export function gasCard(panel) {
     h('h2', null, comparison?.kind === 'time' ? gas.headingTime : gas.heading),
     comparisonPart(panel, answer),
     gasSplit(panel, answer),
+    gasProjection(panel, answer),
     periods.length > 0 ? periodTable(panel, answer) : noGas(panel, answer.gas));
 }
 
@@ -84,6 +85,40 @@ function comparisonPart({ t: { gas }, format }, { comparison, gas: source, hot_w
       : h('p.small', null, gas.noWeather),
     hasWeather && comparison.kind === 'gas' && h('p.small', null, waterNote(gas, format, source, hotWater)),
   ];
+}
+
+function gasProjection(panel, { gas: source, gas_forecast: estimate }) {
+  if (!estimate || source.status !== 'ready') return null;
+  const { t: { gas }, format } = panel;
+  const words = gas.projection;
+  const value = (kwh, m3) => amount(format, source, kwh, m3);
+  const money = cost => format.money(cost, source.currency);
+  return h('div.gasProjection', { id: 'gas-projection' },
+    h('h3', null, words.heading),
+    h('p.small', null, format.span(estimate.month, true)),
+    estimate.available ? [
+      h('div.statVal.big', { id: 'gas-projection-value' }, value(estimate.kwh)),
+      h('p.small', null, words.range(value(estimate.low_kwh), value(estimate.high_kwh))),
+      row('info', words.recorded,
+        Number.isFinite(estimate.measured_kwh) ? value(estimate.measured_kwh, estimate.measured_m3) : words.noRecorded,
+        words.recordedNote(estimate.measured_days, format.fullDate(estimate.through))),
+      row('info', words.modeled, words.days(estimate.modeled_days)),
+      Number.isFinite(estimate.cost) ? [
+        row('info', words.cost, money(estimate.cost), words.range(money(estimate.low_cost), money(estimate.high_cost))),
+        h('p.small', null, words.costBasis(format.number(estimate.cost_per_kwh, source.currency + '/kWh', 4), format.span(estimate.cost_reference, true))),
+      ] : h('p.small', null, words.noCost),
+      foldable(panel, 'gasProjection', words.method,
+        estimate.method === 'degree_hours'
+          ? h('p.small', null, words.regression(estimate.calibration_periods, format.number(estimate.r2, '', 2),
+            format.number(estimate.base_kwh_day, 'kWh', 2), format.number(estimate.slope, 'kWh/(K·h)', 4),
+            format.number(estimate.recent_need, 'K·h', 1), format.number(estimate.calibration, '', 3)))
+          : h('p.small', null, words.seasonal(format.span(estimate.reference, true), value(estimate.reference_kwh_day))),
+        h('p.small', null, words.limit)),
+    ] : [
+      h('p.small', null, words.reason[estimate.reason] ?? words.reason.calibration),
+      estimate.benchmark && row('calendar', words.benchmark, value(estimate.benchmark.kwh, estimate.benchmark.m3),
+        words.benchmarkNote(format.span(estimate.benchmark.span, true))),
+    ]);
 }
 
 function gasSplit({ t: { gas }, format }, { periods, gas: source, hot_water: hotWater }) {

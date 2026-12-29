@@ -27,7 +27,8 @@ export const STATISTICS = `
 .roomLabel { color: var(--text); }
 .targetLabel { color: var(--text); }
 .flowGuidance { margin-block: var(--space-3); padding: var(--space-3); border: var(--line); border-radius: var(--round-small); }
-.gasSplit { margin-block: var(--space-3); }
+.gasSplit, .gasProjection { margin-block: var(--space-3); }
+.gasProjection { padding-block-start: var(--space-3); border-top: var(--line); }
 .statHero { display: grid; gap: var(--space-2); justify-items: start; }
 .statHero h2 { margin: 0; }
 .verdict { font-size: var(--font-title); font-weight: 500; }

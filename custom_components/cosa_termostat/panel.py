@@ -348,6 +348,10 @@ async def ws_home_report(hass, connection, msg):
             source.pop('periods'),
             (12, 1, 2, 3) if south else (6, 7, 8, 9),
         )
+        # An unrecognised Energy unit has no defensible conversion to kWh.
+        if source.get('converted') is False:
+            projection = result['gas_forecast']
+            result['gas_forecast'] = {'available': False, 'reason': 'unit', 'month': projection['month']}
         result['forecast'] = _forecast(runtime, stats)
         result['thermal'] = stats.thermal.report(time())
     except (ValueError, TypeError, ZeroDivisionError, OverflowError, KeyError) as err:

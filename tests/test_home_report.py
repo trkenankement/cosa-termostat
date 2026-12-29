@@ -402,3 +402,17 @@ class WeatherTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_forecast_uses_local_calendar_and_excludes_current_day_on_dst():
+    from zoneinfo import ZoneInfo
+
+    zone = ZoneInfo('Europe/Berlin')
+    # At 22:30 UTC this is already the first day of April in summer time.
+    now = datetime(2026, 3, 31, 22, 30, tzinfo=UTC)
+    stats = LocalStatistics(now=now.timestamp())
+    prior = gas.Period(date(2025, 4, 1), date(2025, 5, 1), 30, 300, None)
+    answer = hr.report(stats, zone.key, now.timestamp(), [prior])['gas_forecast']
+    assert answer['month'] == ['2026-04-01', '2026-04-30']
+    assert answer['through'] == '2026-03-31' and answer['reason'] == 'early'
+    assert answer['benchmark']['kwh'] == 300

@@ -15,7 +15,7 @@ Cosa v5 termostatınızı Home Assistant üzerinden yerel ağda yönetin. Isıtm
 - **Haftalık program:** Isıtma saatlerini telefondan ya da bilgisayardan düzenleyin. Hazır programlardan başlayın, kendi programlarınızı şablon olarak saklayın.
 - **Havalandırma ve açık pencere:** Pencere açıkken ısıtma durur, sonra kaldığı yerden sürer.
 - **İstatistikler:** Isıtma süresi, konfor ve geçen yılla karşılaştırma.
-- **[Isı karnesi ve faturalar](docs/isi-karnesi.md):** Isınma hızı, son 50 ısı talebi ve gaz tüketiminde havanın etkisi. Sabit bir saat ile öğrenilen ön ısıtma süresini programı değiştirmeden karşılaştırın.
+- **[Isı karnesi ve faturalar](docs/isi-karnesi.md):** Isınma hızı, son 5 tamamlanan ısı talebi (50 kayda kadar ayrıntı), gaz tüketiminde havanın etkisi ve yeterli veri varsa yerel ay sonu gaz/maliyet tahmini. Sabit bir saat ile öğrenilen ön ısıtma süresini programı değiştirmeden karşılaştırın.
 - **[Petek suyu önerisi](docs/petek-suyu-sicakligi.md):** Havaya ve evinize göre kombi ayarı. Kombiniz Home Assistant'a bağlıysa isterseniz [kendiliğinden yazılır](docs/otomatik-yazma.md).
 - **Ana ekran kartı ve termostat penceresi:** Aynı işler, Home Assistant'ın her yerinden.
 - **[Otomasyonlar](docs/ornekler.md):** Termostat Home Assistant'ta olağan bir `climate` varlığıdır.
@@ -65,7 +65,7 @@ Ayrıntılı adımlar ve sorun giderme: [kurulum rehberi](docs/kurulum.md). Ciha
 | [Petek suyu sıcaklığı](docs/petek-suyu-sicakligi.md) | Önerinin nasıl hesaplandığı ve ayarları |
 | [Kombiye otomatik yazma](docs/otomatik-yazma.md) | Ne zaman yazar, ne zaman durur |
 | [Isı karnesi, gaz ve faturalar](docs/isi-karnesi.md) | Kartların nasıl hesaplandığı |
-| [Verim ve tasarruf tahmini](docs/verim-ve-tasarruf.md) | Formüller ve kaynaklar |
+| [Isıtma performansı ve tasarruf önerileri](docs/verim-ve-tasarruf.md) | Formüller ve kaynaklar |
 
 ## Bilinmesi gerekenler
 

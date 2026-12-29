@@ -806,6 +806,37 @@ const TABLE = {
   },
 
   gas: {
+    projection: {
+      heading: ['Ay sonu gaz ve maliyet tahmini', 'Month-end gas and cost estimate'],
+      benchmark: ['Geçen yıl aynı ay (kayıtlı)', 'Same month last year (recorded)'],
+      benchmarkNote: [span => `${span} dönemi; yalnızca tarihsel karşılaştırma. Hava koşullarına göre düzeltilmiş tahmin değildir.`, span => `${span}; historical benchmark only, not a weather-adjusted forecast.`],
+      range: [(low, high) => `Tahmini aralık: ${low} – ${high}`, (low, high) => `Estimated range: ${low} – ${high}`],
+      recorded: ['Bu ay kayıtlı tüketim', 'Recorded consumption this month'],
+      noRecorded: ['Fatura/sayaç kaydı yok', 'No bill/meter records'],
+      recordedNote: [(days, through) => `${through} tarihine kadar ${days} kayıtlı gün; bugün hariç.`, (days, through) => `${days} recorded days through ${through}, excluding today.`],
+      modeled: ['Modelle hesaplanan günler', 'Modelled days'],
+      days: [days => `${days} gün`, days => `${days} days`],
+      cost: ['Ay sonu tahmini harcama', 'Estimated month-end spending'],
+      costBasis: [(rate, span) => `${span} döneminde gerçekleşen birim maliyet: ${rate}. Güncel tarife veya kesin fatura değildir.`, (rate, span) => `Recorded effective unit cost for ${span}: ${rate}. Not a current tariff or exact bill.`],
+      noCost: ['Yakın dönem maliyet kaydı yok; TL tahmini gösterilemiyor.', 'No recent cost records; currency estimate unavailable.'],
+      method: ['Tahmin nasıl hesaplandı?', 'How was the estimate calculated?'],
+      regression: [
+        (count, r2, base, slope, weather, factor) => `${count} ayrı tamamlanmış tüketim dönemindeki gaz ve derece-saat ilişkisi (R² ${r2}). Günlük sabit tüketim ${base}; ısı ihtiyacı katsayısı ${slope}; son 7 gün ortanca ısı ihtiyacı ${weather}; mevcut tüketim düzeltme katsayısı ${factor}.`,
+        (count, r2, base, slope, weather, factor) => `Gas and degree-hour fit from ${count} completed consumption periods (R² ${r2}). Daily base ${base}; heat demand coefficient ${slope}; last 7 days median heat demand ${weather}; actual-use correction factor ${factor}.`,
+      ],
+      seasonal: [(span, value) => `Mevsimsel alternatif: benzer hava koşullarındaki tam kayıtlı ${span} dönemi; günlük tüketim ${value}.`, (span, value) => `Seasonal fallback: fully recorded ${span} in comparable weather, daily consumption ${value}.`],
+      limit: [
+        'Takvim ayı için geçmiş gözlemlere dayalı yerel tahmin. Gelecek hava tahmini kullanılmaz; kalan günlerde son haftanın koşulları sürerse geçerlidir. Aralık, model hatası ve hava değişimine ilişkin senaryodur; istatistiksel güven aralığı değildir. Fatura kesim tarihi, değişen tarifeler ve sabit bedeller sonucu değiştirebilir.',
+        'Local calendar-month estimate from historical observations. No future weather forecast; assumes recent conditions continue. The range is a scenario envelope for model error and weather variation, not a statistical confidence interval. Billing dates, changing tariffs and fixed fees can alter the bill.',
+      ],
+      reason: {
+        unit: ['Enerji gaz birimi kWh veya hacim olarak tanınmadı.', 'Energy gas unit is not recognised as energy or volume.'],
+        early: ['Ayın en az 7 tam günü gerekli.', 'At least 7 completed days of this month are required.'],
+        gas: ['Geçerli tamamlanmış gaz tüketim kaydı bulunamadı.', 'No valid completed gas consumption records.'],
+        weather: ['Bu ay ve son 7 tam gün için yeterli sıcaklık kaydı yok.', 'Insufficient temperature history for this month and the last 7 completed days.'],
+        calibration: ['Güvenilir tüketim modeli veya karşılaştırılabilir geçmiş dönem bulunamadı.', 'No reliable consumption model or comparable historical period.'],
+      },
+    },
     splitHeading: ['Isınma gazı / sıcak su ve ocak', 'Heating gas / hot water and cooking'],
     splitHeating: ['Isınma gazı (tahmini)', 'Heating gas (estimated)'],
     splitWater: ['Sıcak su ve ocak (tahmini)', 'Hot water and cooking (estimated)'],

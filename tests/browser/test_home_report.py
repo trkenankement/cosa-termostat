@@ -468,3 +468,64 @@ def test_recent_cycles_and_gas_split_are_visible_on_both_sizes(open_panel, optio
 def test_gas_split_missing_baseline_is_not_reported_as_zero(open_panel):
     page = open_report(open_panel, hot_water={'source': None, 'kwh_per_day': None})
     expect(page.locator('#gas-split')).to_contain_text('yeterli fatura verisi yok')
+
+
+@pytest.mark.parametrize('options', [panel_page.DESKTOP, panel_page.PHONE])
+def test_projected_month_shows_measured_and_modelled_and_cost(open_panel, options):
+    estimate = {
+        'available': True,
+        'month': ['2026-12-01', '2026-12-31'],
+        'through': '2026-12-14',
+        'kwh': 837,
+        'low_kwh': 700,
+        'high_kwh': 950,
+        'measured_kwh': 378,
+        'measured_days': 14,
+        'modeled_days': 17,
+        'method': 'degree_hours',
+        'calibration_periods': 4,
+        'r2': 0.9,
+        'base_kwh_day': 5,
+        'slope': 0.1,
+        'recent_need': 220,
+        'calibration': 1,
+        'cost': 1674,
+        'low_cost': 1400,
+        'high_cost': 1900,
+        'cost_per_kwh': 2,
+        'cost_reference': ['2026-11-01', '2026-11-30'],
+    }
+    page = open_report(open_panel, options=options, gas_forecast=estimate)
+    projection = page.locator('#gas-projection')
+    expect(projection).to_contain_text('Ay sonu gaz ve maliyet tahmini')
+    expect(projection).to_contain_text('78,7 m³')
+    expect(projection).to_contain_text('35,5 m³')
+    expect(projection).to_contain_text('17 gün')
+    expect(projection).to_contain_text('kesin fatura değildir')
+    projection.locator('summary').click()
+    expect(projection).to_contain_text('4 ayrı tamamlanmış tüketim')
+    expect(projection).to_contain_text('Gelecek hava tahmini kullanılmaz')
+
+
+def test_projection_without_weather_does_not_show_fake_values(open_panel):
+    page = open_report(
+        open_panel, gas_forecast={'available': False, 'month': ['2026-12-01', '2026-12-31'], 'reason': 'weather'}
+    )
+    expect(page.locator('#gas-projection')).to_contain_text('yeterli sıcaklık kaydı yok')
+    expect(page.locator('#gas-projection-value')).to_have_count(0)
+
+
+def test_prior_year_benchmark_is_not_a_weather_forecast(open_panel):
+    page = open_report(
+        open_panel,
+        gas_forecast={
+            'available': False,
+            'month': ['2026-12-01', '2026-12-31'],
+            'reason': 'weather',
+            'benchmark': {'kwh': 930, 'span': ['2025-12-01', '2025-12-31']},
+        },
+    )
+    projection = page.locator('#gas-projection')
+    expect(projection).to_contain_text('Geçen yıl aynı ay (kayıtlı)')
+    expect(projection).to_contain_text('hava koşullarına göre düzeltilmiş tahmin değildir', ignore_case=True)
+    expect(page.locator('#gas-projection-value')).to_have_count(0)

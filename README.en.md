@@ -17,7 +17,7 @@ Panel, dialogs and card are in Turkish and English. The pages under `docs/` are 
 - **Weekly program:** edit the heating hours on a phone or a computer. Start from ready-made programs and keep your own as templates.
 - **Ventilation and open windows:** heating rests while a window is open and then carries on.
 - **Statistics:** heating time, comfort and a comparison with last year.
-- **[Heat report and bills](docs/isi-karnesi.md):** review weather effects on gas use. [Compare one hour with learned warm-up times](docs/learning.en.md), inspect the last 50 heating demands and pause learning without changing the schedule.
+- **[Heat report and bills](docs/isi-karnesi.md):** review weather effects on gas use and local calendar-month gas/cost projections when sufficient records exist. [Compare one hour with learned warm-up times](docs/learning.en.md), see the last five completed heating demands and expand the latest 50 and pause learning without changing the schedule.
 - **[Radiator water recommendation](docs/petek-suyu-sicakligi.md):** a boiler setting that fits the weather and your home. If your boiler is connected to Home Assistant, it can be [written by itself](docs/otomatik-yazma.md).
 - **Dashboard card and thermostat dialog:** the same controls from anywhere in Home Assistant.
 - **[Automations](docs/ornekler.md):** the thermostat is an ordinary `climate` entity.
@@ -76,3 +76,5 @@ You are responsible for the changes you make to your heating system, and they ma
 ## License
 
 [MIT](LICENSE)
+
+For the statistics panel, measured heating demand and recorded gas are distinct from estimated savings, usage disaggregation and projected month-end consumption. The forecast assumes recent observed conditions continue (no future weather service), calibrates against complete recorded gas periods or uses comparable seasonal history, or displays a separately labelled recorded prior-year calendar-month benchmark if weather is insufficient; it estimates spending only from recent recorded effective unit cost. See [forecast methods and limitations](docs/isi-karnesi.md#ay-sonu-gaz-ve-maliyet-tahmini).
