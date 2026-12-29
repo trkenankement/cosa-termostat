@@ -61,7 +61,15 @@ async def test_missing_time_is_told_after_a_while_and_kept_while_disconnected(ha
         tick, remove = clock_health.attach(hass, SimpleNamespace(entry_id='clock'), runtime)
     tick()
     assert await shown(hass, 'tr') is None
-    now[0] = clock_health.MISSING_AFTER + 1
+    # An hour of disconnected time cannot be used as missing-clock evidence.
+    now[0] = clock_health.MISSING_AFTER - 1
+    alive[0] = False
+    tick()
+    now[0] += 3600
+    alive[0] = True
+    tick()
+    assert await shown(hass, 'tr') is None
+    now[0] += clock_health.MISSING_AFTER + 1
     tick()
     first = await shown(hass, 'tr')
     assert first is not None

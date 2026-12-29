@@ -19,6 +19,12 @@ class ClockHealth:
     def __init__(self, clock=monotonic):
         self.clock = clock
         self._missing_since: float | None = None
+        self._missing_confirmed = False
+
+    def disconnected(self) -> None:
+        """An outage is not evidence of a continuously missing clock."""
+        if not self._missing_confirmed:
+            self._missing_since = None
 
     def problem(self, source: str | None, offset: int | None) -> str | None:
         """``missing`` / ``drift`` / None. Unknown state never raises an issue:
@@ -27,8 +33,10 @@ class ClockHealth:
         if source == 'na':
             if self._missing_since is None:
                 self._missing_since = now
-            return 'missing' if now - self._missing_since >= MISSING_AFTER else None
+            self._missing_confirmed = self._missing_confirmed or now - self._missing_since >= MISSING_AFTER
+            return 'missing' if self._missing_confirmed else None
         self._missing_since = None
+        self._missing_confirmed = False
         if source in ('boot', 'nuvia') and offset is not None and abs(offset) > MAX_OFFSET:
             return 'drift'
         return None
@@ -56,6 +64,7 @@ def attach(hass, entry, runtime):
         if runtime.auto is None or runtime.closed:
             return
         if not runtime.controller.session_alive():
+            health.disconnected()
             return  # keep the last verdict while disconnected
         source, offset = runtime.device_clock()
         notice = _notice(health.problem(source, offset), offset)
