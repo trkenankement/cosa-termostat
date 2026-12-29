@@ -53,7 +53,7 @@ function targetCard(panel, view) {
       ],
     }),
     allowed || isLockedForNow(panel, view) || airing
-      ? [targetSteps(panel, target, allowed), stateLine(panel, control), atGeneral(feedback,'dial'), h('p.small.targetEffect',{class:airing?'disabledTargetEffect':'','aria-disabled':airing},effect||'\u00a0')]
+      ? [targetSteps(panel, target, allowed), stateLine(panel, control), atGeneral(feedback,'dial'), effect ? h('p.small.targetEffect',{class:airing?'disabledTargetEffect':'','aria-disabled':airing},effect) : h('p.small.emptyTargetEffect',{'aria-hidden':'true'},'\u00a0')]
       : [
         stateLine(panel, control),
         isOtherMode(view) ? h('p.small', null, t.general.targetOtherMode)

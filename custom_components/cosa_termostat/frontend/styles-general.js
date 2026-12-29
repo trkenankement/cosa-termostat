@@ -63,7 +63,7 @@ export const GENERAL = `
 
 .dialSteps[aria-disabled=true] button { cursor:default; opacity:.45; }
 .disabledTargetEffect { opacity:.55; }
-.targetEffect { min-height:1.45em; margin:0; }
+.targetEffect,.emptyTargetEffect { min-height:1.45em; margin:0; }
 .generalStatusCenter { display:flex; justify-content:center; align-items:center; width:100%; min-width:0; }
 .generalStatusCenter .status.ok { justify-content:center; text-align:center; width:auto; max-width:100%; margin:0; }
 `;

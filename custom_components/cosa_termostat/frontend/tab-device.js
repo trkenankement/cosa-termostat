@@ -48,7 +48,7 @@ function settings(panel, live, locked) {
       comfortPreference(panel),
       live && heatingBand(panel, lockedBy)),
     feedback.at('device'),
-    h('div.deviceRows.panelPrefs', null, stepSize(panel)));
+    h('div.deviceRows.panelPrefs', {style:live?undefined:'border-top:0'}, stepSize(panel)));
 }
 
 function windowDetection(panel, { detection, capabilities }, lockedBy) {

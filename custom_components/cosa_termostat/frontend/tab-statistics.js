@@ -26,7 +26,7 @@ export function statisticsTab(panel) {
 export function periodChoice(panel) {
   const { stats, t:{statistics},format }=panel;
   const isOpen=panel.open.dates===true;
-  const focus=id=>requestAnimationFrame(()=>panel.shadowRoot?.getElementById(id)?.focus({preventScroll:true}));
+  const focus=id=>panel.shadowRoot?.getElementById(id)?.focus({preventScroll:true});
   const closeDates=()=>{
     panel.open.dates=false;panel.feedback.dropAt('dates');panel.render();
     focus(stats.period==='custom'?'stats-edit-custom':panel.isPhone?'stats-period':'stats-dates');
@@ -298,7 +298,7 @@ function combinedHistory(panel, columns, selected, running) {
         h('div.combinedHitArea',{id:'chart',role:'listbox',tabindex:0,'aria-label':statistics.combinedChartLabel,
           'aria-orientation':'horizontal','aria-activedescendant':selected?'column-'+selected.label:undefined,
           'aria-describedby':selected?'point-tooltip':undefined,onkeydown:onkey,
-          onfocus:e=>{if(e.target.matches(':focus-visible')&&!selected)select(columns[0]);},onblur:clear,
+          onfocus:e=>{if(e.target.matches(':focus-visible')&&!selected)select(columns[0]);},onblur:()=>requestAnimationFrame(()=>{if(panel.shadowRoot?.activeElement?.id!=='chart')clear();}),
           onpointerleave:e=>{if(e.pointerType==='mouse')clear();},onpointerdown:down,onpointermove:move,onpointerup:up,onpointercancel:cancel},
           columns.map(part=>h('div.combinedHit.column',{id:'column-'+part.label,role:'option','aria-label':describe(part),
             'aria-selected':part.label===selected?.label,onpointerenter:e=>{if(e.pointerType==='mouse')select(part);},onclick:e=>tap(e,part)}))),
