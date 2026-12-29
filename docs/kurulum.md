@@ -72,7 +72,9 @@ Her Cosa ayrı bir kayıttır ve Home Assistant'ın ayrı bir IP adresini ister.
 - Küçük bir sıcaklık değişikliği yapın, termostatın ekranında gördükten sonra geri alın.
 - Ardından [Cosa'nın internetini kapatın](tamamen-yerel.md).
 
-Bütün ayarlar **Ayarlar → Cihazlar ve hizmetler → COSA Termostat → Yapılandır** altındadır:
+İstatistik kaydını etkinleştirdikten sonra [ön ısıtma karşılaştırmasını](isi-karnesi.md#ön-ısıtma-sürelerini-karşılaştır) haftalık programla kullanabilirsiniz. Bu özellik için ek sensör veya gaz sayacı gerekmez. Ek ısı kaynağı kullanırken cihaz sayfasındaki **Öğrenmeyi duraklat** anahtarını açabilirsiniz.
+
+Yapılandırma seçenekleri **Ayarlar → Cihazlar ve hizmetler → COSA Termostat → Yapılandır** altındadır:
 
 | Seçenek | Ne işe yarar |
 | --- | --- |

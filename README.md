@@ -15,7 +15,7 @@ Cosa v5 termostatınızı Home Assistant üzerinden yerel ağda yönetin. Isıtm
 - **Haftalık program:** Isıtma saatlerini telefondan ya da bilgisayardan düzenleyin. Hazır programlardan başlayın, kendi programlarınızı şablon olarak saklayın.
 - **Havalandırma ve açık pencere:** Pencere açıkken ısıtma durur, sonra kaldığı yerden sürer.
 - **İstatistikler:** Isıtma süresi, konfor ve geçen yılla karşılaştırma.
-- **[Isı karnesi ve faturalar](docs/isi-karnesi.md):** Evin ısıyı nasıl tuttuğu; gaz faturasındaki farkın ne kadarının havadan geldiği.
+- **[Isı karnesi ve faturalar](docs/isi-karnesi.md):** Isınma hızı, son 50 ısı talebi ve gaz tüketiminde havanın etkisi. Sabit bir saat ile öğrenilen ön ısıtma süresini programı değiştirmeden karşılaştırın.
 - **[Petek suyu önerisi](docs/petek-suyu-sicakligi.md):** Havaya ve evinize göre kombi ayarı. Kombiniz Home Assistant'a bağlıysa isterseniz [kendiliğinden yazılır](docs/otomatik-yazma.md).
 - **Ana ekran kartı ve termostat penceresi:** Aynı işler, Home Assistant'ın her yerinden.
 - **[Otomasyonlar](docs/ornekler.md):** Termostat Home Assistant'ta olağan bir `climate` varlığıdır.

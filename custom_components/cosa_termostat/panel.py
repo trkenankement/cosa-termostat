@@ -349,6 +349,7 @@ async def ws_home_report(hass, connection, msg):
             (12, 1, 2, 3) if south else (6, 7, 8, 9),
         )
         result['forecast'] = _forecast(runtime, stats)
+        result['thermal'] = stats.thermal.report(time())
     except (ValueError, TypeError, ZeroDivisionError, OverflowError, KeyError) as err:
         _LOGGER.warning('COSA Termostat home report failed (%s)', type(err).__name__)
         connection.send_result(msg['id'], {'available': False, 'reason': 'error'})
@@ -373,13 +374,26 @@ async def _gas(hass, runtime, stats):
 def _forecast(runtime, stats):
     """When the home will be warm after the weekly program's next rise, while that program runs."""
     snap = runtime.snapshot()
-    if snap is None:
+    if (
+        snap is None
+        or snap.open_window_state
+        or snap.rollback
+        or snap.rollback_at
+        or stats.thermal.paused
+        or runtime.statistics_shadow is not None
+        or runtime.statistics_clock_issue
+        or not runtime.statistics_entry.options.get('history_enabled', True)
+        or not statistics_ha.numeric(statistics_ha.temperature_age(runtime), 0, 1800)
+    ):
         return None
     control = runtime.local_control
-    if snap.mode != 'schedule' and (control is None or control.running_profile() is None):
+    if snap.mode != 'schedule' and (
+        snap.mode != 'manual' or control is None or control.running_profile() != snap.option
+    ):
         return None
-    average = runtime.flow_advisor.recorded_outdoor if runtime.flow_advisor is not None else None
-    outdoor = runtime.backend.outdoor() if runtime.simulation else average.value if average is not None else None
+    outdoor = None
+    if runtime.statistics_entry.options.get('history_outdoor', True):
+        outdoor = runtime.backend.outdoor() if runtime.simulation else statistics_ha._outdoor(runtime, time())
     return home_report.forecast(
         stats, snap.program, snap.profiles, runtime.sensor('temperature'), outdoor, dt_util.now()
     )

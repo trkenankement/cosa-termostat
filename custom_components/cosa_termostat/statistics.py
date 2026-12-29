@@ -7,6 +7,8 @@ from array import array
 import math
 from zoneinfo import ZoneInfo
 
+from .thermal import Thermal
+
 TOLERANCES = (0.3, 0.5, 0.7, 1.0)
 BASE = 9
 OUTDOOR = BASE + 3 * len(TOLERANCES)  # outdoor C*s and its covered seconds
@@ -74,9 +76,10 @@ def _valid_warmup(row, now):
         isinstance(row, list)
         and len(row) == 6
         and numeric(row[0], 0, now + 86400)
-        and numeric(row[1], 60, WARM_LONGEST + MAX_GAP)
+        and numeric(row[1], 60, WARM_LONGEST)
         and all(numeric(row[i], -30, 60) for i in (2, 3, 4))
-        and row[3] - row[2] >= 0.1
+        and row[4] - row[2] >= WARM_FROM - 1e-6
+        and row[3] >= row[4] - WARM_AT - 1e-6
         and (row[5] is None or numeric(row[5], -50, 45))
     )
 
@@ -119,8 +122,10 @@ class LocalStatistics:
         self.heating = None
         self.run = 0.0
         self.dirty = False
+        self.thermal = Thermal(stored.get('thermal') if isinstance(stored, dict) else None, now)
         self.warmups = []
         self.warming = None  # the warm-up that goes on now
+        self.timed_out_target = None
         kept = stored.get('warmups') if isinstance(stored, dict) else None
         if isinstance(kept, list):
             self.warmups = [list(row) for row in kept[-WARMUPS:] if _valid_warmup(row, now)]
@@ -166,6 +171,7 @@ class LocalStatistics:
         # Two decimals keep the yearly file small (~1 MB instead of ~3 MB).
         return {
             'version': 2,
+            'thermal': self.thermal.data(),
             'through': self.through,
             'heating': self.heating,
             'run': round(self.run, 2),
@@ -178,6 +184,7 @@ class LocalStatistics:
         self.retention = days * 86400
         cutoff = int(now // 3600) * 3600 - self.retention
         self.pruned_hour = int(now // 3600)
+        self.thermal.prune(cutoff)
         if self.hours and min(self.hours) < cutoff:
             self.hours = {k: v for k, v in self.hours.items() if k >= cutoff}
             self.warmups = [row for row in self.warmups if row[0] >= cutoff]
@@ -190,7 +197,7 @@ class LocalStatistics:
             self.hours[key] = [0.0] * SIZE
         return self.hours[key]
 
-    def observe(self, now, sample, outdoor=None):
+    def observe(self, now, sample, outdoor=None, *, reading_age=0, scheduled=False):
         """Sample=(room, target, heating, mode, profile, window_detected), or None.
 
         ``outdoor`` (C, smoothed) is recorded alongside when known; it never
@@ -200,8 +207,10 @@ class LocalStatistics:
             return
         self._rewind_start = None
         outdoor = outdoor if numeric(outdoor, -50, 45) else None
-        self._time_warming(now, sample if _valid(sample) else None, outdoor)
-        if not _valid(sample):
+        sample = sample if _valid(sample) else None
+        self.thermal.observe(now, sample, reading_age)
+        self._time_warming(now, sample if not self.thermal.paused else None, outdoor, reading_age, scheduled)
+        if sample is None:
             self.last = self.cycle_start = None
             return
         before, self.heating = self.heating, sample[2]
@@ -224,24 +233,68 @@ class LocalStatistics:
         self.last = (now, sample, outdoor)
         self.dirty = True
 
-    def _time_warming(self, now, sample, outdoor):
-        """How long the room takes to its target: hourly means are too coarse to tell."""
+    def _time_warming(self, now, sample, outdoor, age, scheduled):
+        """Learn from measured recoveries. A scheduler tick is not a radio report."""
         row, self.warming = self.warming, None
-        if sample is None or sample[5] or sample[3] not in ('manual', 'schedule'):
-            return
-        room, target, heat = sample[:3]
-        # Also without a target change a gap in the samples ends the timing: anything may have happened in it.
-        if row is not None and 0 <= now - row['seen'] <= MAX_GAP and target == row['target']:
-            passed = now - row['start']
-            if room >= target - WARM_AT or passed > WARM_LONGEST:
-                done = [row['start'], passed, row['room'], room, target, row['outdoor']]
-                if _valid_warmup(done, now):
+        usable = sample and not sample[5] and sample[3] in ('manual', 'schedule')
+        if sample and (not sample[2] or sample[1] != self.timed_out_target):
+            self.timed_out_target = None
+        if row:
+            elapsed = now - row['start']
+            if (
+                not usable
+                or not 0 <= now - row['seen'] <= MAX_GAP
+                or sample[1] != row['target']
+                or sample[3:5] != row['mode']
+                or not numeric(age, 0, 1800)
+            ):
+                self.thermal.finish(row, 'interrupted')
+                return
+            if elapsed > WARM_LONGEST:
+                self.timed_out_target = row['target']
+                self.thermal.finish(row, 'timeout')
+                return
+            if row.get('waiting'):
+                if elapsed > 300 or not sample[2] and sample[0] >= row['target'] - WARM_AT:
+                    self.thermal.finish(row, 'interrupted')
+                    return
+                row['waiting'] = not sample[2]
+            if sample[0] >= row['target'] - WARM_AT - 1e-6:
+                done = [row['start'], elapsed, row['room'], sample[0], row['target'], row['outdoor']]
+                if _valid_warmup(done, now) and age <= 300 and age < elapsed:
+                    self.thermal.finish(row, elapsed)
                     self.warmups = [*self.warmups[1 - WARMUPS :], done]
                     self.dirty = True
+                else:
+                    self.thermal.finish(row, 'interrupted')
                 return
             self.warming = {**row, 'seen': now}
-        elif heat and target - room >= WARM_FROM:
-            self.warming = {'start': now, 'seen': now, 'room': room, 'target': target, 'outdoor': outdoor}
+            return
+        if not usable or not numeric(age, 0, 300) or sample[1] == self.timed_out_target:
+            return
+        room, target = sample[:2]
+        if target - room < WARM_FROM - 1e-6:
+            return
+        # A schedule change and the first demand can arrive in separate reports.
+        rise = bool(scheduled and self.last and 0 < now - self.last[0] <= MAX_GAP and target - self.last[1][1] >= 0.5)
+        if not sample[2] and not rise:
+            return
+        self.warming = {
+            'waiting': not sample[2],
+            'start': now,
+            'seen': now,
+            'room': room,
+            'target': target,
+            'outdoor': outdoor,
+            'mode': sample[3:5],
+        }
+        # Score a scheduled increase only at its observed onset, before training on it.
+        if rise:
+            from .home_report import warm_up_seconds
+
+            estimate = warm_up_seconds(self.warmups, now, target - WARM_AT - room, outdoor)
+            if numeric(estimate, 0, WARM_LONGEST):
+                self.warming['estimate'] = estimate
 
     def _rewind(self, now):
         """The clock went back: never count an accounted interval twice.
@@ -251,6 +304,8 @@ class LocalStatistics:
         recording may go on now.
         """
         self.last = self.cycle_start = None
+        self.warming = None
+        self.thermal.observe(now, None)
         hour = int(now // 3600) * 3600
         if (
             self.through - now <= 3600

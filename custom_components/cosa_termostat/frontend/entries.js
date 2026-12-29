@@ -26,7 +26,7 @@ export function entryLabels(entries, { localDevice, simulation }) {
     const title = typeof entry?.title === 'string' ? entry.title.trim().slice(0, 80) : '';
     return title || (entry?.simulation ? simulation : localDevice);
   });
-  const taken = new Set(names); // also names that already look numbered, like "Salon (1)"
+  const taken = new Set(names); // also names that already look numbered, like "Thermostat (1)"
   const next = new Map();
   return names.map(name => {
     if (names.indexOf(name) === names.lastIndexOf(name)) return name;

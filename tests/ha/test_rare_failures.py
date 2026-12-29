@@ -68,6 +68,22 @@ async def test_entities_that_do_not_unload_keep_the_entry_running(hass, simulati
     assert not simulation.runtime_data.closed
 
 
+async def test_learning_pause_survives_reload_without_changing_the_schedule(hass, simulation):
+    switch = entity_id(hass, 'switch', simulation, 'learning_paused')
+    runtime = simulation.runtime_data
+    schedule = runtime.snapshot().program
+    assert hass.states.get(switch).state == 'off'
+    await hass.services.async_call('switch', 'turn_on', {'entity_id': switch}, blocking=True)
+    await hass.async_block_till_done()
+    assert runtime.statistics.thermal.paused and runtime.snapshot().program == schedule
+    assert await hass.config_entries.async_reload(simulation.entry_id)
+    await hass.async_block_till_done()
+    assert simulation.runtime_data.statistics.thermal.paused and hass.states.get(switch).state == 'on'
+    await hass.services.async_call('switch', 'turn_off', {'entity_id': switch}, blocking=True)
+    await hass.async_block_till_done()
+    assert not simulation.runtime_data.statistics.thermal.paused and hass.states.get(switch).state == 'off'
+
+
 async def test_boiler_value_is_there_after_a_restart(hass, simulation):
     boiler = entity_id(hass, 'number', simulation, 'boiler_flow_setpoint')
     await hass.services.async_call('number', 'set_value', {'entity_id': boiler, 'value': 58}, blocking=True)

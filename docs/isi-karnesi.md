@@ -17,7 +17,7 @@ Faturanızı ya da sayacınızı Home Assistant'ta **Ayarlar → Panolar → Ene
 | Fatura kaydının tarihi neyi gösterir? | Dönemin sonunu ya da başını; yalnız elle girilen faturalar için |
 | 1 m³ gazın enerjisi | m³ ile kWh arasında çevirmek için, başlangıçta 10,64 kWh |
 
-**Birimler:** Gaz, Enerji sayfasına hangi birimle girildiyse o birimle gösterilir ve kendi geçmişiyle karşılaştırılır. m³, L, ft³ gibi hacimler ile kWh, MWh gibi enerjiler birbirine de çevrilir. Çevrilemeyen bir birimde yalnız kendi içinde karşılaştırma yapılır; yüzdeler birime bağlı değildir. 10,64 kWh/m³, doğal gaz faturalarında esas alınan 9155 kcal/m³ üst ısıl değerdir (EPDK 4416 sayılı karar). Faturanızda başka bir değer yazıyorsa onu girin.
+**Birimler:** Gaz, Enerji sayfasına hangi birimle girildiyse o birimle gösterilir ve kendi geçmişiyle karşılaştırılır. m³, L, ft³ gibi hacimler ile kWh, MWh gibi enerjiler birbirine de çevrilir. Çevrilemeyen bir birimde yalnız kendi içinde karşılaştırma yapılır; yüzdeler birime bağlı değildir. 10,64 kWh/m³ başlangıç değeridir. Faturanızdaki veya sağlayıcınızın bildirdiği dönüşüm katsayısını girin.
 
 **Dönemler:** Kayıtların arası genellikle 5 günden uzunsa bunlar fatura sayılır:
 
@@ -35,9 +35,24 @@ Isıtmanın kapalı olduğu tam saatlerde odanın saatte kaç derece soğuduğu.
 
 ## Isınma hızı
 
-Hedefin en az 1 °C altındayken başlayan her ısınma, oda hedefe 0,2 °C yaklaşana kadar ölçülür. Hedef değişirse, pencere açılırsa ya da kayıt kesilirse o ölçüm atılır. En az 3 ölçüm gerekir.
+Ölçüm için oda başlangıçta hedeften en az 1 °C soğuk olmalıdır. İlk ısı talebi ve odanın hedefin 0,2 °C altına ulaştığını gösteren yeni sıcaklık bildirimi gerekir. Bu eşik yalnızca rapora aittir. Termostatın açma ve kapama ayarları değişmez.
 
-Kartın altındaki "ev yaklaşık 17:40 saatinde 22 °C olur" cümlesi bu ölçümlerden, odanın şimdiki sıcaklığından ve programdaki sıradaki ısıtmadan hesaplanır. En az 8 ölçüm farklı havalarda yapılmışsa dış sıcaklık da hesaba katılır. Tahmini bitişe kadar program hedefi değişirse saat gösterilmez. Ev çok erken ısınıyorsa programdaki saati geç, ısınmıyorsa erkene alabilirsiniz; COSA Termostat bunu kendisi yapmaz.
+Başlangıç ve bitişte en fazla beş dakikalık sıcaklık bilgisi kullanılır. Hedef, profil veya mod değişirse, havalandırma algılanırsa, istatistik kaydı 90 saniyeden uzun kesilirse ya da sıcaklık bilgisi 30 dakikadan fazla eskirse ölçüm kesilir. 12 saati aşan veya eşiğe ulaşmayan kayıtlar öğrenmeye girmez.
+
+Son 90 günde en az üç geçerli ölçümden derece başına dakika hesaplanır. Normalde bu sürelerin ortancası kullanılır. Dış sıcaklık kaydı olan en az sekiz ölçümde hava yeterince değişmişse ve daha sıcak havada süre kısalıyorsa tahmin hava koşullarına uyarlanır. Odanın program başlangıcına kadar ne kadar soğuyabileceği, yeterli ısıtmasız kayıt varsa hesaba katılır.
+
+## Ön ısıtma sürelerini karşılaştır
+
+1. Haftalık programı ve istatistik kaydını açın. Kendi dış sıcaklık kaynağınızı seçebilirsiniz. Gaz sayacı gerekmez.
+2. **İstatistik → Evinizin ısı karnesi → Ön ısıtma sürelerini karşılaştır** bölümünü açın. Önümüzdeki 24 saatteki ilk uygun hedef artışı kullanılır. Tahmin tamamlanmadan hedef değişecekse saat gösterilmez.
+3. Odanın hazır olmasını istediğiniz saati seçin. Programı zaten bir saat erkene aldıysanız varsayılan seçim uygundur. Program saati hazır olma saatiyse ilk seçeneği kullanın. Seçim yalnızca paneldeki hesabı değiştirir.
+4. Örneğin 08.00 için sabit başlangıç 07.00 olur. Öğrenilen süre 40 dakika ise 07.20, 85 dakika ise 06.35 önerilir. Mevcut başlangıçla 10 dakikadan fazla gecikme beklenirse uyarı görünür.
+
+Ana kart tam hedef saatini, karşılaştırma ise hedefin 0,2 °C altına yaklaşma süresini gösterir. Zamanlama hesabı mevcut programdaki koşulları kullanır. Saati değiştirmek başlangıç sıcaklığını da değiştirebilir.
+
+Karşılaştırma için eski ve yeni hedeflerin haftalık programdaki geçişle eşleşmesi gerekir. Saat farkı için beş dakika pay bırakılır. Tahmin o ana kadarki ölçümlerle hesaplanır. Talep en geç beş dakika içinde görülmelidir. Süre hedef artışından başlar. Aynı gerçekleşen sürenin hem 60 dakikadan hem tahminden mutlak farkı alınır. Son 90 günde en fazla 100 sonuç tutulur. Kesintiler ve zaman aşımları ayrıca gösterilir. En az 10 tamamlanmış karşılaştırma sonrasında, ortalama mutlak hata daha düşükse ve 10 dakikadan uzun gecikmeler artmadıysa öğrenilen süre daha isabetli sayılır.
+
+Bu bir zamanlama karşılaştırmasıdır. Gaz tasarrufunu ölçmez ve programı değiştirmez. Tüketim değerlendirmesi için benzer dış hava, konfor hedefi ve kullanım koşullarında ayrı sayaç verisi gerekir.
 
 ## Soğuğun bedeli
 
@@ -74,3 +89,15 @@ Gaz kaynağı yoksa iki takvim ayının ısıtma süreleri aynı yöntemle karş
 ### Aynı gaz için iki ayrı kayıt
 
 Enerji panosundaki gaz kaynağı tek kalmalıdır. Fatura ya da sayaç sistemi aynı tüketimi hem kWh hem m³ olarak kaydediyorsa, Cosa gaz ayarlarında isteğe bağlı ikinci istatistiği seçin. Yalnızca aynı gaz tüketimine ait, diğer birimdeki birikimli kaydı kullanın. İki günlük kayıt aynı güne, dönemsel faturalar aynı dönem sınırlarına göre birleştirilir. İki değer mevcutsa gerçek kaydedilmiş değerler gösterilir; biri eksikse yalnızca eksik birim belirtilen katsayıyla hesaplanır. Kapsamlar farklı olduğunda çakışan faturalar iki kez sayılmaz; farklı kayıt sıklıklarında ana kaynak kullanılır. Maliyet Enerji'deki ana kaynaktan bir kez alınır.
+
+## Son 50 ısı talebi çevrimi
+
+İstatistik → Evinizin ısı karnesi bölümünde tamamlanan çevrimleri en yeniden başlayarak açabilirsiniz. Başlangıç ve bitişteki son bildirilen oda sıcaklığı, ilk hedef ve süre görünür. Kayıt boşluğu, yeniden başlatma, havalandırma veya hedef değişimi olan çevrimlerde süre gizlenir. Beş dakikadan eski uç değerler çizgiyle gösterilir. Bildirim sayısı aynı sıcaklık kaydının tekrar okunmasını içermez. Önceki saatlik verilerden çevrim üretilmez. Mevcut saklama ve silme ayarları geçerlidir.
+
+## Kısa çevrimler
+
+Listede tam izlenen taleplerden beş dakikadan kısa olanların payını ve bir saat içinde art arda üç kısa çevrim olup olmadığını gösterir. Bunlar inceleme eşikleridir. Brülör ateşlemesi veya arıza tespiti anlamına gelmez. Günlük ortalama sensörü kendi kurallarıyla çalışır.
+
+## Öğrenmeyi duraklatma
+
+Cihaz sayfasında **Öğrenmeyi duraklat** anahtarını açın. Ek ısı kaynağı etkisini yitirince kapatın. Otomasyonlar da aynı anahtarı kullanabilir. Seçim yeniden başlatmada korunur. Devam eden ısınma ve petek suyu öğrenme dönemleri kesilir. Önceki katsayılar korunur. Duraklamaya değen tam saatler soğuma hesabından çıkarılır. Isı talebi, fatura ve süre kayıtları devam eder.

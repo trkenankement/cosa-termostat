@@ -383,6 +383,10 @@ class FlowAdvisor:
         """
         uses_trim = m.cfg['learn'] and m.automatic and not m.fixed
         uses_bound = m.cfg['learn'] and m.applied is not None
+        if self.entry.options.get('learning_paused'):
+            self.trim.reset()
+            self.bound.reset()
+            return self.trim.value if uses_trim else self.bound.value if uses_bound else 0.0
         if not (uses_trim and self._following(m.out)):
             self.trim.reset()
         elif m.learn and self.trim.observe(
