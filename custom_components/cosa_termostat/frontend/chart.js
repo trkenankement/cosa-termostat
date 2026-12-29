@@ -47,17 +47,17 @@ function byMonth(days) {
   const months = new Map();
   for (const { label, seconds, valid, room, target, recorded_hours: recorded = valid / HOUR, expected_hours: expected = 24 } of days) {
     const name = label.slice(0, 7);
-    const sum = months.get(name) ?? { label: name, seconds: 0, valid: 0, room: 0, target: 0, recorded_hours: 0, expected_hours: 0 };
+    const sum = months.get(name) ?? { label: name, seconds: 0, valid: 0, room: 0, target: 0, roomSeconds: 0, targetSeconds: 0, recorded_hours: 0, expected_hours: 0 };
     sum.seconds += seconds;
     sum.valid += valid;
     sum.recorded_hours += recorded;
     sum.expected_hours += expected;
-    sum.room += valid ? room * valid : 0;
-    sum.target += valid ? target * valid : 0;
+    if (valid && Number.isFinite(room)) { sum.room += room * valid; sum.roomSeconds += valid; }
+    if (valid && Number.isFinite(target)) { sum.target += target * valid; sum.targetSeconds += valid; }
     months.set(name, sum);
   }
   return [...months.values()].map(sum => ({
-    ...sum, room: sum.valid ? sum.room / sum.valid : null, target: sum.valid ? sum.target / sum.valid : null,
+    ...sum, room: sum.roomSeconds ? sum.room / sum.roomSeconds : null, target: sum.targetSeconds ? sum.target / sum.targetSeconds : null,
   }));
 }
 

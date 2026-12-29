@@ -3,7 +3,7 @@ import { columnChart, columnTable, columnsOf } from './chart.js';
 import { choice, foldable, noticeBox, row } from './components.js';
 import { h } from './dom.js';
 import { efficiencyCard } from './efficiency-card.js';
-import { gasCard, homeReportCard } from './report-card.js';
+import { cycleHistoryCard, gasCard, homeReportCard } from './report-card.js';
 import { PERIODS, TOLERANCES } from './prefs.js';
 import { isEnough, recordedPeriods } from './statistics.js';
 
@@ -120,14 +120,23 @@ function results(panel, answer) {
     answer.simulation === true && h('p.notice', { id: 'exampleNote' }, statistics.example),
     answer.recording === false && h('p.notice', null, statistics.recordingOff),
     answer.clock_question === true && clockQuestion(statistics),
-    h('div.statColumns', null,
-      demandCard(panel, answer),
-      h('div.stack', null, comfortCard(panel, answer), efficiencyCard(panel, answer.efficiency))),
-    details(panel, answer),
+    summaryTiles(panel, answer),
+    h('div.statColumns', null, demandCard(panel, answer), comfortCard(panel, answer)),
+    cycleHistoryCard(panel),
+    h('div.statColumns.statEqual', null, efficiencyCard(panel, answer.efficiency), gasCard(panel)),
     homeReportCard(panel),
-    gasCard(panel),
+    details(panel, answer),
     storage(panel, answer),
   ];
+}
+
+function summaryTiles({ t: { statistics }, format }, answer) {
+  const tile = (name, value) => h('div.surface.statSummaryTile', null, h('span.muted', null, name), h('b.statVal', null, value));
+  return h('div.statSummary', null,
+    tile(statistics.demand, format.duration(answer.heat)),
+    tile(statistics.startsSummary, format.number(answer.starts, '', 0)),
+    tile(statistics.comfort, isEnough(answer.eligible) ? format.share(answer.comfort) : statistics.notRecorded),
+    tile(statistics.meanRoom, format.celsius(answer.room) + ' / ' + format.celsius(answer.target)));
 }
 
 /** Recording waits until the user says in Repairs which clock was right. */
@@ -158,12 +167,36 @@ function demandCard(panel, answer) {
     recordedNote(panel, answer),
     columns.length > 0 ? [
       columnChart(panel, columns, { label: statistics.byPeriod, running }),
+      temperatureHistory(panel, columns),
       running && running === columns.at(-1).label && h('p.small', null, statistics.stillRunning),
       h('button.quiet', { id: 'stats-table', 'aria-expanded': isTable, onclick: toggle }, isTable ? statistics.hideTable : statistics.showTable),
       isTable && columnTable(panel, columns, answer.without_records),
     ] : h('p.small', null, statistics.noRecords),
     answer.years && yearsTable(panel, answer.years),
     h('p.small', null, statistics.demandNote));
+}
+
+/** The same recorded hourly/daily/monthly means as the bars and table, never interpolating across gaps. */
+function temperatureHistory({ t: { statistics }, format }, columns) {
+  const present = (part, key) => part.valid > 0 && Number.isFinite(part[key]);
+  const values = columns.flatMap(part => ['room', 'target'].filter(key => present(part, key)).map(key => part[key]));
+  if (!values.length) return null;
+  const lo = Math.floor(Math.min(...values));
+  const hi = Math.max(lo + 1, Math.ceil(Math.max(...values)));
+  const x = i => 10 + 280 * (i + 0.5) / columns.length;
+  const y = t => 100 - (t - lo) / (hi - lo) * 90;
+  const series = (key, lineClass) => columns.flatMap((part, i) => !present(part, key) ? [] : [
+    i > 0 && present(columns[i - 1], key) && h('line', { class: lineClass, x1: x(i - 1), y1: y(columns[i - 1][key]), x2: x(i), y2: y(part[key]) }),
+    h('circle', { class: lineClass, cx: x(i), cy: y(part[key]), r: 1.5 }),
+  ]);
+  return h('div.temperatureHistory', null,
+    h('h3', null, statistics.temperatureHistory),
+    h('p.small', null, statistics.temperatureHistoryNote),
+    h('div.temperaturePlot', null,
+      h('div.temperatureAxis.small', null, h('span', null, format.celsius(hi, 0)), h('span', null, format.celsius(lo, 0))),
+      h('svg', { viewBox: '0 0 300 110', role: 'img', 'aria-label': statistics.temperatureHistory },
+        series('room', 'roomTrace'), series('target', 'targetTrace'))),
+    h('p.small', null, h('span.roomLabel', null, statistics.roomTrace), ' · ', h('span.targetLabel', null, statistics.targetTrace)));
 }
 
 /** This year and the last one side by side: what a day of each month needed. */

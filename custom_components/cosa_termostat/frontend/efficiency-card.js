@@ -15,10 +15,15 @@ export function efficiencyCard(panel, estimate) {
   const percent = value => format.percent(value, 1);
   return card(
     estimate.preliminary && h('p.small', null, efficiency.preliminary(format.number(estimate.hours, unit.hours, 0))),
-    saving(panel, estimate.flow ?? {}, percent),
-    isNumber(estimate.per_kelvin) && row('home', efficiency.cooler, efficiency.lessHeat(percent(estimate.per_kelvin)), efficiency.coolerNote),
-    isNumber(estimate.schedule) && row('calendar', efficiency.schedule, percent(estimate.schedule)),
+    isNumber(estimate.per_kelvin) && row('home', efficiency.cooler, percent(estimate.per_kelvin), efficiency.coolerNote(percent(estimate.per_kelvin))),
+    isNumber(estimate.schedule) && row('calendar', efficiency.schedule, percent(estimate.schedule),
+      isNumber(estimate.schedule_reference) ? efficiency.scheduleNote(format.celsius(estimate.schedule_reference)) : efficiency.scheduleUnknown),
     isNumber(estimate.cycling_loss) && row('info', efficiency.cycling, efficiency.cyclingValue(format.number(estimate.cycling_loss, '', 1))),
+    h('div.flowGuidance', null, h('h3', null, efficiency.flowHeading),
+      isNumber(estimate.flow?.current) && isNumber(estimate.flow?.recommended) && row('info', efficiency.flowValues,
+        format.celsius(estimate.flow.current) + ' / ' + format.celsius(estimate.flow.recommended)),
+      saving(panel, estimate.flow ?? {}, percent),
+      !isNumber(estimate.flow?.saving) && h('p.small', null, efficiency.flowUnknown)),
     method(panel, estimate));
 }
 

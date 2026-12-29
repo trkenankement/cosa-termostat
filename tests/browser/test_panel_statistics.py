@@ -469,3 +469,26 @@ def test_choosing_another_period_keeps_the_page(open_panel):
     page.evaluate('()=>{ui().stats.period=30;ui().render()}')
     expect(page.locator('main')).to_be_visible()
     expect(page.locator('#stats-30')).to_have_attribute('aria-pressed', 'true')
+
+
+@pytest.mark.parametrize('size', [DESKTOP, PHONE])
+def test_design_a_numeric_savings_and_temperature_gap(open_panel, size):
+    page = statistics(
+        open_panel,
+        THREE_DAYS
+        + """
+      stats.efficiency={available:true, hours:80, per_kelvin:8.5, schedule:4.7,
+        schedule_reference:22, flow:{current:45,recommended:55,saving:-2.3,efficiency_now:93.8,efficiency_recommended:91.6}};
+    """,
+        size,
+    )
+    expect(page.locator('.statSummaryTile')).to_have_count(4)
+    expect(page.locator('.temperatureHistory circle.roomTrace')).to_have_count(3)
+    expect(page.locator('.temperatureHistory line.roomTrace')).to_have_count(1)
+    estimate = page.locator('#stats-efficiency')
+    expect(estimate).to_contain_text('Isıtma performansı ve tasarruf önerileri')
+    expect(estimate).to_contain_text('%8,5')
+    expect(estimate).to_contain_text('%4,7')
+    expect(estimate).to_contain_text('22,0 °C')
+    expect(estimate).to_contain_text('45,0 °C / 55,0 °C')
+    expect(estimate).to_contain_text('mevcut düşük ayarı koruyun')

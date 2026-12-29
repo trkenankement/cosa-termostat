@@ -10,6 +10,24 @@ export const STATISTICS = `
 @container page (min-width: 900px) {
   .statColumns { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); align-items: start; }
 }
+.statSummary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.statSummaryTile { display: grid; gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
+.statSummaryTile .statVal { font-size: var(--font-title); }
+@container page (min-width: 900px) {
+  .statSummary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .statColumns.statEqual { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.temperatureHistory { width: 100%; min-width: 0; }
+.temperaturePlot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2); align-items: stretch; }
+.temperaturePlot svg { width: 100%; max-height: 180px; }
+.temperatureAxis { display: flex; flex-direction: column; justify-content: space-between; }
+.roomTrace, .targetTrace { stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.roomTrace { stroke: var(--text); fill: var(--text); }
+.targetTrace { stroke: var(--heat); fill: var(--heat); stroke-dasharray: 4 3; }
+.roomLabel { color: var(--text); }
+.targetLabel { color: var(--text); }
+.flowGuidance { margin-block: var(--space-3); padding: var(--space-3); border: var(--line); border-radius: var(--round-small); }
+.gasSplit { margin-block: var(--space-3); }
 .statHero { display: grid; gap: var(--space-2); justify-items: start; }
 .statHero h2 { margin: 0; }
 .verdict { font-size: var(--font-title); font-weight: 500; }

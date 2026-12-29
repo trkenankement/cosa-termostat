@@ -22,7 +22,6 @@ export function homeReportCard(panel) {
     forecast(panel, answer.forecast),
     timing(panel, answer),
     answer.thermal?.paused && h('p.small', null, report.paused),
-    cycleHistory(panel, answer.thermal),
     foldable(panel, 'report', report.how, h('p.small', null, report.method)));
 }
 
@@ -60,6 +59,7 @@ export function gasCard(panel) {
   return h('section.surface.gasCard', { id: 'gas' },
     h('h2', null, comparison?.kind === 'time' ? gas.headingTime : gas.heading),
     comparisonPart(panel, answer),
+    gasSplit(panel, answer),
     periods.length > 0 ? periodTable(panel, answer) : noGas(panel, answer.gas));
 }
 
@@ -84,6 +84,23 @@ function comparisonPart({ t: { gas }, format }, { comparison, gas: source, hot_w
       : h('p.small', null, gas.noWeather),
     hasWeather && comparison.kind === 'gas' && h('p.small', null, waterNote(gas, format, source, hotWater)),
   ];
+}
+
+function gasSplit({ t: { gas }, format }, { periods, gas: source, hot_water: hotWater }) {
+  const period = periods.at(-1);
+  const base = hotWater?.kwh_per_day;
+  if (!period || !Number.isFinite(base) || !Number.isFinite(period.days) || !(period.kwh > 0)) {
+    return h('p.small', { id: 'gas-split' }, gas.splitUnavailable);
+  }
+  const water = Math.max(0, Math.min(period.kwh, base * period.days));
+  const heat = period.kwh - water;
+  const split = kwh => amount(format, source, kwh, period.m3 == null ? null : period.m3 * kwh / period.kwh);
+  return h('div.gasSplit', { id: 'gas-split' },
+    h('h3', null, gas.splitHeading),
+    h('p.small', null, format.span(period.span, true)),
+    row('flame', gas.splitHeating, split(heat)),
+    row('info', gas.splitWater, split(water)),
+    h('p.small', null, waterNote(gas, format, source, hotWater), ' ', gas.splitNote));
 }
 
 function waterNote(gas, format, source, { kwh_per_day: perDay, source: known }) {
@@ -155,18 +172,23 @@ function timing(panel, answer) {
   );
 }
 
-function cycleHistory(panel, data) {
+export function cycleHistoryCard(panel) {
+  const data = panel.report.answer?.thermal;
   const { format, t: { report, unit } } = panel;
-  if (!data?.runs?.length) return null;
-  return foldable(panel, 'demandRuns', report.runs,
-    h('p.small', null, report.runHint),
-    data.complete > 0 && h('p.small', null, report.shortRuns, ' · ', data.short, ' / ', data.complete, ' · ', format.share(data.short / data.complete)),
-    data.frequent && h('p.small', null, report.frequent),
-    data.runs.map(run => h('p.small', null,
+  const runLine = run => h('p.small', null,
       h('b', null, format.dayTime(run.start), ' – ', format.dayTime(run.end, run.start)),
       ' · ', run.clean ? format.number((run.end - run.start) / 60, unit.minutes, 1) : report.partialRun,
       ' · ', run.initial_age != null && run.initial_age <= 300 ? format.celsius(run.initial) : '—',
       ' → ', run.final_age != null && run.final_age <= 300 ? format.celsius(run.final) : '—',
       ' · ', report.samples(run.readings),
-      ' · ', report.runTarget, ' ', format.celsius(run.target))));
+      ' · ', report.runTarget, ' ', format.celsius(run.target));
+  const complete = (data?.runs ?? []).filter(run => run.clean).slice(0, 5);
+  return h('section.surface', { id: 'demand-runs' },
+    h('h2', null, report.recentRuns), h('p.small', null, report.runScope),
+    complete.length ? h('div.recentRuns', null, complete.map(runLine)) : h('p.small', null, report.noRuns),
+    data?.runs?.length > 0 && foldable(panel, 'demandRuns', report.runs,
+      h('p.small', null, report.runHint),
+      data.complete > 0 && h('p.small', null, report.shortRuns, ' · ', data.short, ' / ', data.complete, ' · ', format.share(data.short / data.complete)),
+      data.frequent && h('p.small', null, report.frequent),
+      data.runs.map(runLine)));
 }

@@ -421,8 +421,10 @@ def test_timing_is_read_only_and_shows_filled_results(open_panel):
     expect(card.locator('#timing-score')).to_contain_text('12 tamamlanmış')
     card.locator('#ready-after').select_option('90')
     expect(card.locator('#timing-suggestion')).to_contain_text('16:10')
-    card.get_by_text('Son 50 ısı talebi çevrimi', exact=True).click()
-    expect(card).to_contain_text('8 sıcaklık bildirimi')
+    cycles = page.locator('#demand-runs')
+    expect(cycles.locator('.recentRuns')).to_contain_text('8 sıcaklık bildirimi')
+    cycles.get_by_text('Son 50 ısı talebi çevrimi', exact=True).click()
+    expect(cycles.locator('details')).to_contain_text('8 sıcaklık bildirimi')
 
 
 def test_english_timing_without_enough_history(open_panel):
@@ -433,3 +435,36 @@ def test_english_timing_without_enough_history(open_panel):
     card.get_by_text('Compare warm-up times', exact=True).click()
     expect(card).to_contain_text('Keep your schedule')
     expect(card.locator('#timing-suggestion')).to_have_count(0)
+
+
+@pytest.mark.parametrize('options', [panel_page.DESKTOP, panel_page.PHONE])
+def test_recent_cycles_and_gas_split_are_visible_on_both_sizes(open_panel, options):
+    run = {
+        'start': 1798203600,
+        'end': 1798207200,
+        'initial': 20,
+        'final': 22,
+        'initial_age': 60,
+        'final_age': 60,
+        'target': 22,
+        'clean': True,
+        'readings': 8,
+    }
+    runs = [{**run, 'start': run['start'] - i * 7200, 'end': run['end'] - i * 7200} for i in range(8)]
+    runs.insert(0, {**run, 'clean': False})
+    page = open_report(open_panel, options=options, thermal={'runs': runs, 'complete': 8, 'short': 0})
+    cycles = page.locator('#demand-runs')
+    expect(cycles.locator('.recentRuns p')).to_have_count(5)
+    expect(cycles.locator('details')).not_to_have_attribute('open', '')
+    cycles.locator('summary').click()
+    expect(cycles.locator('details .body p')).to_have_count(11)
+    split = page.locator('#gas-split')
+    expect(split).to_contain_text('Isınma gazı (tahmini)')
+    expect(split).to_contain_text('Sıcak su ve ocak (tahmini)')
+    expect(split).to_contain_text('18,0 m³')
+    expect(split).to_contain_text('61,2 m³')
+
+
+def test_gas_split_missing_baseline_is_not_reported_as_zero(open_panel):
+    page = open_report(open_panel, hot_water={'source': None, 'kwh_per_day': None})
+    expect(page.locator('#gas-split')).to_contain_text('yeterli fatura verisi yok')

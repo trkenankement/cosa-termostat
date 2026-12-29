@@ -546,6 +546,11 @@ const TABLE = {
       'This period has too few records for shares.',
     ],
     demand: ['Isıtma süresi', 'Heating time'],
+    temperatureHistory: ['Oda ve hedef sıcaklığı', 'Room and target temperature'],
+    temperatureHistoryNote: ['Üstteki ısıtma sütunlarıyla aynı dönemlerin kayıtlı ortalamaları; kesin açılış/kapanış anları değildir. Ayrıntılar tabloda.', 'Recorded means for the periods in the heating columns above; not exact on/off times. Details in the table.'],
+    roomTrace: ['Oda (düz çizgi)', 'Room (solid line)'],
+    targetTrace: ['Hedef (kesikli çizgi)', 'Target (dashed line)'],
+    startsSummary: ['Isı talebi başlangıcı', 'Heat demand starts'],
     perDay: [total => `günde ortalama · toplam ${total}`, total => `a day on average · ${total} in total`],
     demandShare: [
       (share, starts) => `Sürenin ${share} kadarı · ${starts} kez ısı talebi başladı`,
@@ -654,7 +659,7 @@ const TABLE = {
   },
 
   efficiency: {
-    heading: ['Verim ve tasarruf (tahmini)', 'Efficiency and savings (estimate)'],
+    heading: ['Isıtma performansı ve tasarruf önerileri', 'Heating performance and savings suggestions'],
     needsOutdoor: [
       'Tahmin için en az 12 saatlik dış sıcaklık kaydı gerekiyor.',
       'At least 12 hours of outdoor temperature records are needed.',
@@ -679,17 +684,22 @@ const TABLE = {
     ],
     moreGas: ['Öneri daha çok gaz kullanır', 'The recommendation uses more gas'],
     moreGasNote: [
-      (extra, now, then) => `Petek suyunu öneriye çıkarmak gazı yaklaşık ${extra} artırır (yoğuşma verimi ${now} → ${then}). Oda istediğiniz sıcaklığa ulaşıyorsa değiştirmeniz gerekmez.`,
-      (extra, now, then) => `Raising the flow to the recommendation would use about ${extra} more gas (condensing efficiency ${now} → ${then}). If the room reaches the temperature you want, there is no need to change it.`,
+      (extra, now, then) => `Petek suyunu öneriye çıkarmak gazı yaklaşık ${extra} artırır (yoğuşma verimi ${now} → ${then}). Daha yüksek ayar soğuk havada konforu korumak için önerilir. Oda hedef sıcaklığa ulaşıyorsa mevcut düşük ayarı koruyun.`,
+      (extra, now, then) => `Raising the flow to the recommendation would use about ${extra} more gas (condensing efficiency ${now} → ${then}). The higher setting is for comfort in colder weather. Keep the current lower setting if the room reaches its target.`,
     ],
     recommended: ['Öneriyle kombi verimi', 'Boiler efficiency on the recommendation'],
-    cooler: ['Odayı 1 °C düşürmek', 'Room 1 °C cooler'],
+    cooler: ['Oda sıcaklığını 1 °C düşürmenin etkisi', 'Effect of lowering room temperature by 1 °C'],
     coolerNote: [
-      'Aynı havada oda örneğin 22 yerine 21 °C olsaydı gereken ısıdaki düşüş. Fatura indirimi değildir.',
-      'Estimated reduction in heat needed if the room were 21 instead of 22 °C in the same weather. Bill savings may differ.',
+      share => `Aynı dış hava koşullarında oda 22 yerine 21 °C'de tutulursa ısınmada kullanılan gazın yaklaşık ${share} azalması beklenir.`,
+      share => `If the room is kept at 21 instead of 22 °C in the same weather, heating gas use is expected to decrease by about ${share}.`,
     ],
     lessHeat: [share => `${share} daha az ısı`, share => `${share} less heat`],
-    schedule: ['Programın kazancı (sürekli konfora göre)', 'Schedule saving (vs. comfort all day)'],
+    schedule: ['Seçili dönemde sağlanan tasarruf (tahmini)', 'Estimated savings in the selected period'],
+    scheduleNote: [reference => `Ölçülen oda sıcaklıkları, sürekli Evde profili (${reference}) varsayımıyla karşılaştırıldı. Programın aktif olduğunu doğrulamaz.`, reference => `Recorded room temperatures compared with the home profile (${reference}) held continuously. Does not verify schedule activation.`],
+    scheduleUnknown: ['Sürekli Evde profiliyle karşılaştırma; referans sıcaklık bilgisi yok.', 'Compared with continuous home profile; reference temperature unavailable.'],
+    flowHeading: ['Petek suyu sıcaklığı', 'Radiator flow temperature'],
+    flowValues: ['Mevcut ayar / hesaplanan öneri', 'Current setting / calculated recommendation'],
+    flowUnknown: ['Tüketim farkını hesaplamak için mevcut sabit ayar bilgisi gerekli.', 'A current fixed setting is required to estimate the difference in consumption.'],
     cycling: ['Tahmini aç/kapa kaybı', 'Estimated cycling loss'],
     cyclingValue: [value => `${value} yüzde puan`, value => `${value} percentage points`],
     how: ['Nasıl hesaplandı?', 'How is this calculated?'],
@@ -701,12 +711,15 @@ const TABLE = {
     signature: ['Enerji imzası (PRISM)', 'Energy signature (PRISM)'],
     slope: [slope => `eğim ${slope}`, slope => `slope ${slope}`],
     method: [
-      'Isı ihtiyacı derece-saat yöntemiyle (oda − bedava ısı − dış sıcaklık), kombi verimi doğalgaz yanma hesabıyla (baca gazı dönüş suyundan 5 K sıcak, BRE ile karşılaştırıldı), aç/kapa kaybı Orr vd. 2009 ölçümleriyle hesaplanır. Verim üst ısıl değere göredir. Çevrim kaybı için talep süresinin en az %80’ini kapsayan en az üç tam çevrim gerekir. Karşılaştırma iki ayarda da aynı ısının sağlanabildiğini varsayar. Sayaç ölçümü değildir; kaynaklar ve formüller belgede.',
-      'Heat need by degree-hours (room − free heat − outdoor), boiler efficiency from natural-gas combustion (flue 5 K above return, checked against BRE), cycling loss from Orr et al. 2009. Gross (HHV) efficiency. Cycling loss requires at least three complete cycles covering at least 80% of demand time. Both settings are assumed to deliver the same heat. Not metered gas; sources and formulas in the docs.',
+      'Isı ihtiyacı derece-saat yöntemiyle (oda − bedava ısı − dış sıcaklık), kombi verimi doğalgaz yanma hesabıyla (baca gazı dönüş suyundan 5 K sıcak, BRE ile karşılaştırıldı), aç/kapa kaybı Orr vd. 2009 ölçümleriyle hesaplanır. Verim üst ısıl değere göredir. Çevrim kaybı için talep süresinin en az %80’ini kapsayan en az üç tam çevrim gerekir. Karşılaştırma iki ayarda da aynı ısının sağlanabildiğini varsayar. Oda sıcaklığı ve program tahminleri kombi veriminin değişmediğini varsayar; sayaç ölçümü değildir. Sıcak su, ocak ve sabit fatura bedelleri hariçtir; yüzdeler toplanmaz. Kaynaklar ve formüller belgede.',
+      'Heat need by degree-hours (room − free heat − outdoor), boiler efficiency from natural-gas combustion (flue 5 K above return, checked against BRE), cycling loss from Orr et al. 2009. Gross (HHV) efficiency. Cycling loss requires at least three complete cycles covering at least 80% of demand time. Both settings are assumed to deliver the same heat. Room temperature and schedule estimates assume unchanged boiler efficiency; not metered gas. Hot water, cooking and fixed bill charges are excluded. Percentages are not additive. Sources and formulas in the docs.',
     ],
   },
 
   report: {
+    recentRuns: ['Son 5 tamamlanan ısıtma çevrimi', 'Last 5 completed heating cycles'],
+    runScope: ['Tüm kayıtlardaki son çevrimler; seçili dönemle sınırlı değildir. Eksik ölçüm: -', 'Most recent cycles across records, not limited to the selected period. Missing readings: -'],
+    noRuns: ['Henüz tamamlanmış çevrim kaydı yok.', 'No completed cycles recorded yet.'],
     paused: ['Öğrenme duraklatıldı. Isıtma ve süre kaydı devam ediyor.', 'Learning paused. Heating and time records continue.'],
     timing: ['Ön ısıtma sürelerini karşılaştır', 'Compare warm-up times'],
     caution: ['Bu hesap programı değiştirmez. Programı zaten erkene aldıysanız hazır olmasını istediğiniz saati seçin. Sonuçlar zamanlama tahminidir, gaz tasarrufunu göstermez.',
@@ -793,6 +806,11 @@ const TABLE = {
   },
 
   gas: {
+    splitHeading: ['Isınma gazı / sıcak su ve ocak', 'Heating gas / hot water and cooking'],
+    splitHeating: ['Isınma gazı (tahmini)', 'Heating gas (estimated)'],
+    splitWater: ['Sıcak su ve ocak (tahmini)', 'Hot water and cooking (estimated)'],
+    splitUnavailable: ['Isınma ve sıcak su/ocak payını ayırmak için yeterli fatura verisi yok.', 'Insufficient bill data to separate heating from hot water and cooking.'],
+    splitNote: ['Bileşenler ayrı sayaçla ölçülmedi; toplam gazla sınırlı tahmindir.', 'Components are not separately metered; estimates are capped at total gas.'],
     heading: ['Gaz ve faturalar', 'Gas and bills'],
     headingTime: ['Önceki döneme göre ısıtma', 'Heating compared with before'],
     use: {
