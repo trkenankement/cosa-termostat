@@ -169,6 +169,41 @@ class StatisticsTests(unittest.TestCase):
         s.prune(t + 86400 * 9, 7)
         self.assertEqual(s.hours, {})
 
+    def test_retention_prunes_learning_even_without_hourly_rows(self):
+        old = self.t
+        recent = old + 2 * 86400
+        now = recent + 3600
+        warmup = [old, 600, 20, 22, 22, 5]
+        recent_warmup = [recent, 600, 20, 22, 22, 5]
+        s = LocalStatistics(
+            {
+                'version': 2,
+                'hours': {},
+                'warmups': [warmup, recent_warmup],
+                'thermal': {
+                    'scores': [[old, 600, 600], [recent, 600, 600]],
+                    'excluded': [old, recent],
+                    'runs': [
+                        {'start': old, 'initial': 20, 'target': 22, 'end': old + 600, 'final': 22},
+                        {'start': recent, 'initial': 20, 'target': 22, 'end': recent + 600, 'final': 22},
+                    ],
+                },
+            },
+            now,
+        )
+        s.prune(now, 1)
+        self.assertEqual(s.hours, {})
+        self.assertEqual(s.warmups, [recent_warmup])
+        self.assertEqual(s.thermal.scores, [[recent, 600, 600]])
+        self.assertEqual(s.thermal.excluded, {recent})
+        self.assertEqual([r.start for r in s.thermal.runs], [recent])
+        self.assertTrue(s.dirty)
+        saved = LocalStatistics(s.data(), now)
+        self.assertEqual(saved.warmups, [recent_warmup])
+        self.assertEqual(saved.thermal.scores, [[recent, 600, 600]])
+        saved.prune(now, 1)
+        self.assertFalse(saved.dirty)
+
     def test_restart_while_clock_behind_preserves_next_bucket(self):
         s = self.stats
         for delta in (3540, 3600, 3660):

@@ -87,12 +87,14 @@ class Thermal:
             'live': asdict(self.live) if self.live else None,
         }
 
-    def prune(self, cutoff):
+    def prune(self, cutoff) -> bool:
+        before = (len(self.scores), len(self.excluded), len(self.runs), self.live is not None)
         self.scores = [r for r in self.scores if r[0] >= cutoff]
         self.excluded = {h for h in self.excluded if h >= cutoff}
         self.runs = [r for r in self.runs if r.start >= cutoff]
         if self.live and self.live.start < cutoff:
             self.live = None
+        return before != (len(self.scores), len(self.excluded), len(self.runs), self.live is not None)
 
     def finish(self, row, outcome):
         if 'estimate' in row:

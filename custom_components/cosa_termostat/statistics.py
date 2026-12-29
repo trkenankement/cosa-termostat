@@ -184,10 +184,16 @@ class LocalStatistics:
         self.retention = days * 86400
         cutoff = int(now // 3600) * 3600 - self.retention
         self.pruned_hour = int(now // 3600)
-        self.thermal.prune(cutoff)
+        if self.thermal.prune(cutoff):
+            self.dirty = True
+        # Learning records can outlive the hourly buckets that once contained
+        # them. Apply the retention limit even if the hours are already empty.
+        warmups = [row for row in self.warmups if row[0] >= cutoff]
+        if len(warmups) != len(self.warmups):
+            self.warmups = warmups
+            self.dirty = True
         if self.hours and min(self.hours) < cutoff:
             self.hours = {k: v for k, v in self.hours.items() if k >= cutoff}
-            self.warmups = [row for row in self.warmups if row[0] >= cutoff]
             self.dirty = True
 
     def _hour(self, t):

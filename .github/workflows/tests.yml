@@ -88,7 +88,8 @@ jobs:
           python -m pip install --no-deps -r requirements_test_ha_harness.txt
           python -m pip install -r requirements_test_ha.txt
       - name: Home Assistant tests
-        run: python -m coverage run --source=custom_components/cosa_termostat -m pytest -q tests/ha
+        # Log the current case and fail a stuck case before the whole job times out.
+        run: python -m coverage run --source=custom_components/cosa_termostat -m pytest -vv --timeout=180 --durations=10 tests/ha
       - name: Python coverage summary
         run: |
           echo '### Python coverage for this test suite' >> "$GITHUB_STEP_SUMMARY"
