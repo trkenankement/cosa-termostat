@@ -3,7 +3,7 @@
 ## Yayımlanmamış
 
 - Program sayfası, sıradaki sıcaklık artışından sonra odanın ne zaman ısınacağını ve o saatte sıcak olması için ne zaman başlamak gerektiğini yazar. Yalnız bilgidir, programı değiştirmez.
-- "Akıllı ısıtma doğruluğu" her zaman son 90 güne bakar; gün ve hafta görünümünde hiç dolamıyordu.
+- "Akıllı ısıtma doğruluğu" artık "Isınma tahmininin hatası" adını taşır ve her zaman son 90 güne bakar; gün ve hafta görünümünde hiç dolamıyordu.
 - Home Assistant'ı yeniden başlatmak süren ısınma ölçümünü artık silmez.
 - İstatistik kartlarının adları ve açıklamaları sadeleşti. Anlaşılmayan °C·sa satırları, süre ölçeği ve yinelenen bilgiler kalktı.
 - Panelde gösterilmeyen metinler silindi.

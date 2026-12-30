@@ -601,6 +601,28 @@ def test_the_program_tells_when_the_home_will_be_warm(open_panel):
     expect(line).to_have_count(0)
 
 
+def test_the_warm_time_follows_the_saved_program(open_panel):
+    rise = 1798203600
+    report = {**REPORT, 'forecast': {'start': rise, 'warm': rise + 7140, 'room': 21, 'target': 22, 'near': 5700}}
+    page = open_panel(panel_page.PHONE, panel_page.FULL + ANSWER % json.dumps(report), now='2026-12-25T09:00:00Z')
+    panel_page.tab(page, 'program')
+    line = page.locator('#warm-forecast')
+    expect(line).to_contain_text('16:00')
+    asked = page.evaluate("sent('home_report').length")
+    page.evaluate('ui().poll()')
+    page.evaluate('ui().poll()')
+    assert page.evaluate("sent('home_report').length") == asked  # nothing changed
+    # The program was saved: the old hour goes at once, the new one comes with the next reading.
+    page.evaluate(
+        """()=>{report.forecast={...report.forecast,start:report.forecast.start+7200,warm:report.forecast.warm+7200};
+        ui().view={...ui().view,profiles:{...ui().view.profiles,home:21.5}};ui().report.isForecastOld=()=>false;ui().render()}"""
+    )
+    expect(line).to_have_count(0)
+    page.evaluate('delete ui().report.isForecastOld')
+    page.evaluate("ui().view={...ui().view,profiles:{...ui().view.profiles,home:21.5}};ui().go('program')")
+    page.wait_for_function(f"sent('home_report').length>{asked}")
+
+
 def test_out_of_range_cycles_are_not_counted(open_panel):
     partial = {'clean': False, 'start': 1798203600, 'end': 1798203600, 'target': 22, 'readings': 0}
     outside = {**partial, 'clean': True, 'start': 1798203600 - 40 * 86400, 'end': 1798207200 - 40 * 86400}

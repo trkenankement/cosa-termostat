@@ -85,7 +85,7 @@ const ROUND = 300; // s; the estimate is not more exact than that
 
 /** When the home will be warm after the next rise of the program on the thermostat. */
 function warmLine({ report, draft, format, t: { program } }) {
-  const { start, warm, target } = report.answer?.forecast ?? {};
+  const { start, warm, target } = report.forecast ?? {};
   if (draft.isDirty() || !Number.isFinite(warm) || !(start > Date.now() / 1000) || warm - start < 2 * ROUND) return null;
   const about = stamp => format.dayTime(Math.round(stamp / ROUND) * ROUND, start);
   return h('p.small', { id: 'warm-forecast' },

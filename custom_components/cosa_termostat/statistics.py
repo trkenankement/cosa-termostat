@@ -96,7 +96,8 @@ def _valid_warming(row, now):
         and type(row.get('waiting')) is bool
         and numeric(row.get('room'), -30, 60)
         and numeric(row.get('target'), 5, 32)
-        and (row.get('outdoor') is None or numeric(row['outdoor'], -50, 45))
+        and 'outdoor' in row
+        and (row['outdoor'] is None or numeric(row['outdoor'], -50, 45))
         and isinstance(row.get('mode'), (list, tuple))
         and len(row['mode']) == 2
         and ('estimate' not in row or numeric(row['estimate'], 0, WARM_LONGEST))

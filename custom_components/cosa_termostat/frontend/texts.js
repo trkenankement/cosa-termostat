@@ -738,7 +738,7 @@ const TABLE = {
     coolingContext: [outdoor =>  'Isıtma kapalı · dışarıda ort. ' + outdoor, outdoor => 'Heating off · outside avg. ' + outdoor],
     warmingTitle: ['Isınma hızı', 'Warming rate'],
     warmingContext: [count => count + ' kayıtlı ısınma', count => count + ' recorded warm-ups'],
-    coldCostContext: ['Dışarısı 1 °C soğuduğunda · fatura kayıtları', 'Per 1 °C colder outside · billing records'],
+    coldCostContext: ['Fatura kayıtlarından', 'From the billing records'],
     dayUnitShort: ['/gün', '/day'],
     selectedCyclesHeading: ['Isıtma çevrimleri', 'Heating cycles'],
     selectedRecentRuns: ['Son 5 çevrim', 'Last 5 cycles'],
@@ -803,8 +803,8 @@ const TABLE = {
     ],
     how: ['Nasıl hesaplandı?', 'How is this calculated?'],
     method: [
-      'Son 90 günün kayıtları kullanılır. Isıyı tutma: ısıtma kapandıktan bir saat sonrasından başlayarak odanın saatlik soğuması. Isınma hızı: her ısınmanın başından hedefe varışına kadar geçen süre. Soğuğun bedeli: ısıtmaya giden gazın derece-güne bölümü. Hepsi tahmindir.',
-      'The records of the last 90 days are used. Holding heat: how much the room cools each hour, from one hour after the heating stopped. Warming up: the time of each warm-up until the target. What the cold costs: gas for heating divided by degree-days. All of it is an estimate.',
+      'Son 90 günün kayıtları kullanılır. Isıyı tutma: ısıtma kapandıktan bir saat sonrasından başlayarak odanın saatlik soğuması. Isınma hızı: her ısınmanın başından hedefe varışına kadar geçen süre. Hava 1 °C soğuyunca ek gaz: ısıtmaya giden gazın derece-güne bölümü. Hepsi tahmindir.',
+      'The records of the last 90 days are used. Holding heat: how much the room cools each hour, from one hour after the heating stopped. Warming up: the time of each warm-up until the target. Extra gas per 1 °C colder: gas for heating divided by degree-days. All of it is an estimate.',
     ],
   },
 

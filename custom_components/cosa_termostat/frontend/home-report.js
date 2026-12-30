@@ -8,6 +8,7 @@ export class HomeReport {
   #request = null;
   #readAt = 0;
   #answerFor = null;
+  #program = null; // what the thermostat ran when the answer was asked for
 
   answer = null; // null: not read yet
 
@@ -48,6 +49,23 @@ export class HomeReport {
     return this.#request?.key !== key && (this.#answerFor !== key || Date.now() - this.#readAt >= REFRESH);
   }
 
+  #running() {
+    const { rows, profiles, mode } = this.#panel.view ?? {};
+    return JSON.stringify([rows, profiles, mode]);
+  }
+
+  /** When the home will be warm; nothing after the program or the mode has changed since. */
+  get forecast() {
+    return this.#program === this.#running() ? this.answer?.forecast : null;
+  }
+
+  /** The Program tab shows the forecast: it is read again after a change, after its rise and like all else. */
+  isForecastOld() {
+    if (this.isReading) return false;
+    const passed = this.answer?.forecast?.start <= Date.now() / 1000 && Date.now() - this.#readAt >= 60000;
+    return this.isOld() || this.#program !== this.#running() || passed;
+  }
+
   /** ``fresh``: also the gas of the last minute is read again. */
   async read({ fresh = false } = {}) {
     const panel = this.#panel;
@@ -56,6 +74,7 @@ export class HomeReport {
     const { entry } = panel;
     const { start, end } = panel.stats.range;
     const request = this.#request = { key };
+    const program = this.#running();
     let answer;
     try {
       answer = await panel.read({ type: 'cosa_termostat/home_report', entry_id: entry, start, end, ...(fresh && { fresh }) });
@@ -66,6 +85,7 @@ export class HomeReport {
     this.#request = null;
     this.#readAt = isPassing(answer?.failure) ? 0 : Date.now();
     this.#answerFor = key;
+    this.#program = program;
     this.answer = answer ?? { available: false };
     if (panel.tab === 'program') panel.render(); // it tells when the home will be warm
     else panel.drawStatistics();

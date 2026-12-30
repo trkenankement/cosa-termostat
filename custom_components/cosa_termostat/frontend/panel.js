@@ -281,7 +281,9 @@ class CosaTermostatPanel extends HTMLElement {
     // Read ahead once, so that the statistics are there when their tab is opened.
     const isShown = this.tab === 'statistics';
     if (isShown ? this.stats.isOld() : this.stats.isMissing()) void this.stats.read();
-    if (isShown ? this.report.isOld() : this.report.isMissing()) void this.report.read();
+    const isWanted = this.tab === 'program' ? this.report.isForecastOld()
+      : isShown ? this.report.isOld() : this.report.isMissing();
+    if (isWanted) void this.report.read();
   }
 
   #selectEntry(remembered) {
