@@ -1,6 +1,6 @@
 # Sürüm notları
 
-## Yayımlanmamış
+## 2026.5
 
 - İstatistik sayfasında bu ayın gaz ve maliyet tahmini görünür. Bu ay, önceki üç ayla havanın etkisi ayrılarak karşılaştırılır.
 - Isı karnesi ve son çevrimler seçilen tarih aralığını izler. Sayfa telefonda ve geniş ekranda yeniden düzenlendi.
