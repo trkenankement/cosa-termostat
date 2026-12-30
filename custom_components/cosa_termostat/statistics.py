@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from array import array
 import math
+from typing import Any, TypeGuard
 from zoneinfo import ZoneInfo
 
 from .thermal import Thermal
@@ -46,7 +47,7 @@ def mean_run(rows, running=0.0):
     return mean
 
 
-def numeric(value, low, high):
+def numeric(value: Any, low: float, high: float) -> TypeGuard[float]:
     return type(value) in (int, float) and low <= value <= high
 
 
@@ -202,7 +203,7 @@ class LocalStatistics:
         key = int(t // 3600) * 3600
         if key not in self.hours:
             self.hours = {k: v for k, v in self.hours.items() if key - self.retention <= k <= key}
-            self.hours[key] = [0.0] * SIZE
+            self.hours[key] = array('d', bytes(8 * SIZE))  # zeros
         return self.hours[key]
 
     def observe(self, now, sample, outdoor=None, *, reading_age=0, scheduled=False):
@@ -498,7 +499,7 @@ class LocalStatistics:
 
         first_record = min((h for h, r in self.hours.items() if r[0] > 0), default=None)
         calendar = days in ('calendar_week', 'calendar_month', 'calendar_year', 'year')
-        passed = {}  # seconds of each hour, day or month of the range that are over
+        passed: dict = {}  # seconds of each hour, day or month of the range that are over
         begin = first
         while begin < now:
             # From one label to the next: the hours of a year would take long even without any records.
@@ -512,7 +513,7 @@ class LocalStatistics:
             key = label(begin)
             passed[key] = passed.get(key, 0) + min(end, now) - begin
             begin = end
-        groups = {}
+        groups: dict = {}
         for hour, row in hours:
             key = label(hour)
             acc = groups.setdefault(key, [0.0] * 4)

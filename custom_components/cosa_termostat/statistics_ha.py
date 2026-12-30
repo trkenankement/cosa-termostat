@@ -148,8 +148,9 @@ async def _archive(runtime):
 def _outdoor(runtime, now):
     """The flow advisor's smoothed outdoor temperature if it is current."""
     average = runtime.flow_advisor.recorded_outdoor if runtime.flow_advisor is not None else None
-    at = None if average is None else average.at
-    return average.value if at is not None and 0 <= now - at <= 600 else None
+    if average is None or average.at is None:
+        return None
+    return average.value if 0 <= now - average.at <= 600 else None
 
 
 def _thermostat_agrees(runtime):

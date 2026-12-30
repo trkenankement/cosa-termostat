@@ -62,11 +62,15 @@ def _stored(data) -> list[dict]:
     found: dict[str, dict] = {}
     for item in items if isinstance(items, list) else []:
         try:
-            template = {'id': _id(item['id']), 'name': _name(item['name']), 'rows': _rows(item['rows'])}
+            wanted = _id(item['id'])
+            template = {'id': wanted, 'name': _name(item['name']), 'rows': _rows(item['rows'])}
         except (TemplateError, TypeError, KeyError):
             continue
-        found.setdefault(template['id'], template)
+        found.setdefault(wanted, template)
     return list(found.values())
+
+
+Items = list[dict]  # inside the class, ``list`` is its method
 
 
 class Templates:
@@ -82,7 +86,7 @@ class Templates:
         async with self.lock:
             return await self._load()
 
-    async def save(self, name, rows, template_id=None) -> list[dict]:
+    async def save(self, name, rows, template_id=None) -> Items:
         """A new template, or the changed one with ``template_id``."""
         content = {'name': _name(name), 'rows': _rows(rows)}
         wanted = None if template_id is None else _id(template_id)
@@ -97,7 +101,7 @@ class Templates:
 
         return await self._change(change)
 
-    async def delete(self, template_id) -> list[dict]:
+    async def delete(self, template_id) -> Items:
         wanted = _id(template_id)
 
         def change(items):
@@ -120,7 +124,7 @@ class Templates:
     def _store(self) -> Store:
         return Store(self.hass, 1, self.key, private=True, atomic_writes=True)
 
-    async def _load(self) -> list[dict]:
+    async def _load(self) -> Items:
         if self._closed:
             raise TemplateError('not_found')
         if self._items is None:
@@ -130,7 +134,7 @@ class Templates:
                 raise self._storage_error('read', err) from None
         return self._items
 
-    async def _change(self, change: Callable[[list[dict]], list[dict]]) -> list[dict]:
+    async def _change(self, change: Callable[[Items], Items]) -> Items:
         async with self.lock:
             items = change(await self._load())
             self._items = None  # read the file again unless the write is known to be good

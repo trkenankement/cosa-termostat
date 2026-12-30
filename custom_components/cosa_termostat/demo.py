@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 import json
 from math import cos, pi, sin
+from typing import Any
 
 from . import gas
 from .protocol_core import protocol as p
@@ -30,7 +31,7 @@ def outdoor(local: datetime) -> float:
 
 
 def scheduled(program: p.WeeklyProgram, local: datetime) -> str:
-    return program.profile_at(local.weekday(), (local.hour * 60 + local.minute) // 15)
+    return program.profile_at(local.weekday(), (local.hour * 60 + local.minute) // 15) or 'home'
 
 
 class House:
@@ -59,7 +60,8 @@ class House:
 def past(profiles: dict, now: float, zone) -> tuple[House, LocalStatistics, list]:
     """Run the flat through the last weeks: (flat as it is now, statistics,
     coldest hours of the last week as the flow advisor stores them)."""
-    house, stats, cold = House(), LocalStatistics(now=now), {}
+    house, stats = House(), LocalStatistics(now=now)
+    cold: dict = {}
     for at in range(int(now) - HISTORY_DAYS * 86400, int(now), STEP):
         local = datetime.fromtimestamp(at, zone)
         profile, outside = scheduled(PROGRAM, local), outdoor(local)
@@ -110,7 +112,7 @@ class DemoPeer:
         self.mode, self.option = 'manual', 'home'
         self.enabled, self.duration = True, 15
         self.rollback, self.rollback_at = {}, ''
-        self.sid = None
+        self.sid: Any = None
         self._last_fixture = None
         self.room, self.humidity = 23.8, 54.4
         self.house: House | None = None  # None: nothing moves by itself
@@ -141,7 +143,7 @@ class DemoPeer:
     def _pass_time(self) -> bool:
         """Advance the flat; True when the thermostat has something new to report."""
         elapsed = min(self.controller.clock() - self._stepped, 86400)
-        if elapsed < 5:
+        if self.house is None or elapsed < 5:
             return False
         self._stepped = self.controller.clock()
         before = self.option, self.house.heating

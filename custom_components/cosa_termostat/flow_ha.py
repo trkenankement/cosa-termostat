@@ -168,7 +168,7 @@ class FlowAdvisor:
         ):
             # The 'lower' wait survives a restart instead of starting over.
             self.advice_sign, self.advice_since = int(advice[0]), float(advice[1])
-        self.evidence = deque()  # (time, heating, target - room), undisturbed only
+        self.evidence: deque = deque()  # (time, heating, target - room), undisturbed only
         self.evidence_target = self.evidence_water = None
         self.written_at = None
         self.ticked_at = None

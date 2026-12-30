@@ -16,7 +16,7 @@ class EntryStoreError(ValueError):
 
 
 def _directory(
-    path: Path, *, dir_fd: int | None = None, message: str = 'Private directory must be owned by HA and mode 0700'
+    path: Path | str, *, dir_fd: int | None = None, message: str = 'Private directory must be owned by HA and mode 0700'
 ) -> int:
     return open_private_dir(path, dir_fd=dir_fd, error=EntryStoreError, message=message)
 

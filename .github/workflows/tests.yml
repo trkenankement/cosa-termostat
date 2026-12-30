@@ -38,7 +38,7 @@ jobs:
         run: python -m pip install -r requirements_test.txt
       - name: Ruff
         run: ruff check . && ruff format --check .
-      - name: Types of the protocol core
+      - name: Types
         run: mypy
       - name: Version sequence and year rollover
         run: bash tools/test_prepare_version.sh && bash tools/test_release_plan.sh
@@ -158,10 +158,23 @@ jobs:
           git push origin HEAD:refs/heads/dev
 
   simulation:
-    name: Synthetic thermostat and Home Assistant
+    name: Synthetic thermostat and Home Assistant (${{ matrix.part }})
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # Parts of about the same length; the first one runs every file the others do not name.
+        include:
+          - part: panel and program
+            files: tests/e2e --ignore=tests/e2e/test_settings.py --ignore=tests/e2e/test_startup_settings.py --ignore=tests/e2e/test_notices.py --ignore=tests/e2e/test_panel_daily.py
+          - part: settings
+            files: tests/e2e/test_settings.py
+          - part: startup
+            files: tests/e2e/test_startup_settings.py
+          - part: notices and daily use
+            files: tests/e2e/test_notices.py tests/e2e/test_panel_daily.py
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -186,12 +199,12 @@ jobs:
           # Only the isolated interpreter needs to emulate the device on port 80.
           test ! -L .venv/bin/python
           sudo setcap cap_net_bind_service=ep .venv/bin/python
-          python -m pytest tests/e2e/test_settings.py -k 'one_dialog_leads or page_reload_joins' -v -rs --tb=short --junitxml="$RUNNER_TEMP/simulation.xml"
+          python -m pytest ${{ matrix.files }} -v -rs --tb=short --junitxml="$RUNNER_TEMP/simulation.xml"
           python - "$RUNNER_TEMP/simulation.xml" <<'PY'
           import sys
           import xml.etree.ElementTree as ET
           cases = ET.parse(sys.argv[1]).findall('.//testcase')
-          if len(cases) < 3 or any(case.find('skipped') is not None for case in cases):
+          if not cases or any(case.find('skipped') is not None for case in cases):
               raise SystemExit('Missing synthetic thermostat scenarios')
           PY
 

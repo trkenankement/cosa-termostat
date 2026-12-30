@@ -51,12 +51,12 @@ def read_state(
     else:
         raw, unit = state, attrs.get('unit_of_measurement') or default_unit
     try:
-        value = float(raw)
+        number = float(raw)  # type: ignore[arg-type]  # None: TypeError
     except (TypeError, ValueError):
         return None
-    if not math.isfinite(value) or unit is None:
+    if not math.isfinite(number) or unit is None:
         return None
-    value = to_celsius(value, unit)
+    value = to_celsius(number, unit)
     if value is None or not LOW <= value <= HIGH:
         return None
     return value

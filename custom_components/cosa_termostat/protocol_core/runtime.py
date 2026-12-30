@@ -194,8 +194,8 @@ class LiveState:
                 or d.get('currentMaster', self.identity.receiver) != self.identity.receiver
             ):
                 return False
-            q = d.get('targetTemperatures')
             self._snapshot_dirty = True
+            q = d.get('targetTemperatures')
             self.profiles = (
                 {k: q[k] for k in p.PROFILES}
                 if isinstance(q, Mapping) and all(p.number(q.get(k), p.MIN_TEMP, p.MAX_TEMP) for k in p.PROFILES)
@@ -228,6 +228,15 @@ class LiveState:
             or any(k in d and d[k] != self.settings.get(k) for k in ('rollbackAt', 'rollback'))
         ):
             self.ventilation_estimate = None
+        self._ingest_control(d)
+        if isinstance(d.get('combiSettings'), Mapping):
+            self._ingest_combi(d['combiSettings'])
+        if 'schedule' in d or 'schedulePresetType' in d:
+            self._ingest_program(d)
+        return True
+
+    def _ingest_control(self, d: Mapping) -> None:
+        """Mode, target, health and window settings."""
         if p.CONTROL_FIELDS <= d.keys():
             self.control = {k: d[k] for k in p.CONTROL_FIELDS}
             self.partial_control = False
@@ -241,33 +250,34 @@ class LiveState:
         for k in ('openWindowEnable', 'openWindowDuration', 'openWindowState', 'rollback', 'rollbackAt'):
             if k in d:
                 self.settings[k] = deepcopy(d[k])
-        if isinstance(d.get('combiSettings'), Mapping):
-            merged = dict(self.combi or {})
-            for k in ('heating', 'cooling', 'pidWindowLow', 'pidWindowHigh'):
-                if k not in d['combiSettings']:
-                    continue
-                v = d['combiSettings'][k]
-                if (type(v) is bool) if k in ('heating', 'cooling') else p.number(v, 0, 5):
-                    merged[k] = v
-                else:  # present but unusable: forget, never keep an older value
-                    merged.pop(k, None)
-            self.combi = merged
-        if 'schedule' in d or 'schedulePresetType' in d:
-            kind = d.get('schedulePresetType')
-            self.program = p.WeeklyProgram.preset(kind)
-            self.program_preset = None if self.program is None else kind
-            own = type(kind) is int and kind == p.OWN_PROGRAM
-            if 'schedule' in d and (own or self.program_preset is not None):
-                try:
-                    reported = p.WeeklyProgram.decode(d['schedule'])
-                except (ValueError, TypeError):
-                    reported = None
-                # Beside a preset the rows can be those of the preset itself.
-                if own or reported not in (None, self.program):
-                    self.own_program = reported
-            if own:
-                self.program = self.own_program
-        return True
+
+    def _ingest_combi(self, reported: Mapping) -> None:
+        merged = dict(self.combi or {})
+        for k in ('heating', 'cooling', 'pidWindowLow', 'pidWindowHigh'):
+            if k not in reported:
+                continue
+            v = reported[k]
+            if (type(v) is bool) if k in ('heating', 'cooling') else p.number(v, 0, 5):
+                merged[k] = v
+            else:  # present but unusable: forget, never keep an older value
+                merged.pop(k, None)
+        self.combi = merged
+
+    def _ingest_program(self, d: Mapping) -> None:
+        kind = d.get('schedulePresetType')
+        self.program = p.WeeklyProgram.preset(kind)
+        self.program_preset = None if self.program is None else kind
+        own = type(kind) is int and kind == p.OWN_PROGRAM
+        if 'schedule' in d and (own or self.program_preset is not None):
+            try:
+                reported = p.WeeklyProgram.decode(d['schedule'])
+            except (ValueError, TypeError):
+                reported = None
+            # Beside a preset the rows can be those of the preset itself.
+            if own or reported not in (None, self.program):
+                self.own_program = reported
+        if own:
+            self.program = self.own_program
 
     def snapshot(self) -> p.Snapshot | None:
         """Reuse the immutable current-session snapshot until accepted telemetry.

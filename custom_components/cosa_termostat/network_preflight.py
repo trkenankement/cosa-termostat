@@ -50,7 +50,7 @@ def check_ports(host: str, device: str | None = None) -> dict[str, str]:
                     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                 sock.bind((addr, port))
         except OSError as exc:
-            out[name] = _ERRORS.get(exc.errno, 'error')
+            out[name] = _ERRORS.get(exc.errno or 0, 'error')
         else:
             out[name] = 'available'
     if target is not None:
@@ -73,5 +73,5 @@ def check_device_http(host: str) -> str:
             errno.EHOSTUNREACH: 'unreachable',
             errno.ENETUNREACH: 'unreachable',
             errno.ETIMEDOUT: 'timeout',
-        }.get(exc.errno, 'error')
+        }.get(exc.errno or 0, 'error')
     return 'tcp_open'
