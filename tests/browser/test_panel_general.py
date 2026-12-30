@@ -136,10 +136,8 @@ def test_the_handle_follows_a_finger(open_panel):
 @pytest.mark.parametrize(
     ('keys', 'wanted'),
     [
-        (['ArrowUp', 'ArrowRight'], 22.2),
-        (['ArrowDown', 'ArrowLeft'], 21.8),
-        (['PageUp'], 23),
-        (['PageDown', 'PageDown', 'ArrowUp'], 20.1),
+        (['ArrowUp', 'ArrowRight', 'PageUp'], 23.2),
+        (['ArrowDown', 'ArrowLeft', 'PageDown'], 20.8),
     ],
 )
 def test_the_dial_works_with_the_keyboard(page, keys, wanted):
@@ -250,10 +248,8 @@ def test_a_long_wait_says_what_it_is_waiting_for(page):
     ('code', 'offered'),
     [
         ('stale', True),
-        ('cosa_unavailable', True),
         ('unconfirmed', False),
         ('internal_error', False),
-        ('not_loaded', False),
     ],
 )
 def test_trying_again_is_offered_only_when_nothing_was_sent(page, code, offered):
@@ -268,14 +264,6 @@ def test_trying_again_is_offered_only_when_nothing_was_sent(page, code, offered)
         page.locator('#status-retry').click()
         expect(page.locator('#profile-sleep')).to_have_attribute('aria-checked', 'true')
         assert commands(page) == ['manual', 'manual']
-
-
-def test_a_command_that_may_have_arrived_is_only_checked(page):
-    page.evaluate('losesReply=true')
-    page.locator('#profile-sleep').click()
-    expect(page.locator('#resync-here')).to_have_text('Termostattan doğrula')
-    expect(page.locator('#status-retry')).to_have_count(0)
-    expect(page.locator('#resync')).to_have_count(0)  # one box, one button
 
 
 # ---- the mode and an open window

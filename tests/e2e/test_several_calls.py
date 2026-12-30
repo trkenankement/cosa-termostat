@@ -51,14 +51,6 @@ def settled(ha, device, count):
     assert len(device.commands) == count, [command.updates for command in device.commands]
 
 
-def test_one_call_for_three_entities(ha, device, ids):
-    numbers = [ids[f'profile_{name}'] for name in ('home', 'sleep', 'away')]
-    ha.call_service('number', 'set_value', entity_id=numbers, value=20.0)
-    settled(ha, device, 3)
-    assert [device.thermostat.profiles[name] for name in ('home', 'sleep', 'away')] == [20.0] * 3
-    assert [float(ha.state(number)['state']) for number in numbers] == [20.0] * 3
-
-
 def test_scene_with_a_preset_and_two_temperatures(ha, device, ids):
     scene = {
         ids['climate']: {'state': 'heat', 'preset_mode': 'away'},

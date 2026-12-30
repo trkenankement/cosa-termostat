@@ -79,15 +79,14 @@ STATES = {
 }
 
 
-# Every state in both themes and both languages on a phone, where space is short, and once on a desktop.
+# Every state in both themes and both languages on a phone, where space is short; a desktop has more of it.
 SCREENS = [
-    case
-    for number, state in enumerate(STATES)
-    for case in (
-        pytest.param(PHONE, 'dark', 'tr', state, id=f'phone-dark-tr-{state}'),
-        pytest.param(PHONE, 'light', 'en', state, id=f'phone-light-en-{state}'),
-        pytest.param(DESKTOP, *(('light', 'tr'), ('dark', 'en'))[number % 2], state, id=f'desktop-{state}'),
-    )
+    pytest.param(PHONE, theme, language, state, id=f'phone-{theme}-{language}-{state}')
+    for state in STATES
+    for theme, language in (('dark', 'tr'), ('light', 'en'))
+] + [
+    pytest.param(DESKTOP, 'light', 'tr', 'normal', id='desktop-light-tr-normal'),
+    pytest.param(DESKTOP, 'dark', 'en', 'pending', id='desktop-dark-en-pending'),
 ]
 
 

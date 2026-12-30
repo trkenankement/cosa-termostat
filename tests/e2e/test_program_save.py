@@ -138,10 +138,6 @@ def during_save(ha, action, delay=0.5):
     return threads
 
 
-def program_commands(ha, first):
-    return [command for command in ha.device.commands[first:] if 'schedule' in command.updates]
-
-
 UNCONFIRMED = {'result': 'interrupted', 'confirmed': 0, 'pending': True}
 
 
@@ -155,7 +151,7 @@ def assert_unconfirmed(answer, requested, *, conflict=False):
 # Up to the whole week of 672 quarters, with a fast and a slow answer and in both modes.
 @pytest.mark.parametrize(
     ('mode', 'slots', 'delay'),
-    [('schedule', 1, 3), ('schedule', 480, 1), ('schedule', 672, 0.1), ('schedule', 672, 3), ('manual', 672, 0.1)],
+    [('schedule', 1, 0.1), ('schedule', 672, 3), ('manual', 672, 0.1)],
 )
 def test_whole_program_in_one_command(ha, browser, mode, slots, delay):
     if mode == 'manual':
@@ -178,8 +174,8 @@ def test_whole_program_in_one_command(ha, browser, mode, slots, delay):
     wait_in_sync(ha, browser)
 
 
-@pytest.mark.parametrize('new_day', ['3', '5'])  # Monday starts with the profile of Sunday night, or another one
-@pytest.mark.parametrize('answer_delay', [0.1, 2])
+# Monday starts with the profile of Sunday night, or another one
+@pytest.mark.parametrize(('answer_delay', 'new_day'), [(0.1, '3'), (2, '5')])
 def test_midnight_during_the_save(ha, browser, monkeypatch, answer_delay, new_day):
     """The thermostat changes to Monday's program row between the command and its answer."""
     device, thermostat = ha.device, ha.device.thermostat

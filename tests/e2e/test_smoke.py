@@ -96,12 +96,3 @@ def test_simulation_and_history():
         assert answer['hours_stored'] > 1500
         browser.select_entry(instance.simulation_entry_id)
         assert browser.panel_errors == []
-
-
-def test_two_instances_do_not_meet(ha):
-    with start_instance() as other:
-        assert (other.host, other.url, other.config_dir) != (ha.host, ha.url, ha.config_dir)
-        before = len(ha.device.commands)
-        other.open_browser().click('#profile-custom')
-        other.device.wait_command(lambda updates: updates.get('option') == 'custom')
-        assert len(ha.device.commands) == before

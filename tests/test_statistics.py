@@ -86,12 +86,6 @@ class StatisticsTests(unittest.TestCase):
         result = self.stats.summary(1, 0.5, 'UTC', self.t + 3640)
         self.assertEqual((result['valid'], result['heat']), (29, 24))
 
-    def test_empty_history_unknown(self):
-        r = self.stats.summary(1, 0.5, 'UTC', now=self.t + 3600)
-        self.assertEqual(r['valid'], 0)
-        self.assertIsNone(r['heat'])
-        self.assertIsNone(r['comfort'])
-
     def test_malformed_hour_does_not_hide_valid_history(self):
         self.stats.observe(self.t, self.on)
         self.stats.observe(self.t + 60, self.on)
@@ -422,6 +416,7 @@ class RecordedDaysTests(unittest.TestCase):
     def test_nothing_recorded_at_all(self):
         r = self.summary(7, {}, self.at('2026-12-12T06:30'))
         self.assertEqual((r['series'], r['without_records'], r['first_record']), ([], [], None))
+        self.assertEqual((r['valid'], r['heat'], r['comfort']), (0, None, None))
 
     def test_a_range_before_the_first_record(self):
         r = self.summary('yesterday', {'2026-12-12T03:00': 3600}, self.at('2026-12-12T06:30'))

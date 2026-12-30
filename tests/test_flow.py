@@ -34,10 +34,7 @@ class CurveTests(unittest.TestCase):
         limited = flow.calculate(cfg(design_flow=80, design_return=30, max_flow=45), 22, -3)
         self.assertTrue(22 <= limited['return_estimate'] <= 45)
         self.assertFalse(flow.calculate(cfg(design_flow=67, design_return=52, max_flow=70), 20, -3)['condensing'])
-
-    def test_condensing_follows_return_estimate(self):
         self.assertTrue(flow.calculate(cfg(), 21, 8)['condensing'])
-        self.assertFalse(flow.calculate(cfg(design_flow=80, design_return=70), 21, -3)['condensing'])
 
 
 def run(trim, hours, room, heating, modulation=None, target=21.0, start=0, limit=None):

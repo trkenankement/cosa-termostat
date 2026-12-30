@@ -213,10 +213,12 @@ class PanelTests(unittest.IsolatedAsyncioTestCase):
         v = panel_view(self.runtime)
         self.assertTrue(v['control']['capabilities']['normal'])
         self.assertFalse(v['status']['pending_write'])
+        self.assertIsNone(v['lock_reason'])
         self.c.auto_reconcile = False
         v = panel_view(self.runtime)
         self.assertFalse(v['control']['capabilities']['normal'])
         self.assertTrue(v['status']['pending_write'])
+        self.assertEqual(v['lock_reason'], 'pending')
 
 
 class PidWindowTests(unittest.TestCase):

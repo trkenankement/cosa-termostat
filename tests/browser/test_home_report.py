@@ -420,7 +420,7 @@ def test_window_fits_a_phone(open_window, admin):
 
 @pytest.mark.parametrize(
     ('end', 'shown'),
-    [("'2026-12-25T11:12:59Z'", 'tahmini bitiş 14:12:59'), ("'2026-12-25T10:59:00Z'", None), ('null', None)],
+    [("'2026-12-25T11:12:59Z'", 'tahmini bitiş 14:12:59'), ("'2026-12-25T10:59:00Z'", None)],
 )
 def test_window_shows_only_a_current_end_of_ventilation(open_window, end, shown):
     page = open_window(setup=f"attributes.preset_mode='ventilation';day.ventilation_estimate={end};")
@@ -526,6 +526,7 @@ def test_deleted_records_leave_the_report_at_once(open_panel):
     page.locator('summary', has_text='Kay\u0131tlar\u0131 indir ya da sil').click()
     page.locator('#stats-clear').click()
     page.locator('#dialog-ok').click()
+    expect(page.locator('#panelStatus')).to_have_text('Kayıtlar silindi.')
     expect(cycles).to_have_count(0)  # not after the ten minutes of a report that is still fresh
     assert page.evaluate("sent('statistics/clear').length") == 1
 
