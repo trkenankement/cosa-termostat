@@ -3,6 +3,21 @@ import { isTurkish, textsFor } from './texts.js';
 
 const isNumber = value => typeof value === 'number' && Number.isFinite(value);
 
+/** A browser needs far longer to make a formatter than to use it, and one page shows hundreds of values. */
+const made = new Map();
+function formatter(Kind, language, options) {
+  const key = Kind.name + language + JSON.stringify(options);
+  if (!made.has(key)) made.set(key, new Kind(language, options));
+  return made.get(key);
+}
+
+const showNumber = (value, language, options) => formatter(Intl.NumberFormat, language, options).format(value);
+const showDate = (date, language, options) =>
+  Number.isNaN(date.getTime()) ? '—' : formatter(Intl.DateTimeFormat, language, options).format(date);
+
+/** The calendar day of ``date`` in ``timeZone``: YYYY-MM-DD. */
+export const dayIn = (timeZone, date = new Date()) => showDate(date, 'sv-SE', { timeZone });
+
 export class Formatter {
   constructor(hass) {
     this.language = hass?.language || 'en';
@@ -12,7 +27,7 @@ export class Formatter {
   }
 
   #digits(value, digits) {
-    return value.toLocaleString(this.language, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    return showNumber(value, this.language, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   }
 
   /** Negative numbers use the typographic minus (U+2212). */
@@ -46,7 +61,7 @@ export class Formatter {
   money(value, currency) {
     if (!isNumber(value)) return '—';
     try {
-      return value.toLocaleString(this.language, { style: 'currency', currency, maximumFractionDigits: 0 }).replace(/^-/, '\u2212');
+      return showNumber(value, this.language, { style: 'currency', currency, maximumFractionDigits: 0 }).replace(/^-/, '\u2212');
     } catch {
       return this.number(value, currency, 0); // not a currency of this browser
     }
@@ -81,9 +96,9 @@ export class Formatter {
   }
 
   /** 24 hours in every language, like the weekly program. */
-  time(date, options = {}) {
+  time(date, options = { hour: '2-digit', minute: '2-digit', second: '2-digit' }) {
     try {
-      return date.toLocaleTimeString(this.language, { ...options, hourCycle: 'h23', ...(this.zone ? { timeZone: this.zone } : {}) });
+      return showDate(date, this.language, { ...options, hourCycle: 'h23', ...(this.zone ? { timeZone: this.zone } : {}) });
     } catch {
       return '—'; // a time zone that this browser does not know
     }
@@ -91,7 +106,7 @@ export class Formatter {
 
   /** A date without time (YYYY-MM-DD), so without a time zone. */
   date(day, options) {
-    return new Date(day + 'T00:00:00Z').toLocaleDateString(this.language, { ...options, timeZone: 'UTC' });
+    return showDate(new Date(day + 'T00:00:00Z'), this.language, { ...options, timeZone: 'UTC' });
   }
 
   fullDate(day) {
@@ -106,10 +121,9 @@ export class Formatter {
   /** Only the time when it is on the day of ``since``, which is today unless given; both are Unix time stamps. */
   dayTime(seconds, since = Date.now() / 1000) {
     const date = new Date(seconds * 1000);
-    const day = value => value.toLocaleDateString('sv-SE', { timeZone: this.zone });
     const time = this.time(date, { hour: '2-digit', minute: '2-digit' });
-    if (day(date) === day(new Date(since * 1000))) return time;
-    return `${date.toLocaleDateString(this.language, { day: 'numeric', month: 'short', timeZone: this.zone })} ${time}`;
+    if (dayIn(this.zone, date) === dayIn(this.zone, new Date(since * 1000))) return time;
+    return `${showDate(date, this.language, { day: 'numeric', month: 'short', timeZone: this.zone })} ${time}`;
   }
 
   /** Date and time of a Unix time stamp in seconds. */

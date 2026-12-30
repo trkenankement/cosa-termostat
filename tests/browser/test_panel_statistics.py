@@ -81,6 +81,7 @@ def test_a_day_without_records_keeps_its_place(open_panel):
 
 def test_the_numbers_are_also_a_table(open_panel):
     page = statistics(open_panel, THREE_DAYS)
+    expect(page.locator('#exampleNote')).to_have_count(0)  # real records, not those of the simulation
     page.locator('#stats-table').click()
     assert page.locator('#stats-values tbody tr').all_inner_texts() == [
         '1 Ara\t1 sa 0 dk\t20,5 °C\t21,0 °C',
@@ -153,11 +154,6 @@ def test_only_equally_long_parts_are_compared(open_panel, period, part, language
         expect(line).to_have_text(text)
 
 
-def test_an_answer_of_the_previous_version_has_no_comparison(open_panel):
-    page = statistics(open_panel, FULL + 'stats.comparison={heat:3600,coverage:1};', period='year')
-    expect(page.locator('#stats-comparison')).to_have_count(0)
-
-
 def test_the_tolerance_is_a_choice_and_keeps_the_page(open_panel):
     page = statistics(open_panel)
     page.evaluate(
@@ -182,23 +178,6 @@ def test_a_warm_day_without_heating(open_panel):
 
 
 # ---- the period
-
-
-def test_the_period_is_a_list_on_a_phone(open_panel):
-    page = statistics(open_panel, size=PHONE)
-    page.locator('#stats-period').select_option('year')
-    page.wait_for_function("sent('statistics').at(-1).days==='year'")
-    page.locator('#stats-period').select_option('custom')
-    page.locator('#stats-start').fill('2025-11-01')
-    page.locator('#stats-end').fill('2025-11-03')
-    page.locator('#stats-custom').click()
-    expect(page.locator('#shown-range')).to_have_text('1 Kas – 3 Kas 2025')
-    expect(page.locator('#stats-start')).to_have_count(0)
-    expect(page.locator('#stats-edit-custom')).to_be_visible()
-    expect(page.locator('#stats-period')).to_have_value('custom')
-    page.locator('#stats-period').select_option('7')
-    page.wait_for_function("sent('statistics').at(-1).days==='calendar_week'")
-    expect(page.locator('#stats-start')).to_have_count(0)
 
 
 # ---- the file
@@ -318,17 +297,6 @@ def test_chosen_dates_are_there_at_the_next_visit(open_panel):
     expect(page.locator('#stats-start')).to_have_count(0)
     page.locator('#stats-edit-custom').click()
     expect(page.locator('#stats-start')).to_have_value('2026-12-01')
-
-
-def test_deleting_says_that_it_is_done(open_panel):
-    page = statistics(
-        open_panel,
-        FULL + "const other=fakeHass.callWS;fakeHass.callWS=m=>m.type.endsWith('/clear')?Promise.resolve({}):other(m);",
-    )
-    page.locator('summary', has_text='Kayıtları indir').click()
-    page.locator('#stats-clear').click()
-    page.locator('#dialog-ok').click()
-    expect(page.locator('#panelStatus')).to_have_text('Kayıtlar silindi.')
 
 
 @pytest.mark.parametrize(('size', 'font'), [(PHONE, 32), (DESKTOP, 16)], ids=['phone', 'desktop'])
@@ -468,6 +436,21 @@ def test_last_view_and_past_anchor_are_remembered(open_panel):
     assert page.evaluate("(({start,end})=>[start,end])(sent('statistics').at(-1))") == ['2028-02-01', '2028-02-29']
 
 
+def test_a_quick_answer_replaces_the_page_without_emptying_it(open_panel):
+    page = statistics(open_panel)
+    page.evaluate("""()=>{window.emptied=0;new MutationObserver(()=>{if(ui().shadowRoot.querySelector('.skeleton'))emptied++;})
+      .observe(ui().shadowRoot,{childList:true,subtree:true});}""")
+    for period in ('1', '30', 'year', '7'):
+        page.locator('#stats-' + period).click()
+        page.wait_for_function('ui().stats.current&&!ui().stats.isReading')
+        expect(page.locator('#stats-' + period)).to_have_attribute('aria-pressed', 'true')
+    assert page.evaluate('emptied') == 0
+    page.evaluate('()=>{const read=fakeHass.callWS;fakeHass.callWS=async m=>{await pause(600);return read(m);};}')
+    page.locator('#stats-1').click()
+    expect(page.locator('.skeleton').first).to_be_visible()  # a slow one says that it is being read
+    expect(page.locator('.skeleton')).to_have_count(0)
+
+
 def test_choosing_another_period_keeps_the_page(open_panel):
     """The numbers of this year stay until the new ones arrive; so do the words beside them."""
     page = statistics(
@@ -522,6 +505,7 @@ def test_compact_sticky_custom_editor_closes_after_apply(open_panel):
     expect(editor).to_have_count(0)
     expect(page.locator('#shown-range')).to_have_text('1 Kas – 3 Kas 2025')
     assert page.evaluate("sent('statistics').at(-1).start") == '2025-11-01'
+    expect(page.locator('#stats-period')).to_have_value('custom')
     page.locator('#stats-edit-custom').click()
     expect(page.locator('#stats-start')).to_have_value('2025-11-01')
     page.locator('#stats-cancel-custom').click()

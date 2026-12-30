@@ -1,5 +1,12 @@
 # Sürüm notları
 
+## Yayımlanmamış
+
+- Home Assistant bağlantısı kopup gelince İstatistik sayfası kendiliğinden ve hemen yenilenir; önceden kayıtlar bir dakikaya, ısı karnesi 10 dakikaya kadar boş kalabiliyordu.
+- Bağlantı yokken İstatistik sayfası artık "okunuyor" göstermez, yalnızca bağlantının koptuğunu söyler.
+- İstatistikte dönem değiştirince sayfa artık boşalıp yeniden dolmaz.
+- İstatistikte yıl ve uzun tarih aralıkları 40 kata kadar hızlı hesaplanır; az kayıtla da saniyenin beşte birini buluyordu.
+
 ## 2026.5
 
 - İstatistik sayfasında bu ayın gaz ve maliyet tahmini görünür. Bu ay, önceki üç ayla havanın etkisi ayrılarak karşılaştırılır.

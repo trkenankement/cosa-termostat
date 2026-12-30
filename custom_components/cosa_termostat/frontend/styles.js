@@ -280,6 +280,8 @@ details.compactDetails > .body { display: grid; gap: var(--space-3); padding-bot
 .status:is(.ok, .busy) { align-items: center; padding: var(--space-1) 0; border: 0; background: none; font-size: var(--font-small); }
 .status.ok { --tone: var(--good); }
 .statusClose { margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-3)) 0 0; }
+.skeleton, .skeleton ~ p { animation: late 0s .15s backwards; }
+@keyframes late { from { visibility: hidden; } }
 .skeleton { height: 58px; margin-bottom: var(--space-2); border-radius: var(--round); background: color-mix(in srgb, var(--text) 9%, var(--card)); }
 
 /* ---- questions */

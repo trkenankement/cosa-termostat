@@ -104,6 +104,7 @@ class CosaTermostatPanel extends HTMLElement {
     const menu = this.shadowRoot.querySelector('ha-menu-button');
     if (menu) menu.hass = value;
     this.#start();
+    if (before?.connected === false && value?.connected !== false) void this.poll(); // back again: do not wait for the next one
   }
 
   get narrow() { return this.#narrow; }
@@ -274,7 +275,7 @@ class CosaTermostatPanel extends HTMLElement {
 
   /** What only the open tab needs. */
   #readTab() {
-    if (!this.entry || !this.isLoaded) return;
+    if (!this.entry || !this.isLoaded || this.message === 'lost') return;
     if (this.tab === 'program') void this.ownTemplates.read();
     if (this.tab === 'statistics' && this.stats.isOld()) void this.stats.read();
     if (this.tab === 'statistics' && this.report.isOld()) void this.report.read();

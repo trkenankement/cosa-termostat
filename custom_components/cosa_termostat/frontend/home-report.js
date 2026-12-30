@@ -1,5 +1,5 @@
 /* Current-month gas figures stay independent; selected thermal metrics are tied to a calendar range. */
-import { reportFailure } from './failures.js';
+import { isPassing, reportFailure } from './failures.js';
 
 const REFRESH = 10 * 60000;
 
@@ -54,9 +54,11 @@ export class HomeReport {
     }
     if (this.#request !== request) return; // a different interval, device or user meanwhile
     this.#request = null;
-    this.#readAt = Date.now();
+    this.#readAt = isPassing(answer?.failure) ? 0 : Date.now();
     this.#answerFor = key;
     this.answer = answer ?? { available: false };
-    if (panel.isConnected && panel.tab === 'statistics') panel.render();
+    const { stats } = panel;
+    const statisticsFollow = stats.isReading && !stats.current; // they draw the page themselves, within a moment
+    if (panel.isConnected && panel.tab === 'statistics' && !statisticsFollow) panel.render();
   }
 }
