@@ -10,7 +10,7 @@ import hashlib
 import json
 import logging
 from pathlib import Path
-from time import time
+from time import monotonic, time
 import probatio as vol
 from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
@@ -30,6 +30,7 @@ from .protocol_core.protocol import PROFILES
 _LOGGER = logging.getLogger(__name__)
 PANEL_PATH = 'cosa-termostat'
 FRONTEND = Path(__file__).parent / 'frontend'
+GAS_KEPT = 60  # s that the gas of the Energy page is used again
 MIN_RUNS = 3  # heating starts before the savings estimate counts what starting costs
 
 
@@ -323,6 +324,7 @@ async def ws_statistics(hass, connection, msg):
         vol.Required('entry_id'): vol.All(str, vol.Length(min=1, max=128)),
         vol.Optional('start'): vol.All(str, vol.Length(min=10, max=10)),
         vol.Optional('end'): vol.All(str, vol.Length(min=10, max=10)),
+        vol.Optional('fresh'): bool,
     }
 )
 @websocket_api.async_response
@@ -342,7 +344,7 @@ async def ws_home_report(hass, connection, msg):
         connection.send_result(msg['id'], {'available': False})
         return
     try:
-        source = await _gas(hass, runtime, stats)
+        source = await _gas(hass, runtime, stats, msg.get('fresh', False))
     except Exception as err:  # the Energy page or the recorder: the rest of the report does not need them
         _LOGGER.warning('COSA Termostat could not read the gas source (%s)', type(err).__name__)
         source = {'status': 'error', 'factor': gas.KWH_PER_M3, 'periods': []}
@@ -376,7 +378,7 @@ async def ws_home_report(hass, connection, msg):
     connection.send_result(msg['id'], {'available': True, 'simulation': runtime.simulation, 'gas': source, **result})
 
 
-async def _gas(hass, runtime, stats):
+async def _gas(hass, runtime, stats, fresh):
     if runtime.simulation:
         return {
             'status': 'ready',
@@ -387,7 +389,12 @@ async def _gas(hass, runtime, stats):
             'currency': hass.config.currency,
             'periods': demo.bills(stats, time(), dt_util.DEFAULT_TIME_ZONE),
         }
-    return await gas_ha.read(hass, runtime.statistics_entry.options)
+    # Hundreds of days come from the recorder's database. Whoever goes through the periods asks for them again and again.
+    options, today, now = dict(runtime.statistics_entry.options), dt_util.now().date(), monotonic()
+    kept = runtime.gas_read
+    if fresh or kept is None or kept[:2] != (options, today) or now - kept[2] > GAS_KEPT:
+        kept = runtime.gas_read = (options, today, now, await gas_ha.read(hass, options))
+    return dict(kept[3])
 
 
 def _forecast(runtime, stats):

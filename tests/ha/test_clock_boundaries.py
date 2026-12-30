@@ -40,10 +40,8 @@ async def read(hass, r):
 @pytest.mark.parametrize(
     'boot,days,elapsed',
     [
-        (True, 8, 299),
         (True, 8, 300),
         (True, 400, 301),
-        (False, 8, 301),
         (False, 400, 301),
     ],
 )

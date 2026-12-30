@@ -1,6 +1,7 @@
 /* Reading the locally stored statistics: the chosen period, the last answer and the CSV file. */
 import { wholePeriod } from './chart.js';
-import { reportFailure } from './failures.js';
+import { isPassing, reportFailure } from './failures.js';
+import { dayIn } from './format.js';
 
 const DAY = 86400000;
 const LONGEST_RANGE = 1096;
@@ -49,6 +50,11 @@ export class Statistics {
 
   get shownTolerance() {
     return this.#answerFor?.tolerance ?? this.tolerance;
+  }
+
+  /** Nothing was asked yet about what is chosen now. */
+  isMissing() {
+    return !this.current && !this.isReading;
   }
 
   isOld() {
@@ -100,7 +106,6 @@ export class Statistics {
   #readAgain() {
     this.#readAt = 0;
     this.#panel.keepPreferences();
-    this.#panel.render();
     void this.read();
     if(this.#panel.report.isOld()) void this.#panel.report.read();
   }
@@ -125,6 +130,7 @@ export class Statistics {
     this.customRange = { start, end };
     this.#panel.open.dates=false;
     this.choose('custom');
+    this.#panel.render(); // the closed editor hands its focus over
   }
 
   #problemOf(start, end) {
@@ -162,8 +168,7 @@ export class Statistics {
   }
 
   today() {
-    const timeZone = this.#panel.hass.config?.time_zone;
-    return new Intl.DateTimeFormat('sv-SE', { timeZone }).format(new Date()); // YYYY-MM-DD
+    return dayIn(this.#panel.hass.config?.time_zone);
   }
 
   #yesterday() {
@@ -184,14 +189,14 @@ export class Statistics {
 
   async read() {
     const panel = this.#panel;
-    if (!panel.admin || !panel.entry || panel.tab !== 'statistics') return;
+    if (!panel.admin || !panel.entry) return;
     const visit = panel.epoch;
     const key = this.#key();
     if (this.#request?.visit === visit && isSame(this.#request.key, key)) return;
     // An earlier device or date range may still be waiting for an answer.
     const request = { visit, key };
     this.#request = request;
-    panel.render();
+    panel.drawStatistics();
     let answer;
     try {
       answer = await panel.read({
@@ -206,9 +211,9 @@ export class Statistics {
     if (panel.isCurrent(visit) && isSame(key, this.#key())) {
       this.#answer = answer;
       this.#answerFor = key;
-      this.#readAt = Date.now();
+      this.#readAt = isPassing(answer?.failure) ? 0 : Date.now();
     }
-    if (panel.isConnected && panel.tab === 'statistics') panel.render();
+    panel.drawStatistics();
   }
 
   async clear() {

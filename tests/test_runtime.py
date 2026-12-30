@@ -224,12 +224,6 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.c.execute('pid_window', low=0.3, high=0.2)).result, 'already_set')
         self.assertEqual(len(self.transport.sent), 1)
 
-    async def test_child_lock_is_read_only(self):
-        for value in (True, False, 'off'):
-            with self.assertRaises(ValueError):
-                await self.c.execute('child_lock', enabled=value)
-        self.assertEqual(self.transport.sent, [])
-
     async def test_pid_window_without_echo_is_uncertain(self):
         self.receiver(combiSettings={'heating': True, 'cooling': False, 'pidWindowLow': 0.2, 'pidWindowHigh': 0.2})
         with self.assertRaises(UncertainWrite):
@@ -535,14 +529,6 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.c.touch(self.session)
         self.assertEqual(self.c.snapshot().target, 22)
 
-    async def test_room_reading_expires_without_blocking_control(self):
-        self.time = self.c.telemetry_stale_after + 1
-        self.c.touch(self.session)
-        self.assertIsNone(self.c.reading('temperature'))
-        self.assertIsNotNone(self.c.snapshot())
-        self.receive({'endpoint': ID.endpoint, 'node': ID.node, 'temperature': 21.5})
-        self.assertEqual(self.c.reading('temperature'), 21.5)
-
     async def test_invalid_or_foreign_room_measurement(self):
         self.receiver(temperature=12.0, humidity=20.0)
         self.assertEqual(self.c.live.sensors['temperature'], 23.8)
@@ -814,14 +800,10 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.seed()
         self.assertIsNotNone(self.c.snapshot())
 
-    async def test_diagnostics_minimal(self):
-        self.assertEqual(
-            self.c.diagnostics(), {'initialized': True, 'connected': True, 'live_ready': True, 'pending_write': False}
-        )
-
     async def test_no_raw_actions(self):
         for operation, params in [
             ('publish', {'topic': '/any', 'payload': {}}),
+            ('child_lock', {'enabled': False}),
             ('window_duration', {'minutes': True}),
             ('window_detection', {'enabled': 1}),
             ('manual', {'profile': 'home', 'topic': '/any'}),

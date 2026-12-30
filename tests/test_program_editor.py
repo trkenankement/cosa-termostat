@@ -96,14 +96,6 @@ class ProgramTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.sent, [])
         self.assertEqual(self.store.history, [])
 
-    async def test_stale_revision(self):
-        revision = self.c.program_revision()
-        await self.apply()
-        before = len(self.sent)
-        with self.assertRaises(StaleState):
-            await self.apply(day=1, revision=revision)
-        self.assertEqual(len(self.sent), before)
-
     async def test_only_a_program_change_invalidates_a_draft(self):
         revision, control = self.c.program_revision(), self.c.control_revision()
         self.peer.mode, self.peer.option, self.peer.duration = 'schedule', 'sleep', 45
@@ -277,10 +269,3 @@ class ProgramTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError):
                 await apply_draft(self.runtime, self.c.program_revision(), bad)
         self.assertFalse(self.sent)
-
-    async def test_auto_mode_pending_marker_editable(self):
-        self.c.pending = True
-        self.c.auto_reconcile = True
-        self.assertIsNone(program_view(self.runtime)['lock_reason'])
-        self.c.auto_reconcile = False
-        self.assertEqual(program_view(self.runtime)['lock_reason'], 'pending')

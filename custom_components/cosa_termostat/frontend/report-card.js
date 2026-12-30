@@ -1,6 +1,7 @@
 /* The home's heat report and the gas use; the method is described in docs/isi-karnesi.md. */
 import { foldable, row } from './components.js';
 import { h } from './dom.js';
+import { dayIn } from './format.js';
 import { glyph } from './icons.js';
 import { SETTINGS } from './no-device.js';
 
@@ -76,7 +77,7 @@ function recordedInterval(periods,span) {
 export function selectedRuns(panel) {
   const {start,end}=panel.stats.range;
   const zone=panel.format.zone;
-  const local=stamp=>new Date(stamp*1000).toLocaleDateString('sv-SE',{timeZone:zone});
+  const local=stamp=>dayIn(zone,new Date(stamp*1000));
   return (panel.report.selected?.thermal?.runs??panel.report.answer?.thermal?.runs??[]).filter(run=>run.clean&&Number.isFinite(run.start)&&Number.isFinite(run.end)&&run.end>run.start&&local(run.start)>=start&&local(run.end)<=end).sort((a,b)=>b.end-a.end);
 }
 

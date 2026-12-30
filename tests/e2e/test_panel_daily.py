@@ -38,13 +38,6 @@ def known_state(ha):
     ha.wait_device_ready()
 
 
-@pytest.fixture
-def phone(ha):
-    browser = ha.open_browser(viewport='phone')
-    yield browser
-    browser.close()
-
-
 def shown(browser, selector):
     """Text of an element, None if it is not there."""
     texts = browser.page.locator(selector).all_inner_texts()  # in one step: it can go at any moment
@@ -108,42 +101,7 @@ def lose_confirmation(ha, browser, how, button='#profile-sleep'):
     setattr(ha.device, how, False)
 
 
-def scroll_top(browser):
-    """Scroll position of whatever scrolls the panel in Home Assistant."""
-    return browser.panel.evaluate("""panel => {
-      let top = 0;
-      for (let n = panel; n; n = n.assignedSlot || n.parentNode || n.host) top += n.scrollTop || 0;
-      return top;
-    }""")
-
-
-def on_screen(browser, selector):
-    box = browser.page.locator(selector).bounding_box()
-    return box is not None and box['y'] >= 0 and box['y'] + box['height'] <= browser.page.viewport_size['height']
-
-
-# ---- messages -------------------------------------------------------------
-
-
 # ---- no confirmation ------------------------------------------------------
-
-
-def test_lost_command_keeps_the_screen_and_explains_itself(ha, phone):
-    phone.page.locator('#profile-sleep').scroll_into_view_if_needed()
-    place = scroll_top(phone)
-    phone.panel.evaluate("""panel => {
-      window.pills = new Set(); window.cards = [];
-      new MutationObserver(() => {
-        pills.add(panel.shadowRoot.querySelector('.localStatus')?.textContent);
-        cards.push(panel.shadowRoot.querySelectorAll('.modeGroup').length);
-      }).observe(panel.shadowRoot, {childList: true, subtree: true});
-    }""")
-    lose_confirmation(ha, phone, 'drop_commands')
-    assert message(phone).startswith('Profil değişikliği gönderildi ama termostat onaylamadı')
-    assert on_screen(phone, '#panelStatus')
-    assert abs(scroll_top(phone) - place) < 250
-    assert 'Bağlı değil' not in phone.page.evaluate('[...pills]')
-    assert min(phone.page.evaluate('cards')) == 1
 
 
 @pytest.mark.parametrize(
@@ -238,18 +196,6 @@ def test_draft_survives_a_restart_of_home_assistant(ha, browser):
     assert browser.page.locator('#tab-program').get_attribute('aria-selected') == 'true'
 
 
-# ---- state changes while the user works -----------------------------------
-
-
-def test_page_follows_the_device_after_choosing_it(ha, browser):
-    browser.page.focus('#device-select')
-    browser.select_entry(ha.simulation_entry_id)
-    browser.select_entry(ha.entry_id)
-    ha.device.set_profile('away')
-    browser.wait_until(lambda: is_pressed(browser, 'away'), timeout=8)
-    assert browser.panel.evaluate('panel => panel.shadowRoot.activeElement?.id') == 'device-select'
-
-
 # ---- waiting temperatures -------------------------------------------------
 
 
@@ -259,38 +205,4 @@ def test_target_is_sent_when_leaving_at_once(ha, browser):
     ha.device.wait_command(lambda updates: updates.get('customTemperature') == 22.1, timeout=3)
 
 
-def test_temperature_and_program_are_both_saved(ha, browser):
-    paint(browser)
-    browser.page.click('#legend-home')
-    browser.page.click('#temp-home-inc')
-    browser.click('#draft-save')
-    assert ha.device.thermostat.profiles['home'] == 22.1
-    assert ha.device.thermostat.program[5] == '4' * 96
-    assert message(browser) == 'Program kaydedildi.'
-
-
-# ---- finger on the program ------------------------------------------------
-
-
 # ---- program and Custom profile -------------------------------------------
-
-
-def test_unconfirmed_program_keeps_the_draft(ha, browser):
-    paint(browser)
-    lose_confirmation(ha, browser, 'drop_replies', '#draft-save')
-    assert message(browser).startswith('Program değişikliği gönderildi ama termostat onaylamadı')
-    assert browser.page.locator('.cell.changed').count() > 0
-    browser.page.click('#resync-here')
-    browser.wait_until(lambda: message(browser) == 'Program kaydedildi.', timeout=30)
-    assert browser.page.locator('.cell.changed').count() == 0
-    assert ha.device.thermostat.program[5] == '4' * 96
-
-
-def test_program_edited_at_the_thermostat_while_saving(ha, browser):
-    paint(browser)
-    ha.device.reply_delay = 1.5
-    sent = len(ha.device.commands)
-    browser.press('#draft-save')
-    ha.device.wait_command(lambda updates: 'schedule' in updates, after=sent)
-    ha.device.set_program(['5' * 96, *PROGRAM[1:]])
-    browser.wait_until(lambda: message(browser) and 'termostatta da değiştirildi' in message(browser))

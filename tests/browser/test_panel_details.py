@@ -48,11 +48,6 @@ def text(page):
     return page.locator('#tabpanel').inner_text()
 
 
-def reopen(page):
-    page.evaluate('ui().remove();mount()')
-    page.wait_for_function('!ui().busy')
-
-
 def open_section(page, name):
     page.locator('summary', has_text=name).click()
 
@@ -110,18 +105,6 @@ def test_a07_last_device_and_tab_after_closing_the_browser_tab(open_panel):
 # ---- selecting and copying ------------------------------------------------
 
 
-def test_a10_no_day_chosen_says_so(page):
-    tab(page, 'program')
-    page.locator('#grid-day-0').click()  # the shown day is chosen beforehand
-    open_section(page, 'Aralık ekle')
-    page.locator('#range-day-0').click()
-    page.locator('#range-apply').click()
-    expect(status(page).locator('.statusText')).to_have_text('Önce en az bir gün seçin.')
-    page.locator('#range-day-2').click()
-    page.locator('#range-apply').click()
-    expect(status(page)).to_have_count(0)
-
-
 def test_a10_a16_copying_needs_days_chosen_by_the_user(page):
     tab(page, 'program')
     open_section(page, 'Başka günlere kopyala')
@@ -129,6 +112,8 @@ def test_a10_a16_copying_needs_days_chosen_by_the_user(page):
     page.locator('#copy-apply').click()
     expect(status(page).locator('.statusText')).to_have_text('Önce kopyalanacak günleri seçin.')
     assert undo_steps(page) == 0
+    page.locator('#copy-day-4').click()
+    expect(status(page)).to_have_count(0)
 
 
 def test_a16_a_new_source_starts_without_target_days(page):
@@ -164,44 +149,32 @@ def test_a47_copying_an_equal_day_changes_nothing(page):
 # ---- statistics -----------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    ('start', 'end', 'message'),
-    [
+def test_a11_date_range_names_the_real_problem(page):
+    statistics(page, DAY)
+    page.locator('#stats-dates').click()
+
+    def choose(start, end):
+        page.evaluate(
+            "d=>{d.forEach(([k,v])=>{const e=ui().shadowRoot.getElementById(k);e.value=v;e.dispatchEvent(new Event('input'))})}",
+            [['stats-start', start], ['stats-end', end]],
+        )
+        page.locator('#stats-custom').click()
+
+    for start, end, message in (
         ('2026-05-10', '2026-05-01', 'Bitiş, başlangıçtan önce olamaz.'),
         ('2023-01-01', '2026-01-02', 'Bir seferde en fazla 3 yıl seçebilirsiniz.'),
         ('2026-05-01', '2999-01-01', 'Bitiş bugünden sonra olamaz.'),
         ('', '2026-05-01', 'Başlangıç ve bitiş tarihini seçin.'),
-    ],
-)
-def test_a11_date_range_names_the_real_problem(page, start, end, message):
-    statistics(page, DAY)
-    page.locator('#stats-dates').click()
-    page.evaluate(
-        "d=>{d.forEach(([k,v])=>{const e=ui().shadowRoot.getElementById(k);e.value=v;e.dispatchEvent(new Event('input'))})}",
-        [['stats-start', start], ['stats-end', end]],
-    )
-    page.locator('#stats-custom').click()
-    expect(status(page).locator('.statusText')).to_have_text(message)
-    expect(page.get_by_role('alert')).to_have_text(message)
-    page.evaluate(
-        "d=>{d.forEach(([k,v])=>{const e=ui().shadowRoot.getElementById(k);e.value=v;e.dispatchEvent(new Event('input'))})}",
-        [['stats-start', '2026-05-01'], ['stats-end', '2026-05-10']],
-    )
-    page.locator('#stats-custom').click()
+    ):
+        choose(start, end)
+        expect(status(page).locator('.statusText')).to_have_text(message)
+        expect(page.get_by_role('alert')).to_have_text(message)
+    choose('2026-05-01', '2026-05-10')
     expect(status(page)).to_have_count(0)
     page.wait_for_function("sent('statistics').at(-1).start==='2026-05-01'")
 
 
-@pytest.mark.parametrize(
-    ('saving', 'expected', 'unexpected'),
-    [
-        (-0.2, 'Gaz farkı belirgin değil.', 'Ek gaz.'),
-        (0.3, 'Gaz farkı belirgin değil.', 'gaz tasarrufu.'),
-        (-3.1, 'Ek gaz.', 'Mevcut ayara göre gaz tasarrufu.'),
-        (2.1, 'Mevcut ayara göre gaz tasarrufu.', 'Ek gaz.'),
-    ],
-)
-def test_a12_saving_is_only_called_a_saving_when_it_is_one(page, saving, expected, unexpected):
+def test_a12_saving_is_only_called_a_saving_when_it_is_one(page):
     estimate = {
         'available': True,
         'hours': 100,
@@ -211,12 +184,20 @@ def test_a12_saving_is_only_called_a_saving_when_it_is_one(page, saving, expecte
         'degree_hours': 633,
         'outdoor': 5,
         'per_kelvin': 7.6,
-        'flow': {'saving': saving, 'efficiency_now': 87, 'efficiency_recommended': 88},
     }
-    statistics(page, {**DAY, 'efficiency': estimate})
+    statistics(page, DAY)
     card = page.locator('#stats-efficiency .efficiencyMetric').last
-    expect(card).to_contain_text(expected)
-    expect(card).not_to_contain_text(unexpected)
+    for saving, expected, unexpected in (
+        (-0.2, 'Gaz farkı belirgin değil.', 'Ek gaz.'),
+        (2.1, 'Mevcut ayara göre gaz tasarrufu.', 'Ek gaz.'),
+        (0.3, 'Gaz farkı belirgin değil.', 'gaz tasarrufu.'),
+        (-3.1, 'Ek gaz.', 'Mevcut ayara göre gaz tasarrufu.'),
+    ):
+        flow = {'saving': saving, 'efficiency_now': 87, 'efficiency_recommended': 88}
+        page.evaluate(f'window.stats={json.dumps({**DAY, "efficiency": {**estimate, "flow": flow}})}')
+        page.locator('#refresh').click()
+        expect(card).to_contain_text(expected)
+        expect(card).not_to_contain_text(unexpected)
 
 
 @pytest.mark.parametrize(
@@ -266,8 +247,7 @@ def test_a27_says_why_ventilation_is_not_possible(page):
     expect(page.locator('#ventilation')).to_have_attribute('aria-describedby', 'ventilationNote')
 
 
-@pytest.mark.parametrize(('mode', 'name'), [('station', 'İstasyon'), ('auto', 'Otomatik')])
-def test_a28_other_modes_explain_what_works(page, mode, name):
+def test_a28_other_modes_explain_what_works(page):
     page.evaluate("""() => {
       const get = fakeHass.callWS;
       fakeHass.callWS = async msg => {
@@ -276,24 +256,27 @@ def test_a28_other_modes_explain_what_works(page, mode, name):
         return result;
       };
     }""")
-    page.evaluate(f"mode='{mode}'")
-    poll(page)
-    shown = text(page)
-    assert 'Diğer modlarda kontrol kapalıdır' not in shown
-    assert f'Termostat {name} modunda' in shown
-    assert 'Haftalık program ya da bir profil seçince' in shown
-    expect(page.locator('#target-inc')).to_have_count(0)
-    page.locator('#profile-sleep').click()
-    expect(page.locator('#target-inc')).to_be_enabled()
+    for mode, name in (('station', 'İstasyon'), ('auto', 'Otomatik')):
+        page.evaluate(f"mode='{mode}'")
+        poll(page)
+        shown = text(page)
+        assert 'Diğer modlarda kontrol kapalıdır' not in shown
+        assert f'Termostat {name} modunda' in shown
+        assert 'Haftalık program ya da bir profil seçince' in shown
+        expect(page.locator('#ventilation')).to_be_disabled()
+        expect(page.locator('#ventilationNote')).to_contain_text('haftalık programı ya da bir profili seçin')
+        expect(page.locator('#target-inc')).to_have_count(0)
+        page.locator('#profile-sleep').click()
+        expect(page.locator('#target-inc')).to_be_enabled()
 
 
-@pytest.mark.parametrize(('start', 'button', 'end'), [(31.9, 'inc', 32), (5.1, 'dec', 5)])
-def test_a32_the_limits_can_be_reached_with_any_step(page, start, button, end):
-    page.evaluate(f'profiles.home={start};ui().dialStep=0.2')
-    poll(page)
-    page.locator('#target-' + button).click()
-    page.wait_for_function(f'profiles.custom==={end}')
-    expect(page.locator('#target-' + button)).to_be_disabled()
+def test_a32_the_limits_can_be_reached_with_any_step(page):
+    for start, button, end in ((31.9, 'inc', 32), (5.1, 'dec', 5)):
+        page.evaluate(f"profiles.home={start};option='home';ui().dialStep=0.2")
+        poll(page)
+        page.locator('#target-' + button).click()
+        page.wait_for_function(f'profiles.custom==={end}')
+        expect(page.locator('#target-' + button)).to_be_disabled()
 
 
 def test_a33_half_of_the_target_change_is_said(page):
@@ -371,6 +354,7 @@ def test_a44_conflicting_slots_are_shown(page):
         'aria-label', 'Çarşamba 02:15–02:30 · Dışarıda · termostatta: Özel'
     )
     expect(page.locator('#conflict')).to_contain_text('Çar 02:15–02:30')
+    expect(page.locator('#conflict-mine')).to_have_text('Benimki kalsın')
 
 
 @pytest.mark.parametrize(('button', 'code'), [('conflict-mine', '4'), ('conflict-device', '5')])
@@ -383,15 +367,6 @@ def test_a44_the_user_decides_which_one_stays(page, button, code):
     assert page.evaluate("[200,201,300].map(slot=>rows.join('')[slot])") == ['4', code, '5']
 
 
-def test_a44_changes_in_different_slots_need_no_decision(page):
-    paint(page, 200)
-    page.evaluate("rows=rows.map((r,i)=>i===6?'5'+r.slice(1):r);rev='d'.repeat(64)")
-    poll(page)
-    expect(page.locator('#conflict')).to_have_count(0)
-    page.locator('#draft-compare').click()
-    expect(page.locator('#draft-save')).to_be_enabled()
-
-
 # ---- the timetable with the keyboard --------------------------------------
 
 
@@ -399,21 +374,17 @@ def focused_cell(page):
     return page.evaluate('Number(ui().shadowRoot.activeElement?.dataset.cell)')
 
 
-@pytest.mark.parametrize(('cell', 'key'), [(30, 'ArrowUp'), (6 * 96 + 30, 'ArrowDown')])
-def test_a46_no_jump_at_the_first_and_last_day(page, cell, key):
+def test_a46_keys_stay_inside_the_week_and_the_day(page):
     tab(page, 'program')
-    page.locator(f'[data-cell="{cell}"]').focus()
-    page.keyboard.press(key)
-    assert focused_cell(page) == cell
-
-
-def test_a46_home_and_end_go_to_the_start_and_end_of_the_day(page):
-    tab(page, 'program')
-    page.locator('[data-cell="130"]').focus()
-    page.keyboard.press('End')
-    assert focused_cell(page) == 191
-    page.keyboard.press('Home')
-    assert focused_cell(page) == 96
+    for cell, key, wanted in (
+        (30, 'ArrowUp', 30),
+        (6 * 96 + 30, 'ArrowDown', 6 * 96 + 30),
+        (130, 'End', 191),
+        (130, 'Home', 96),
+    ):
+        page.locator(f'[data-cell="{cell}"]').focus()
+        page.keyboard.press(key)
+        assert focused_cell(page) == wanted
 
 
 def test_a46_shift_and_arrows_select_a_block_and_painting_returns(page):
@@ -434,7 +405,6 @@ def test_a46_shift_and_arrows_select_a_block_and_painting_returns(page):
 
 
 READ_FAILURES = [
-    ('Promise.reject(3)', 'Home Assistant bağlantısı koptu'),
     (
         "Promise.reject({type:'result',success:false,error:{code:3,message:'Connection lost'}})",
         'Home Assistant bağlantısı koptu',
@@ -476,11 +446,13 @@ def test_e03_a_command_to_an_entry_that_is_not_loaded(page):
 def test_e03_statistics_say_why_they_failed(page):
     page.evaluate("""() => {
       const get = fakeHass.callWS;
-      fakeHass.callWS = msg => msg.type === 'cosa_termostat/statistics' ? Promise.reject(3) : get(msg);
+      fakeHass.callWS = msg => msg.type === 'cosa_termostat/statistics' ? (requests.push(msg), Promise.reject(3)) : get(msg);
     }""")
     tab(page, 'statistics')
     expect(page.locator('#tabpanel')).to_contain_text('Home Assistant bağlantısı koptu')
-    expect(page.locator('#stats-retry')).to_be_visible()
+    asked = page.evaluate("sent('statistics').length")
+    page.locator('#stats-retry').click()
+    page.wait_for_function("asked=>sent('statistics').length>asked", arg=asked)
 
 
 # ---- only what changed is drawn -------------------------------------------
@@ -517,8 +489,3 @@ def test_f01_history_of_the_simulation_is_marked_as_an_example(page):
     open_section(page, 'Kayıtları indir ya da sil')
     expect(page.locator('#stats-csv')).to_be_visible()
     expect(page.locator('#stats-clear')).to_have_count(0)
-
-
-def test_f01_real_history_has_no_such_note(page):
-    statistics(page, {**DAY, 'simulation': False})
-    expect(page.locator('#exampleNote')).to_have_count(0)

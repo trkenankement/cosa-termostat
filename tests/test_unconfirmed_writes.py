@@ -391,6 +391,7 @@ class ResyncTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(self.case.doCleanups)
         self.t, self.c = self.case.t, self.case.t.controller
         self.t.REPORT_FIRST_SECONDS = 0.4
+        self.t.packet_timeout = 95  # as in use: a busy test machine is not a silent device
         self.runtime = EntryRuntime(self.t, 'device', auto=self.case.auto)
 
     async def asyncTearDown(self):

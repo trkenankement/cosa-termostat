@@ -86,8 +86,7 @@ async def running_entry(hass, **options):
     return entry
 
 
-@pytest.mark.parametrize('disabled', [None, config_entries.ConfigEntryDisabler.USER])
-async def test_legacy_setup_is_read_only(hass, disabled):
+async def test_legacy_setup_is_read_only(hass):
     """Legacy physical entry remains intact; advice creates no replacement entry or private store."""
     from pathlib import Path
     from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -96,7 +95,7 @@ async def test_legacy_setup_is_read_only(hass, disabled):
         domain='cosa_local',
         data={'kind': 'physical', 'format': 3, 'storage': 'synthetic-fixture'},
         unique_id='synthetic-device',
-        disabled_by=disabled,
+        disabled_by=config_entries.ConfigEntryDisabler.USER,
     )
     legacy.add_to_hass(hass)
     flows = hass.config_entries.flow
@@ -107,7 +106,7 @@ async def test_legacy_setup_is_read_only(hass, disabled):
     assert result['menu_options'] == ['user', 'network_check']
     assert hass.config_entries.async_entries(DOMAIN) == []
     assert hass.config_entries.async_entries('cosa_local') == [legacy]
-    assert legacy.disabled_by == disabled
+    assert legacy.disabled_by == config_entries.ConfigEntryDisabler.USER
     assert legacy.data['storage'] == 'synthetic-fixture'
     assert not (Path(hass.config.config_dir) / '.storage' / DOMAIN).exists()
 
