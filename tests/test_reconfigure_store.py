@@ -20,6 +20,16 @@ def san_addresses(pem):
     )
 
 
+class CertificateAddressTests(unittest.TestCase):
+    def test_certificate_covers_the_configured_address(self):
+        from custom_components.cosa_termostat.certs import generate, matches_address
+
+        cert, _key = generate('192.168.0.10')
+        self.assertTrue(matches_address(cert, '192.168.0.10'))
+        self.assertFalse(matches_address(cert, '192.168.0.77'))
+        self.assertFalse(matches_address(b'not a certificate', '192.168.0.10'))
+
+
 class ChangeHostTests(unittest.TestCase):
     def setUp(self):
         try:
@@ -125,6 +135,23 @@ class StoreRecoveryTests(unittest.TestCase):
             context = self.store.tls_context()
         self.assertIsNotNone(context)
         self.assertEqual(san_addresses(self.read('server.pem')), [ipaddress.IPv4Address('192.168.0.10')])
+
+    @unittest.skipUnless(os.path.isdir('/proc/self/fd'), 'TLS files are opened through /proc (Linux)')
+    def test_matching_pair_for_an_uncommitted_address_is_replaced(self):
+        from custom_components.cosa_termostat.certs import generate
+
+        original = self.store.load()
+        cert, key = generate('192.168.0.77')
+        # A host-change interruption can leave both new TLS files but the old profile.
+        write_private(self.store.directory, 'server.pem', cert)
+        write_private(self.store.directory, 'server.key', key)
+        with self.assertLogs('custom_components.cosa_termostat.device_store', 'WARNING'):
+            self.store.tls_context()
+        self.assertEqual(self.store.load(), original)
+        self.assertEqual(san_addresses(self.read('server.pem')), [ipaddress.IPv4Address(original['host'])])
+        recovered = self.read('server.pem'), self.read('server.key')
+        self.store.tls_context()
+        self.assertEqual((self.read('server.pem'), self.read('server.key')), recovered)
 
     def test_damaged_profile_is_refused(self):
         good = self.store.load()

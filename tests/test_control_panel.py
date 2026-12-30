@@ -53,6 +53,34 @@ class PanelTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('endpoint', json.dumps(v))
         self.assertNotIn(self.peer.identity.endpoint, json.dumps(v))
 
+    def test_power_and_pair_status_are_allowlisted(self):
+        self.c.live.sensors['powerSource'] = 'usb'
+        self.assertEqual(panel_view(self.runtime)['control']['powerSource'], 'usb')
+        for state, issue in [
+            ('disconnected', 'lost'),
+            ('connectionLost', 'lost'),
+            ('unknown', 'unpaired'),
+            ('raw', None),
+        ]:
+            self.peer._emit(
+                {'endpoint': self.peer.identity.endpoint, 'device': self.peer.identity.receiver, 'pairState': state}
+            )
+            view = panel_view(self.runtime)
+            self.assertEqual(view.get('pair_problem'), issue)
+
+    def test_ready_made_program_and_turbo_are_explained(self):
+        def report(**fields):
+            ids = {'endpoint': self.peer.identity.endpoint, 'device': self.peer.identity.receiver}
+            self.peer._emit({**ids, **fields})
+            return panel_view(self.runtime)
+
+        view = report(schedulePresetType=2)
+        self.assertEqual((view['editable'], view['lock_reason']), (False, 'preset'))
+        self.assertTrue(view['control']['capabilities']['normal'])
+        view = report(mode='turbo', option='home', operationMode='heating', targetTemperature=None)
+        self.assertEqual((view['mode'], view['lock_reason'], view['control']['target']), ('turbo', 'mode', None))
+        self.assertFalse(any(view['control']['capabilities'].values()))
+
     def test_bad_sensor_fields_not_exposed(self):
         self.c.live.sensors.update(
             {'temperature': 'secret', 'humidity': True, 'rssi': -999, 'powerSource': 'secret', 'raw': 'secret'}

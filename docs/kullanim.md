@@ -63,7 +63,17 @@ Termostat kartı, pencere ve otomasyonlar da aynı kurala uyar.
 - Cihazın kendi saatinden bu bağlantıda alınan, yeterince yeni ve mutlak farkı 5 dakikayı aşmayan ölçüm, yalnız havalandırmanın bitiş zamanına uygulanır. Bu, cihazın saatini değiştirmez. Fark bilinmiyorsa, daha büyükse veya başka bir bağlantıya aitse telafi yapılmaz.
 - Düğmeye basılamıyorsa nedeni yanında yazar. Çoğu zaman **Cihaz** sekmesinde **Açık pencere algılama**'yı açmak yeter.
 
-**Açık pencere algılama** açıksa, pencereyi haber vermeden açtığınızda termostat bunu kendisi fark edip ısıtmayı durdurur. Pencere kapanınca ısıtma kaldığı yerden devam eder.
+**Açık pencere algılama** açıksa, pencereyi haber vermeden açtığınızda termostat bunu kendisi fark edip ısıtmayı durdurur. Isıtma, aynı havalandırma süresi dolunca kaldığı yerden devam eder; pencereyi daha önce kapatsanız da beklemesi gerekebilir. Süreyi uzun seçtiyseniz bunu aklınızda tutun.
+
+**Sıradaki program değişimi** ve **Havalandırma bitişi** ayrı birer sensördür; otomasyonlarda kullanabilirsiniz.
+
+## Isıtma termostattan kapatılırsa
+
+Isıtmayı termostatın üzerinden kapattığınızda panel, kart ve termostat varlığı **Kapalı** gösterir. Home Assistant ısıtmayı kendiliğinden açmaz; haftalık programı Home Assistant yürütüyor olsa da bekler. Elektrik kesilip gelse de program ısıtmayı başlatmaz. Açmak için haftalık programı ya da bir profili seçin; Home Assistant'ın kendi **Isıt** düğmesi haftalık programa döner.
+
+- Home Assistant'tan kapatma düğmesi yoktur. Daha az ısıtmak için **Dışarıda**'yı seçin.
+- Kapalı geçen süre istatistiklere eklenmez.
+- Termostatta **Turbo** çalışırken durum görünür, ayarlar Turbo bitince açılır.
 
 ## Haftalık program
 
@@ -93,6 +103,10 @@ Program, haftanın her gününü 15 dakikalık adımlarla dört profile böler. 
 
 **Program** sekmesinde çizelgenin altındaki profile dokunun, **+** ve **−** ile sıcaklığını değiştirin. O rengi kullanan bütün saatler etkilenir. Bu değişiklik **Kaydet** beklemez, doğrudan termostata gider.
 
+### Termostattaki hazır programlar
+
+Termostatın P02 menüsünden hazır bir program seçtiyseniz panel onu gösterir, ama düzenlemez. Sıcaklık, profil ve havalandırma çalışmaya devam eder. Programı Home Assistant yürütüyorsa hazır programa karışmaz. Burada düzenlemek için P02 menüsünden kendi programınızı seçin.
+
 ### Hazır programlar
 
 **Hazır programlar** bölümünde dört örnek vardır: **Mesai düzeni**, **Evden çalışma**, **Erken mesai**, **Akşam mesaisi**. **Uygula** yalnız taslağı değiştirir; sonra **Kaydet**'e basın.
@@ -107,7 +121,7 @@ Kendi programınızı da **Şu anki programı şablon olarak kaydet** ile saklay
 | --- | --- |
 | **Isıtma süresi** | Termostatın ısı istediği süre. Brülörün yandığı süre ya da gaz tüketimi değildir |
 | **Konfor** | Odanın yeterince sıcak olduğu süre: hedefte, üstünde ya da en çok seçtiğiniz fark kadar altında. Dışarıda profili ve havalandırma sayılmaz |
-| **Verim ve tasarruf** | Kombinin tahmini verimi, odayı 1 °C düşürmenin ve programın kazancı. [Hesaptır](verim-ve-tasarruf.md), sayaç ölçümü değildir |
+| **Isıtma performansı ve tasarruf önerileri** | Kombinin tahmini verimi, odayı 1 °C düşürmenin ve programın kazancı. [Hesaptır](verim-ve-tasarruf.md), sayaç ölçümü değildir |
 | **Ayrıntılar** | Sapma, çevrim süresi, kayıtlı süre |
 
 - **Yıl** görünümünde içinde bulunduğunuz yıl, geçen yılla ay ay karşılaştırılır: günde ortalama ısıtma, dış sıcaklık ve oda. Süren ay, geçen yılın aynı gününe kadar olan kısmıyla karşılaştırılır.
@@ -157,7 +171,7 @@ Aynı sekmenin altındaki iki bölüm yalnız bilgi verir, termostata komut gön
 | **Soğuğun bedeli** | Dışarısı 1 °C soğudukça giden ek gaz | Gaz kaynağı ve dış sıcaklık kaydı |
 | **Gaz ve faturalar** | Son dönemin öncekiyle farkı. **Havanın etkisi** soğuktan ya da ılıktan gelen kısımdır; **Kalan fark** oda sıcaklığı, program, misafir gibi geri kalan her şeydir | Gaz kaynağı |
 
-Faturalarınız ya da sayacınız Home Assistant'ın **Enerji** sayfasındaysa buraya kendiliğinden gelir. m³ de kWh de olur. Ayrıntısı: [ısı karnesi](isi-karnesi.md).
+Faturalarınız ya da sayacınız Home Assistant'ın **Enerji** sayfasındaysa buraya kendiliğinden gelir. m³ de kWh de olur. Yeterli gaz ve sıcaklık geçmişinde ay sonu gaz ve maliyet tahmini görünür; kaydedilen ve modellenen tüketim ayrıdır. Ayrıntısı: [ısı karnesi](isi-karnesi.md).
 
 ### Kayıtların saklanması
 
@@ -191,8 +205,8 @@ Kombiniz Home Assistant'a ayrıca bağlıysa değer [kendiliğinden yazılabilir
 
 | Ayar | Ne yapar? |
 | --- | --- |
-| **Açık pencere algılama** | Pencere açılınca ısıtmayı durdurur. Havalandırma düğmesi için de açık olmalıdır |
-| **Havalandırma süresi** | Havalandırma düğmesinin süresi |
+| **Açık pencere algılama** | Pencere açılınca ısıtmayı havalandırma süresi kadar durdurur. Havalandırma düğmesi için de açık olmalıdır |
+| **Havalandırma süresi** | Havalandırma düğmesinde ve açık pencere algılanınca ısıtmanın duracağı süre |
 | **Isıtma aralığı** (simülasyonda görünmez) | Oda hedefin ne kadar altına inince başlasın, ne kadar üstüne çıkınca dursun. Dar aralık odayı sabit tutar ama kombi sık çalışır |
 | **+ ve − adımı** | Düğmelerin adımı: 0,1, 0,2, 0,5 ya da 1 °C. Yalnız kullandığınız tarayıcıda geçerlidir |
 
@@ -250,7 +264,9 @@ Programı Home Assistant yürütüyorsa, o kapalıyken program ilerlemez ve son 
 | **Termostata ulaşılamıyor** | Kontrol ünitesinin elektriğini ve Wi-Fi'ı kontrol edin. Bağlanınca sayfa kendiliğinden açılır |
 | **Termostatın bağlanması bekleniyor** | Daha önce bağlanmış cihaz için yeniden kurulum gerekmez; kontrol ünitesinin elektriğini ve Wi-Fi bağlantısını kontrol edin |
 | **Termostat bağlandı, bilgileri bekleniyor** | Birkaç dakika bekleyin. Sürerse termostatın pilini kontrol edin |
-| **Açık pencere algılandı, ısıtma durdu** | Pencereyi kapatın, ısıtma kendiliğinden sürer |
+| **Termostat ile kontrol ünitesi arasındaki bağlantı kesildi** | İki cihazın gücünü, termostatın pilini kontrol edin. Kontrol ünitesini metal yüzeylerden uzaklaştırın |
+| **Açık pencere algılandı, ısıtma durdu** | Pencereyi kapatın. Isıtma, havalandırma süresi dolunca kendiliğinden sürer |
+| **Isıtma kapalı** | Isıtma termostattan kapatılmış. Açmak için haftalık programı ya da bir profili seçin |
 | **Kaydedilmemiş taslağınız geri yüklendi** | Program değişikliğiniz duruyor. **Kaydet**'e basın ya da **Vazgeç** deyin |
 | **Öneri için dış sıcaklık gerekiyor** | **Yapılandır → Dış sıcaklık kaynağı** sayfasında bir kaynak seçin |
 | Home Assistant'ın **Onarımlar** sayfasında bir bildirim | Bildirimi açın; nedeni ve yapılacaklar içinde yazar |
@@ -265,6 +281,7 @@ Home Assistant yedeği COSA Termostat’ın ayarlarını ve istatistiklerini de 
 
 ## Daha fazlası
 
+- [Kombi çalışmıyorsa](kurulum.md#sorun-giderme) bakılacak yerler.
 - [Hazır otomasyonlar](ornekler.md): evde kimse yokken, iki saat daha ısıtmak, açık kalan pencere, kopan bağlantı.
 - [Cosa'nın internetini kapatmak](tamamen-yerel.md) ve saat seçenekleri.
 - [Bütün ayar sayfaları](kurulum.md#bağlantıdan-sonra).

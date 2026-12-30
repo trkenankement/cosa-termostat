@@ -1,30 +1,23 @@
-# Weekly version updates go through dev. Keep pinned actions and test packages grouped.
+# Routine updates are maintained on dev; security update PRs remain enabled separately.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
-    target-branch: dev
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
     groups:
-      github-actions:
+      actions-security:
+        applies-to: security-updates
         patterns:
           - "*"
-    cooldown:
-      default-days: 5
   - package-ecosystem: pip
     directory: /
-    target-branch: dev
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
     groups:
-      test-dependencies:
+      pip-security:
+        applies-to: security-updates
         patterns:
           - "*"
-    cooldown:
-      default-days: 5
-    ignore:
-      # Kept at the versions that Home Assistant itself installs, see requirements_test_ha.txt.
-      - dependency-name: habluetooth
-      - dependency-name: numpy
-      - dependency-name: paho-mqtt

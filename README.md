@@ -13,12 +13,16 @@ Cosa v5 termostatınızı Home Assistant üzerinden yerel ağda yönetin. Isıtm
 
 - **Sıcaklık ve profiller:** Hedef sıcaklığı değiştirin; Evde, Uyku, Dışarıda ve Özel profilleri arasında geçin.
 - **Haftalık program:** Isıtma saatlerini telefondan ya da bilgisayardan düzenleyin. Hazır programlardan başlayın, kendi programlarınızı şablon olarak saklayın.
-- **Havalandırma ve açık pencere:** Pencere açıkken ısıtma durur, sonra kaldığı yerden sürer.
+- **Havalandırma ve açık pencere:** Pencere açılınca ısıtma ayarladığınız süre kadar durur, sonra kaldığı yerden sürer.
 - **İstatistikler:** Isıtma süresi, konfor ve geçen yılla karşılaştırma.
-- **[Isı karnesi ve faturalar](docs/isi-karnesi.md):** Isınma hızı, son 50 ısı talebi ve gaz tüketiminde havanın etkisi. Sabit bir saat ile öğrenilen ön ısıtma süresini programı değiştirmeden karşılaştırın.
+- **[Isı karnesi ve faturalar](docs/isi-karnesi.md):** Isınma hızı, son 5 tamamlanan ısı talebi (50 kayda kadar ayrıntı), gaz tüketiminde havanın etkisi ve yeterli veri varsa yerel ay sonu gaz/maliyet tahmini. Sabit bir saat ile öğrenilen ön ısıtma süresini programı değiştirmeden karşılaştırın.
 - **[Petek suyu önerisi](docs/petek-suyu-sicakligi.md):** Havaya ve evinize göre kombi ayarı. Kombiniz Home Assistant'a bağlıysa isterseniz [kendiliğinden yazılır](docs/otomatik-yazma.md).
 - **Ana ekran kartı ve termostat penceresi:** Aynı işler, Home Assistant'ın her yerinden.
 - **[Otomasyonlar](docs/ornekler.md):** Termostat Home Assistant'ta olağan bir `climate` varlığıdır.
+
+### İstatistik ekranı
+
+Seçili dönemdeki ısı talebi, oda/hedef sıcaklığı, konfor, model tasarrufları ve yeterli kayıt varsa ısıtma karnesi ile çevrimler birlikte gösterilir. Ay sonu gaz/maliyet tahmini ve bu ayın önceki üç takvim ayıyla karşılaştırması her zaman güncel aya aittir; tarih filtresinden bağımsızdır. Eksik kayıtlarda değer uydurulmaz. [Hesaplama ve kapsam](docs/isi-karnesi.md).
 
 ## Nasıl çalışır?
 
@@ -65,11 +69,11 @@ Ayrıntılı adımlar ve sorun giderme: [kurulum rehberi](docs/kurulum.md). Ciha
 | [Petek suyu sıcaklığı](docs/petek-suyu-sicakligi.md) | Önerinin nasıl hesaplandığı ve ayarları |
 | [Kombiye otomatik yazma](docs/otomatik-yazma.md) | Ne zaman yazar, ne zaman durur |
 | [Isı karnesi, gaz ve faturalar](docs/isi-karnesi.md) | Kartların nasıl hesaplandığı |
-| [Verim ve tasarruf tahmini](docs/verim-ve-tasarruf.md) | Formüller ve kaynaklar |
+| [Isıtma performansı ve tasarruf önerileri](docs/verim-ve-tasarruf.md) | Formüller ve kaynaklar |
 
 ## Bilinmesi gerekenler
 
-- Cosa v5 (`KKU1_230V`, yazılım 3.4.0) ile çalışır. Başka model ve yazılımlar denenmedi.
+- Cosa v5 (`KKU1_230V`, yazılım 3.4.0) ile çalışır. Kontrol ünitesi ile ayrı bir termostat gerekir; tek parça 230 V modeller, klima modelleri ve başka yazılımlar denenmedi.
 - Çocuk kilidi yalnız termostatın kendi menüsünden (P04) değişir; COSA Termostat durumunu gösterir.
 - İstatistikler termostatın ısı istediği süreyi gösterir. Bu, brülörün yandığı süre ya da gaz tüketimi değildir.
 - Tasarruf ve verim sayıları tahmindir.

@@ -11,12 +11,18 @@ def _lock_reason(controller, snap):
     """Why the program is read-only; the panel has a text for each."""
     if not controller.writable:
         return 'pending'
-    if snap.open_window_state:
+    if snap.window_open:
         return 'window'
+    if snap.mode == 'turbo':
+        return 'mode'
     if snap.mode == 'ventilation' or snap.rollback or snap.rollback_at:
         return 'ventilation'
+    if snap.off:
+        return 'off'
     if snap.mode not in p.NORMAL_MODES:
         return 'mode'
+    if snap.program_preset is not None:
+        return 'preset'
     if set(snap.program.encode().replace(',', '')) - set(p.CODE_PROFILES):
         return 'unknown_code'
     return None

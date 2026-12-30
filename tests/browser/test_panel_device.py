@@ -96,7 +96,7 @@ def test_tab_reaches_every_control_in_reading_order(open_panel, size):
         page.wait_for_function('!ui().busy&&!ui().stats.isReading')
         wanted = page.evaluate("""() => {const all = [...ui().shadowRoot.querySelectorAll('button, select, input, summary, a[href], [tabindex="0"]')]
           .filter(e => !e.disabled && e.tabIndex >= 0 && e.checkVisibility() && !e.closest('dialog'));
-          all[0].focus(); return all.length;}""")
+          window.focusOrder = all; all[0].focus(); return all.length;}""")
         reached = []
         page.keyboard.press('Shift+Tab')  # before the first one
         for _ in range(wanted + 5):
@@ -104,12 +104,12 @@ def test_tab_reaches_every_control_in_reading_order(open_panel, size):
             focused = page.evaluate("""() => {const e = ui().shadowRoot.activeElement; if (!e) return null;
               const shown = getComputedStyle(e);
               if (shown.outlineStyle === 'none' || !parseFloat(shown.outlineWidth)) throw Error('no visible focus on ' + (e.id || e.className));
-              return [...ui().shadowRoot.querySelectorAll('*')].indexOf(e);}""")
+              return window.focusOrder.indexOf(e);}""")
             if focused is None or focused in reached:
                 break
             reached.append(focused)
         assert len(reached) == wanted, name
-        assert reached == sorted(reached), name
+        assert reached == list(range(wanted)), name
 
 
 def test_no_line_above_the_only_setting(open_panel):

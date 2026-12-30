@@ -11,7 +11,7 @@ pytest.importorskip('homeassistant')
 from homeassistant.helpers.storage import Store  # noqa: E402
 from custom_components.cosa_termostat import async_remove_entry, statistics_archive, statistics_ha  # noqa: E402
 from custom_components.cosa_termostat.statistics import SIZE  # noqa: E402
-from tests.fakes import FakeRuntime  # noqa: E402
+from tests.fakes import FakeRuntime, FakeSnapshot  # noqa: E402
 
 NOW = int(time.time() // 86400) * 86400 + 12 * 3600
 DAYS = 400
@@ -25,7 +25,7 @@ def home(hass, real_storage, monkeypatch):
         monkeypatch.setattr(module, 'time', lambda: clock.now)
     monkeypatch.setattr(statistics_ha, 'monotonic', lambda: clock.now - NOW + 1e6)
     entry = SimpleNamespace(entry_id='home', options={})
-    snap = SimpleNamespace(target=22, mode='manual', option='home', open_window_state=False)
+    snap = FakeSnapshot(target=22)
 
     async def start():
         runtime = FakeRuntime(simulation=False, closed=False, snapshot=lambda: snap, sensor=lambda _: 21)

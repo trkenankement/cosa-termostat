@@ -88,7 +88,8 @@ jobs:
           python -m pip install --no-deps -r requirements_test_ha_harness.txt
           python -m pip install -r requirements_test_ha.txt
       - name: Home Assistant tests
-        run: python -m coverage run --source=custom_components/cosa_termostat -m pytest -q tests/ha
+        # Log the current case and fail a stuck case before the whole job times out.
+        run: python -m coverage run --source=custom_components/cosa_termostat -m pytest -vv --timeout=180 --durations=10 tests/ha
       - name: Python coverage summary
         run: |
           echo '### Python coverage for this test suite' >> "$GITHUB_STEP_SUMMARY"
@@ -226,8 +227,9 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" |
             jq -e --arg ref "refs/tags/$tag" 'all(.[]; .ref != $ref)'
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
-          previous=$(grep -E '^v[0-9]{4}\.[1-9][0-9]*$' "$RUNNER_TEMP/stable-tags" | sort -V | tail -1)
-          args=(--generate-notes --notes-start-tag "$previous" --notes-file "$notes" --title "COSA Termostat ${tag#v}")
+          # Release notes come only from the current changelog section. This also
+          # works when an existing release tag is outside the branch history.
+          args=(--notes-file "$notes" --title "COSA Termostat ${tag#v}")
           if [[ "$CHANNEL" == beta ]]; then
             sed -i "s/\"version\": \"$version\"/\"version\": \"${tag#v}\"/" "$manifest"
             jq -e --arg v "${tag#v}" '.version == $v' "$manifest"

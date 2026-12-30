@@ -16,9 +16,11 @@ export const BASE = `
   --round: 12px;
   --round-small: 10px;
   --touch: 44px;
+  --font-tiny: 0.75rem;
   --font-small: 0.8125rem;
   --font: 0.9375rem;
   --font-title: 1.0625rem;
+  --font-metric: clamp(1.18rem, 4.2cqw, 1.62rem);
   --font-large: 1.75rem;
   --font-huge: 2.125rem;
 
@@ -56,7 +58,7 @@ export const BASE = `
   --bad-text: color-mix(in srgb, var(--bad) 60%, white);
   --home: #d98200;
   --away: #2bb39a;
-  --custom: #d0438f;
+  --custom: #cb3d89;
   --heat: #e5782f;
 }
 /* Readable with any theme colour, also a pale one. */

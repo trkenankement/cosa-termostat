@@ -17,7 +17,7 @@ Panel, dialogs and card are in Turkish and English. The pages under `docs/` are 
 - **Weekly program:** edit the heating hours on a phone or a computer. Start from ready-made programs and keep your own as templates.
 - **Ventilation and open windows:** heating rests while a window is open and then carries on.
 - **Statistics:** heating time, comfort and a comparison with last year.
-- **[Heat report and bills](docs/isi-karnesi.md):** review weather effects on gas use. [Compare one hour with learned warm-up times](docs/learning.en.md), inspect the last 50 heating demands and pause learning without changing the schedule.
+- **[Heat report and bills](docs/isi-karnesi.md):** review weather effects on gas use and local calendar-month gas/cost projections when sufficient records exist. [Compare one hour with learned warm-up times](docs/learning.en.md), see the last five completed heating demands and expand the latest 50 and pause learning without changing the schedule.
 - **[Radiator water recommendation](docs/petek-suyu-sicakligi.md):** a boiler setting that fits the weather and your home. If your boiler is connected to Home Assistant, it can be [written by itself](docs/otomatik-yazma.md).
 - **Dashboard card and thermostat dialog:** the same controls from anywhere in Home Assistant.
 - **[Automations](docs/ornekler.md):** the thermostat is an ordinary `climate` entity.
@@ -55,6 +55,12 @@ For fully local use, keep Cosa's internet access blocked while allowing local ac
 The optional local clock service requires TCP port 80 to be available on the configured Home Assistant address. It cannot share that address and port with Home Assistant's web server. Modern Home Assistant OS installations may already use port 80. Do not stop the web server, open the device's internet access or forward a port to enable the clock. Leave the service off. If you already added a local name rewrite for the clock, remove only that clock-related rewrite, not the device's other local records. If exact weekly switching times are important, use **Configure → Weekly program and manual mode** to let Home Assistant run the schedule; while Home Assistant is off, no new scheduled transitions occur. This does not set the device's physical clock.
 
 If the port is actually free and you choose the optional local clock service, enter the Cosa's own IP under **Configure → Local name and clock service** and confirm the service starts before arranging a device-specific local name rewrite as described in the [local guide](docs/tamamen-yerel.md#2-saati-home-assistanttan-vermek). Do not use the integration's local name service as your entire network's DNS server.
+
+## Statistics dashboard
+
+The selected interval controls heating demand, room/target temperature, comfort, model savings, and recorded heating cycles and thermal diagnostics where records are sufficient. Month-end gas/cost projection and this month versus the previous three calendar months always describe the current month independently of the date filter. Missing data is not fabricated. [Calculation and scope (Turkish)](docs/isi-karnesi.md).
+
+For the statistics panel, measured heating demand and recorded gas are distinct from estimated savings, usage disaggregation and projected month-end consumption. The forecast assumes recent observed conditions continue (no future weather service), calibrates against complete recorded gas periods or uses comparable seasonal history, or displays a separately labelled recorded prior-year calendar-month benchmark if weather is insufficient; it estimates spending only from recent recorded effective unit cost. See [forecast methods and limitations](docs/isi-karnesi.md#ay-sonu-gaz-ve-maliyet-tahmini).
 
 ## Good to know
 

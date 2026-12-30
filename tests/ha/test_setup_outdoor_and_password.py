@@ -108,7 +108,7 @@ async def test_after_a_failed_attempt_the_password_is_asked_again(hass, wifi):
     assert form['errors'] == {'base': 'native_esptouch_timeout', 'password': 'retype_password'}
     form = await send(hass, form, password='')
     assert form['type'] is FlowResultType.FORM and form['errors'] == {'password': 'password_missing'}
-    assert sent == ['pw']
+    assert sent == ['synthetic-pw']
 
 
 @pytest.mark.parametrize(

@@ -1,4 +1,4 @@
-/* Reading the home's heat report. It covers all records, not the period chosen above it, and changes slowly. */
+/* Current-month gas figures stay independent; selected thermal metrics are tied to a calendar range. */
 import { reportFailure } from './failures.js';
 
 const REFRESH = 10 * 60000;
@@ -7,6 +7,7 @@ export class HomeReport {
   #panel;
   #request = null;
   #readAt = 0;
+  #answerFor = null;
 
   answer = null; // null: not read yet
 
@@ -21,27 +22,41 @@ export class HomeReport {
     this.#request = null;
     this.#readAt = 0;
     this.answer = null;
+    this.#answerFor = null;
+  }
+
+  #key() {
+    const { start, end } = this.#panel.stats.range;
+    return JSON.stringify([this.#panel.entry, start, end]);
+  }
+
+  get selected() {
+    return this.#answerFor === this.#key() ? this.answer?.selected : null;
   }
 
   isOld() {
-    return this.#request === null && Date.now() - this.#readAt >= REFRESH;
+    const key = this.#key();
+    return this.#request?.key !== key && (this.#answerFor !== key || Date.now() - this.#readAt >= REFRESH);
   }
 
   async read() {
     const panel = this.#panel;
-    if (!panel.admin || !panel.entry || panel.tab !== 'statistics' || this.#request) return;
+    const key = this.#key();
+    if (!panel.admin || !panel.entry || panel.tab !== 'statistics' || this.#request?.key === key) return;
     const { entry } = panel;
-    const request = this.#request = {};
+    const { start, end } = panel.stats.range;
+    const request = this.#request = { key };
     let answer;
     try {
-      answer = await panel.read({ type: 'cosa_termostat/home_report', entry_id: entry });
+      answer = await panel.read({ type: 'cosa_termostat/home_report', entry_id: entry, start, end });
     } catch (error) {
       answer = { available: false, failure: reportFailure('reading the heat report', error) };
     }
-    if (this.#request !== request) return; // another device or user meanwhile
+    if (this.#request !== request) return; // a different interval, device or user meanwhile
     this.#request = null;
     this.#readAt = Date.now();
-    this.answer = answer?.available || !this.answer?.available ? answer : { ...this.answer, forecast: null };
+    this.#answerFor = key;
+    this.answer = answer ?? { available: false };
     if (panel.isConnected && panel.tab === 'statistics') panel.render();
   }
 }

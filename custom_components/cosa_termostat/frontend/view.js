@@ -16,6 +16,9 @@ export function checkedView(answer) {
 /** Home Assistant runs the weekly program; the thermostat itself is in manual mode then. */
 export const isRunByHomeAssistant = view => view.mode === 'manual' && view.control?.program_by_ha === true;
 
+/** The window stands in the way only while the detection is on; otherwise the thermostat goes on heating. */
+export const isWindowOpen = control => control?.window_detected === true && control.detection === true;
+
 function withoutDevice(answer) {
   const { status, room, health, last_action, simulation } = answer;
   return { available: false, simulation: simulation === true, status: status || {}, room: room || {}, health, last_action };
@@ -29,7 +32,9 @@ function hasProgram({ rows, revision, profiles }) {
 
 function isControl(control) {
   const areBooleans = (object, names) => names.every(name => typeof object?.[name] === 'boolean');
-  return Boolean(control) && PROFILES.includes(control.option) && Number.isFinite(control.target)
+  // Without a target: the heating is off, or the thermostat is in turbo.
+  const hasTarget = Number.isFinite(control?.target) || control?.target === null;
+  return Boolean(control) && (PROFILES.includes(control.option) || control.option === 'frozen') && hasTarget
     && DURATIONS.includes(control.duration)
     && areBooleans(control, ['detection', 'window_detected', 'ventilation', 'heating'])
     && areBooleans(control.capabilities, ['normal', 'ventilation_on', 'ventilation_off']);

@@ -163,17 +163,19 @@ def selected(dialog):
 
 def test_recording_interval_and_retention_show_the_selection(ha, dialog):
     words = {'tr': ('dakika', 'gün', 'Sınırsız'), 'en': ('minutes', 'days', 'No limit')}[dialog.name.split('_')[1]]
+    apply = TEXTS[dialog.name.split('_')[1]]['selector']['options_action']['options']['apply']
     before = stored_options(ha)
     dialog.open_option(ha, 'history')
     dialog.screenshot('history_open')
     assert selected(dialog) == [
         f'{before.get("history_minutes", 15)} {words[0]}',
         f'{days} {words[1]}' if (days := before.get('history_days', 367)) < 367 else words[2],
+        apply,
     ]
     dialog.root.get_by_text(f'60 {words[0]}', exact=True).click()
     dialog.root.get_by_text(f'180 {words[1]}', exact=True).click()
     dialog.screenshot('history_clicked')
-    assert selected(dialog) == [f'60 {words[0]}', f'180 {words[1]}']
+    assert selected(dialog) == [f'60 {words[0]}', f'180 {words[1]}', apply]
 
 
 def set_history(ha, minutes, days):

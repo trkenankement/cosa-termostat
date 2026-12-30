@@ -4,8 +4,9 @@ import { choice, commandButton, foldable, noticeBox, row } from './components.js
 import { h } from './dom.js';
 import { heatingBand } from './heating-band.js';
 import { noDeviceCard } from './no-device.js';
-import { DIAL_STEPS } from './prefs.js';
+import { DIAL_STEPS, TOLERANCES } from './prefs.js';
 import { PROFILES } from './program-model.js';
+import { isWindowOpen } from './view.js';
 
 const DURATIONS = [15, 30, 45, 60, 75, 90];
 const SIGNAL = [[-60, 'good'], [-75, 'fair'], [-Infinity, 'weak']]; // dBm
@@ -28,10 +29,11 @@ export function deviceTab(panel) {
 /** Why settings are locked; nothing when they are writable. The notice above all tabs explains an unconfirmed setting. */
 function lockNotice(panel) {
   const { view, t: { device: { banner } } } = panel;
-  const { capabilities, ventilation, window_detected: windowOpen } = view.control ?? {};
+  const { capabilities, ventilation, off } = view.control ?? {};
   if (panel.isPending() || !view.control || capabilities.normal === true) return null;
   // The mode is ventilation as well while a window is open.
-  const [icon, title, text] = windowOpen ? ['window', banner.window, banner.windowBody]
+  const [icon, title, text] = isWindowOpen(view.control) ? ['window', banner.window, banner.windowBody]
+    : off ? ['flame', banner.off, banner.offBody]
     : view.mode === 'ventilation' || ventilation === true ? ['wind', banner.ventilation, banner.ventilationBody] : ['lock', banner.locked, banner.lockedBody];
   return noticeBox('', icon, { class: 'deviceBanner' }, h('b.bannerTitle', null, title), h('p', { id: 'lockReason' }, text));
 }
@@ -45,9 +47,10 @@ function settings(panel, live, locked) {
     h('h2', null, t.device.settings),
     h('div.deviceRows', null,
       live && view.control && [windowDetection(panel, view.control, lockedBy), ventilationTime(panel, view.control, lockedBy)],
+      comfortPreference(panel),
       live && heatingBand(panel, lockedBy)),
     feedback.at('device'),
-    h('div.deviceRows.panelPrefs', null, stepSize(panel)));
+    h('div.deviceRows.panelPrefs', {style:live?undefined:'border-top:0'}, stepSize(panel)));
 }
 
 function windowDetection(panel, { detection, capabilities }, lockedBy) {
@@ -79,6 +82,18 @@ function ventilationTime(panel, { duration, capabilities }, lockedBy) {
     disabled: !allowed,
     onchange: value => void panel.commands.control('window_duration', { minutes: Number(value) }),
     'aria-describedby': panel.busy || !allowed ? lockedBy : undefined,
+  }));
+}
+
+/** A panel statistics preference, independent of any physical thermostat command. */
+function comfortPreference(panel) {
+  const { t:{ statistics },format,stats } = panel;
+  return row('gear', statistics.comfortPreference, choice(panel, {
+    id: 'comfort-preference',
+    label: statistics.comfortPreference,
+    options: TOLERANCES.map(tolerance => [tolerance, format.celsius(tolerance)]),
+    value: stats.tolerance,
+    onchange: value => stats.chooseTolerance(Number(value)),
   }));
 }
 

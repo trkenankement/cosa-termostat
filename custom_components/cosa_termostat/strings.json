@@ -261,6 +261,7 @@
         "data": {
           "gas_enabled": "Use the gas data",
           "gas_statistic": "Gas source (optional)",
+          "gas_kind": "What are the records?",
           "gas_dates": "What does the date of a bill mean?",
           "gas_kwh_per_m3": "Energy of 1 m³ of gas",
           "gas_companion_statistic": "Second statistic for the same gas (optional)",
@@ -269,6 +270,7 @@
         "data_description": {
           "gas_enabled": "When off, the home heat report uses only the records of the Cosa.",
           "gas_statistic": "Gas sources of the Energy page. If there is only one, it is used even when this is empty. If it is not in the list, first add it under **Settings → Dashboards → Energy → Gas consumption**.",
+          "gas_kind": "Choose it if the panel takes bills for a meter or the other way round.",
           "gas_dates": "Only for bills entered by hand. Change it if the panel shows wrong dates for them.",
           "gas_kwh_per_m3": "Used only when one of the two measurements is missing. Use the kWh per m³ stated on your bill or supplied by your provider. The default is 10.64.",
           "gas_companion_statistic": "If the main source is kWh, choose the m³ record of the same use, or vice versa. Do not add a second gas source to Energy. Choose the statistic for the same gas use and dates.",
@@ -361,7 +363,7 @@
       "dns_port_unavailable": "Port 53 cannot be opened on this address. If AdGuard Home or Pi-hole already handles names, leave this service off and, if needed, use a name record restricted to the Cosa.",
       "clock_port_unavailable": "Port 80 cannot be opened on this address. Home Assistant's web interface may use it. Leave the clock service off; use the thermostat's own clock or the Weekly program and manual mode setting.",
       "invalid_wifi": "Enter the Wi-Fi name. It can have up to 32 characters; letters with accents count twice.",
-      "invalid_wifi_password": "The Wi-Fi password can have at most 64 characters. Enter it again.",
+      "invalid_wifi_password": "The Wi-Fi password must have 8 to 64 characters. Enter it again.",
       "retype_password": "Enter the password again; for safety it was not kept.",
       "password_missing": "Enter the Wi-Fi password. If your network has none, select the box below.",
       "password_not_expected": "You entered a password, but \"My network has no password\" is selected. Enter the password again and clear the box, or leave the password empty.",
@@ -412,6 +414,7 @@
       "power_source": {
         "name": "Power source",
         "state": {
+          "usb": "Powered by USB",
           "battery": "Running on battery",
           "adapter": "Adapter connected",
           "plugged": "Adapter connected",
@@ -428,8 +431,15 @@
           "schedule": "Weekly schedule",
           "station": "Station",
           "auto": "Automatic",
-          "ventilation": "Ventilation"
+          "ventilation": "Ventilation",
+          "turbo": "Turbo"
         }
+      },
+      "next_program_change": {
+        "name": "Next program change"
+      },
+      "ventilation_end": {
+        "name": "Ventilation end"
       },
       "time_source": {
         "name": "Device time source",
@@ -476,6 +486,9 @@
       },
       "connected": {
         "name": "Connected"
+      },
+      "thermostat_link": {
+        "name": "Thermostat radio link"
       },
       "pending": {
         "name": "Last setting not confirmed"
@@ -644,6 +657,13 @@
         "36500": "No limit"
       }
     },
+    "gas_kind": {
+      "options": {
+        "auto": "Find out by itself (recommended)",
+        "bills": "Bills, one entry for each",
+        "meter": "A meter that counts by itself"
+      }
+    },
     "gas_dates": {
       "options": {
         "auto": "Find out by itself (recommended)",
@@ -706,6 +726,9 @@
     },
     "window_open": {
       "message": "COSA Termostat: the thermostat noticed an open window and heating rests, so nothing was sent. Close the window and try again when heating is back."
+    },
+    "turbo_running": {
+      "message": "COSA Termostat: turbo is running on the thermostat, so nothing was sent. Try again when it ends."
     },
     "preset_needed": {
       "message": "COSA Termostat: the thermostat follows neither a profile nor its weekly program, so nothing was sent. Choose a preset first, for example Home."

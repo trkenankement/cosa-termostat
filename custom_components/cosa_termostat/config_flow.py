@@ -698,7 +698,7 @@ class CosaTermostatOptionsFlow(config_entries.OptionsFlow):
         self._wifi_typed = {'ssid': name, 'bssid': bssid, 'open_network': open_network}
         if not name or len(name.encode()) > 32:
             return {'ssid': 'invalid_wifi'}
-        if len(password.encode()) > 64:
+        if password and not 8 <= len(password.encode()) <= 64:  # WPA and WPA2
             return {'password': 'invalid_wifi_password'}
         if bool(password) == open_network:
             return {'password': 'password_not_expected' if password else 'password_missing'}
@@ -937,6 +937,9 @@ class CosaTermostatOptionsFlow(config_entries.OptionsFlow):
             values = flow_options.flatten(user_input)
             output = values.get(flow_options.OUTPUT)
             errors, limits = flow_options.check(values, self.hass.states.get(output) if output else None, excluded)
+            if 'base' in errors:
+                # Above this long form the message would be scrolled out of sight.
+                errors = {'options_action': errors['base']}
             if not errors:
                 for key in (flow_options.OUTPUT, flow_options.MODULATION):
                     options.pop(key, None)

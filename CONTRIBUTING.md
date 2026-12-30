@@ -84,14 +84,14 @@ Türkçe metin "siz" der ve teknik sözcük kullanmaz. Eksik çeviriyi testler y
 
 ## Geliştirme ve sürüm hazırlığı
 
-1. Özellikleri ayrı dallarda geliştirip çekme isteğiyle `dev` dalında toplayın.
+1. Bu depoda yalnız `main` ve `dev` sürekli kullanılır. Depo sahibi yeni geliştirmeleri `dev` üzerinde toplar; dış katkılar çatallardan `dev` dalına çekme isteğiyle gelir.
 2. Yeni sürüm için `CHANGELOG.md` başına `## Yayımlanmamış` bölümü ekleyip değişiklikleri madde madde yazın. Bu bölümde en az bir madde bulunmalıdır.
 3. `dev` dalına gönderim yapıldığında Tests iş akışı İstanbul yılı ve o yıl yayımlanan en büyük sıra numarasını kullanarak sonraki sürümü hesaplar. Hem ilk başlığı hem `manifest.json` sürümünü günceller. Örneğin 2026.1 sonrasında 2026.2, yeni yılda 2027.1 gelir.
-4. Otomatik işlem bitince güncel `dev` dalını alın. Yayımdan önce eklenen değişiklikleri hazırlanan başlığa yazın. Yeni bir başlık açmayın. `dev` dalından `main` dalına çekme isteği açıp son sürümdeki kontrollerin geçmesini bekleyin. Birleştirmede geçmişi korumak için merge commit kullanın.
+4. Otomatik işlem bitince güncel `dev` dalını alın. Yayımdan önce eklenen değişiklikleri hazırlanan başlığa yazın. Yeni bir başlık açmayın. `dev` dalından `main` dalına çekme isteği açıp son sürümdeki kontrollerin geçmesini bekleyin. Kontroller tamamlanmadan ve depo sahibi onaylamadan `main` dalına birleştirmeyin.
 
 ## Testler ve bağımlılıklar
 
-- Dependabot, Python test paketleri ve GitHub Actions için haftalık güncelleme isteklerini `dev` dalına yönlendirir. Home Assistant ile birlikte sabitlenen paketleri birlikte değerlendirin.
+- Dependabot rutin sürüm güncellemeleri için yeni dal açmaz; güvenlik güncellemeleri gerektiğinde ayrı ve gruplu çekme isteği açabilir. Rutin bağımlılık güncellemelerini `dev` üzerinde inceleyin; Home Assistant ile birlikte sabitlenen paketleri birlikte değerlendirin.
 - Actions özetinde birim ve her iki Home Assistant test grubunun Python satır kapsamı ayrı gösterilir. Her tablodaki Missing sütunu o grupta çalışmayan satırları gösterir. Yüzdeleri toplamayın.
 - Çekme isteklerinde, `main` gönderimlerinde ve elle çalıştırmada geçici Home Assistant, Chromium ve yapay termostat ile üç kurulum senaryosu çalışır. [Test düzeneği](tests/e2e/README.md) evdeki cihaza bağlanmaz.
 
@@ -105,7 +105,7 @@ GitHub'da **Actions → Tests → Run workflow** ekranında dalı ve kanalı se�
 | `beta` | `dev` | GitHub ön sürümü oluşturur. Örneğin `v2026.2b42` içindeki 42 iş akışının çalışma numarasıdır. Beta etiketinde yalnız manifest sürümü farklıdır. |
 | `stable` | `main` | Hazırlanan kararlı sürümü yayımlar. Örneğin `v2026.2`. |
 
-Son kararlı sürümden sonraki GitHub değişiklikleri yayın notlarına otomatik eklenir. Kullanıcıya yönelik özeti `CHANGELOG.md` içinde tutun. Beta, kararlı sürüm sırasını ilerletmez. Dal ilerlerse, notlar ya da sıra uyuşmazsa veya etiket varsa yayın durur. Yıl değiştiğinde bekleyen sürüm sonraki `dev` gönderiminde yeniden numaralandırılır.
+Yayın notlarına yalnız `CHANGELOG.md` dosyasındaki ilgili sürümün maddeleri eklenir. Eski commit ve katkı listeleri otomatik eklenmez. Beta, kararlı sürüm sırasını ilerletmez. Dal ilerlerse, notlar ya da sıra uyuşmazsa veya etiket varsa yayın durur. Yıl değiştiğinde bekleyen sürüm sonraki `dev` gönderiminde yeniden numaralandırılır.
 
 ## Önceki sürüme dönüş
 

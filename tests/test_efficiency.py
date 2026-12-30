@@ -125,6 +125,7 @@ class EstimateTests(unittest.TestCase):
         self.assertGreater(r['flow']['saving'], 0)
         self.assertGreater(r['flow']['efficiency_recommended'], r['flow']['efficiency_now'])
         self.assertEqual(r['schedule'], 0.0)
+        self.assertEqual(r['schedule_reference'], 21.0)
         self.assertAlmostEqual(r['per_kelvin'], round(100 / (16 - e.ASSUMED_GAINS), 1))
         self.assertAlmostEqual(r['cycling_loss'], 0.9)
 
@@ -147,7 +148,7 @@ class RecommendationTests(unittest.TestCase):
     def test_saving_belongs_to_the_one_recommended_value(self):
         result = self.saving(65.0, {'manual': 50, 'trim': 0.0})
         self.assertGreater(result['saving'], 0)
-        self.assertEqual((result['basis'], result['recommended']), ('fixed', 50))
+        self.assertEqual((result['basis'], result['recommended'], result['current']), ('fixed', 50, 65.0))
         self.assertLess(self.saving(45.0, {'manual': 50, 'trim': 0.0})['saving'], 0)
 
     def test_no_recommendation_no_saving(self):

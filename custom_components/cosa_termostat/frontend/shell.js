@@ -7,16 +7,18 @@ import { CSS } from './styles.js';
 import { deviceTab } from './tab-device.js';
 import { generalTab } from './tab-general.js';
 import { programTab } from './tab-program.js';
-import { statisticsTab } from './tab-statistics.js';
+import { statisticsTab, periodChoice } from './tab-statistics.js';
 
 const DRAW_TAB = { general: generalTab, program: programTab, statistics: statisticsTab, device: deviceTab };
 export const TABS = Object.keys(DRAW_TAB);
 
 export function drawPanel(panel) {
+  panel.feedback.beginDrawing();
+  const filter=panel.admin&&panel.isLoaded&&panel.tab==='statistics'?periodChoice(panel):null;
   return [
     spokenMessages(panel),
     panel.cache.get('style', [], () => h('style', null, CSS)),
-    h('header.top', null, topRow(panel), panel.admin && tabList(panel)),
+    h('header.top', null, topRow(panel), panel.admin && tabList(panel), filter&&h('div.statsStickyFilter',null,filter)),
     h('main', null, panel.admin ? pageContent(panel) : h('p', null, panel.t.shell.denied)),
     panel.dialogs.draw(),
   ].flat();
@@ -24,7 +26,6 @@ export function drawPanel(panel) {
 
 function pageContent(panel) {
   const { t, feedback, resync } = panel;
-  feedback.beginDrawing();
   const tab = panel.isLoaded ? DRAW_TAB[panel.tab](panel) : notLoadedCard(panel); // first: it tells which messages found their place
   const message = readMessage(panel);
   return [

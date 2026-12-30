@@ -337,6 +337,9 @@ class TestProtocol(unittest.TestCase):
         # The receiver ignores childLock as a write; P04 on the thermostat sets it.
         self.assertFalse(hasattr(p, 'child_lock_command'))
 
+    def test_usb_power_is_not_a_battery_percentage(self):
+        self.assertEqual(p.sensor_projection(ID, ev(receiver(powerSource='usb'))), {'powerSource': 'usb'})
+
     def test_battery_unknown(self):
         d = receiver(
             temperature=23.8, humidity=54.4, powerSource='battery', batteryChargeRatio=None, batteryVoltage=None
@@ -351,6 +354,38 @@ class TestProtocol(unittest.TestCase):
             failState='fixture text',
         )
         self.assertEqual(p.sensor_projection(ID, ev(d)), {})
+
+    def test_a_band_of_zero_on_the_device_can_stay(self):
+        """Both values go together, so the other one could not be changed either."""
+        combi = {'heating': True, 'cooling': False, 'pidWindowLow': 0, 'pidWindowHigh': 0.2}
+        sent = p.pid_command(BASE, combi, 0, 0.4).updates()['combiSettings']
+        self.assertEqual((sent['pidWindowLow'], sent['pidWindowHigh']), (0, 0.4))
+        for low, high in ((0, 0), (False, 0.4), ('0', 0.4)):
+            with self.subTest(low=low, high=high), self.assertRaises(ValueError):
+                p.pid_command(BASE, combi, low, high)
+        with self.assertRaises(ValueError):
+            p.pid_command(BASE, {**combi, 'pidWindowLow': 0.2}, 0, 0.4)
+
+    def test_ventilation_end_is_confirmed_although_a_window_is_reported_without_detection(self):
+        active = dataclasses.replace(
+            BASE,
+            mode='ventilation',
+            open_window_enabled=False,
+            rollback={'mode': 'manual', 'option': 'home'},
+            rollback_at='2026-12-05T22:24:00.000Z',
+        )
+        answer = receiver(
+            mode='manual',
+            option='home',
+            operationMode='heating',
+            targetTemperature=22,
+            openWindowState=True,
+            rollback={},
+            rollbackAt='',
+        )
+        self.assertTrue(ack(p.ventilation_stop(active)).observe(ev(answer)))
+        detecting = dataclasses.replace(active, open_window_enabled=True)
+        self.assertFalse(ack(p.ventilation_stop(detecting)).observe(ev(answer)))
 
     def test_active_window_blocks_writes(self):
         with self.assertRaises(ValueError):

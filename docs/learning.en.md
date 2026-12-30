@@ -14,7 +14,7 @@ Both the previous and new targets must match a weekly schedule change within fiv
 
 ## Demand history
 
-The statistics tab lists the latest 50 completed demand runs with endpoint readings and initial target. Durations are hidden across gaps, restarts, ventilation and target changes. Temperature readings older than five minutes are hidden. Repeated polls of the same report count once. No backfill from hourly summaries. Normal retention and clearing apply.
+The statistics tab always lists the latest five completed heating demands and expands to the latest 50 complete or partial demand runs, with endpoint readings and initial target. Durations are hidden across gaps, restarts, ventilation and target changes. Temperature readings older than five minutes are hidden. Repeated polls of the same report count once. No backfill from hourly summaries. Normal retention and clearing apply.
 
 ## Short runs
 

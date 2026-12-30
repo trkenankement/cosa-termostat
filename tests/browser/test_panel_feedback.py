@@ -26,10 +26,12 @@ STALE = 'Durum bu sırada değişti, komut gönderilmedi. Yeni durumu görüp te
 # ---- success is short and stays where it belongs --------------------------
 
 
-def test_success_is_next_to_the_control_and_leaves(page):
+def test_general_success_is_centered_and_leaves(page):
     page.locator('#profile-sleep').click()
     expect(status(page)).to_have_text('Cihaz değişikliği doğruladı.')
-    assert status(page).evaluate("e=>e.previousElementSibling.classList.contains('modeGroup')")
+    assert status(page).evaluate("e=>e.parentElement.classList.contains('generalStatusCenter')")
+    box, footer = status(page).bounding_box(), page.locator('.footer').bounding_box()
+    assert box['x'] + box['width'] / 2 == pytest.approx(footer['x'] + footer['width'] / 2, abs=1)
     expect(page.get_by_role('status')).to_have_text('Cihaz değişikliği doğruladı.')
     page.wait_for_timeout(1500)
     expect(status(page)).to_be_visible()
@@ -37,12 +39,14 @@ def test_success_is_next_to_the_control_and_leaves(page):
     expect(page.get_by_role('status')).to_have_text('')
 
 
-def test_mode_button_shows_the_result_at_the_mode_card(page):
+def test_mode_button_shows_the_centered_general_result(page):
     page.locator('#mode-schedule').click()
     expect(status(page)).to_be_visible()
     page.locator('#profile-home').click()
     page.wait_for_function("mode==='manual'&&!ui().busy")
-    assert status(page).evaluate("e=>e.previousElementSibling.classList.contains('modeGroup')")
+    assert status(page).evaluate("e=>e.parentElement.classList.contains('generalStatusCenter')")
+    box, footer = status(page).bounding_box(), page.locator('.footer').bounding_box()
+    assert box['x'] + box['width'] / 2 == pytest.approx(footer['x'] + footer['width'] / 2, abs=1)
 
 
 def test_success_never_appears_on_another_tab(page):

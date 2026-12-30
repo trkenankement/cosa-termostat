@@ -49,9 +49,11 @@
       "room_mean_24h": {"default": "mdi:home-thermometer-outline"},
       "mode": {
         "default": "mdi:thermostat",
-        "state": {"manual": "mdi:hand-back-right-outline", "schedule": "mdi:calendar-clock", "ventilation": "mdi:fan"}
+        "state": {"manual": "mdi:hand-back-right-outline", "schedule": "mdi:calendar-clock", "turbo": "mdi:rocket-launch-outline", "ventilation": "mdi:fan"}
       },
-      "power_source": {"default": "mdi:battery", "state": {"adapter": "mdi:power-plug", "mains": "mdi:power-plug", "plugged": "mdi:power-plug"}},
+      "next_program_change": {"default": "mdi:calendar-arrow-right"},
+      "ventilation_end": {"default": "mdi:fan-clock"},
+      "power_source": {"default": "mdi:battery", "state": {"usb": "mdi:usb", "adapter": "mdi:power-plug", "mains": "mdi:power-plug", "plugged": "mdi:power-plug"}},
       "time_source": {"default": "mdi:clock-outline"}
     },
     "switch": {

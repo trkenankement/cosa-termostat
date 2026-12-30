@@ -60,4 +60,10 @@ export const GENERAL = `
 .fact { padding: var(--space-3); border-radius: var(--round-small); background: color-mix(in srgb, var(--text) 5%, var(--card)); }
 .fact > b { display: block; font-size: var(--font-large); font-weight: 400; line-height: 1.3; }
 .modeCard .status { margin-top: var(--space-3); }
+
+.dialSteps[aria-disabled=true] button { cursor:default; opacity:.45; }
+.disabledTargetEffect { opacity:.55; }
+.targetEffect,.emptyTargetEffect { min-height:1.45em; margin:0; }
+.generalStatusCenter { display:flex; justify-content:center; align-items:center; width:100%; min-width:0; }
+.generalStatusCenter .status.ok { justify-content:center; text-align:center; width:auto; max-width:100%; margin:0; }
 `;

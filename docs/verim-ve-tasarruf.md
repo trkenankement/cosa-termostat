@@ -1,7 +1,7 @@
 # Verim ve tasarruf tahmini
 
 > **Kısaca**
-> - Panelin **İstatistik** sekmesindeki **Verim ve tasarruf (tahmini)** kartı dört tahmin gösterir: petek suyunu öneriye göre ayarlamanın kazancı, odayı 1 °C düşürmenin kazancı, haftalık programın kazancı ve aç/kapa kaybı.
+> - Panelin **İstatistik** sekmesindeki **Isıtma performansı ve tasarruf önerileri** kartı dört tahmin gösterir: petek suyunu öneriye göre ayarlamanın kazancı, odayı 1 °C düşürmenin kazancı, seçili dönemde ölçülen sıcaklıkların sürekli Evde profili referansına göre tahmini kazancı ve aç/kapa kaybı.
 > - Hepsi evinizin ölçümlerinden ve bilinen formüllerden hesaplanır; sayaçtan okunmuş gaz değildir.
 > - Tahmin için en az 12 saatlik dış sıcaklık kaydı gerekir. 72 saatten azsa panel sonucu "ön tahmin" olarak işaretler.
 
@@ -137,3 +137,5 @@ Arası doğrusal, 3 dakikadan uzunu `1,5 × 180 / t` ile hesaplanır. Çalışma
 - Rabl A., Norford L., Spadaro J., 1986. *Steady State Models for Analysis of Commercial Building Energy Data*. https://www.aceee.org/files/proceedings/1986/data/papers/SS86_Panel9_Paper_23.pdf
 - ASHRAE, 2017. *Handbook — Fundamentals*, Ch. 19 Energy Estimating. https://handbook.ashrae.org/Handbooks/F17/IP/F17_Ch19/f17_ch19_ip.aspx
 - Alduchov O., Eskridge R., 1996. *Improved Magnus form approximation of saturation vapor pressure*, J. Appl. Meteorol. 35:601-609.
+
+Paneldeki sıcaklık referansı gerçek Evde profili değeridir. Programın gerçekten aktif olduğunu doğrulamaz. Oda sıcaklığı ve program tasarrufu tahminlerinde kombi veriminin değişmediği varsayılır; sıcak su, ocak ve sabit fatura bedelleri dahil değildir. Yüzdeler birbirine eklenmez. Petek suyu önerisi yüksekse mevcut düşük ayarda hedef sıcaklığa ulaşıldığı sürece değiştirmek gerekmez; daha sıcak su konfor içindir, otomatik ayar yapılmaz.

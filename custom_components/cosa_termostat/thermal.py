@@ -87,37 +87,45 @@ class Thermal:
             'live': asdict(self.live) if self.live else None,
         }
 
-    def prune(self, cutoff):
+    def prune(self, cutoff) -> bool:
+        before = (len(self.scores), len(self.excluded), len(self.runs), self.live is not None)
         self.scores = [r for r in self.scores if r[0] >= cutoff]
         self.excluded = {h for h in self.excluded if h >= cutoff}
         self.runs = [r for r in self.runs if r.start >= cutoff]
         if self.live and self.live.start < cutoff:
             self.live = None
+        return before != (len(self.scores), len(self.excluded), len(self.runs), self.live is not None)
 
     def finish(self, row, outcome):
         if 'estimate' in row:
             self.scores = [*self.scores[-99:], [row['start'], row['estimate'], outcome]]
 
-    def accuracy(self, now):
-        records = [r for r in self.scores if now - 90 * 86400 <= r[0] <= now]
+    def accuracy(self, now, *, since=None):
+        records = [r for r in self.scores if (now - 90 * 86400 if since is None else since) <= r[0] <= now]
+        if since is not None:
+            # Successful timed warm-ups must also finish within the selected
+            # interval. Failed events have no stored completion timestamp;
+            # do not count them as selected completions.
+            records = [r for r in records if valid(r[2], 60, 43200) and r[0] + r[2] <= now]
         measured = [(estimate, actual) for _, estimate, actual in records if valid(actual, 60, 43200)]
         count = len(measured)
+        enough = count >= 10 if since is not None else count > 0
         return {
             'count': count,
             'timeouts': sum(r[2] == 'timeout' for r in records),
             'interrupted': sum(r[2] == 'interrupted' for r in records),
-            'mae': sum(abs(e - a) for e, a in measured) / count if count else None,
-            'fixed': sum(abs(3600 - a) for _, a in measured) / count if count else None,
+            'mae': sum(abs(e - a) for e, a in measured) / count if enough else None,
+            'fixed': sum(abs(3600 - a) for _, a in measured) / count if enough else None,
             'late': sum(a - e > 600 for e, a in measured),
             'fixed_late': sum(a > 4200 for _, a in measured),
         }
 
-    def report(self, now):
-        rows = [r for r in reversed(self.runs) if r.end <= now]
+    def report(self, now, *, since=None):
+        rows = [r for r in reversed(self.runs) if r.end <= now and (since is None or r.start >= since)]
         durations = [r.end - r.start for r in rows if r.clean]
         return {
             'runs': [asdict(r) for r in rows],
-            'accuracy': self.accuracy(now),
+            'accuracy': self.accuracy(now, since=since),
             'paused': self.paused,
             'short': sum(x < 300 for x in durations),
             'complete': len(durations),

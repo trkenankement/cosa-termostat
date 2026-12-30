@@ -45,3 +45,16 @@ def generate(ha_ip: str, *, days: int = 3650) -> tuple[bytes, bytes]:
             serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()
         ),
     )
+
+
+def matches_address(pem: bytes, ha_ip: str) -> bool:
+    """The local certificate must cover both the broker name and stored HA address."""
+    try:
+        names = (
+            x509.load_pem_x509_certificate(pem).extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+        )
+        dns_names = names.get_values_for_type(x509.DNSName)
+        addresses = names.get_values_for_type(x509.IPAddress)
+        return MQTT_HOST in dns_names and ipaddress.IPv4Address(ha_ip) in addresses
+    except (ValueError, x509.ExtensionNotFound):
+        return False

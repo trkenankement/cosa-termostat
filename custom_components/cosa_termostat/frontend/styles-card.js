@@ -41,7 +41,7 @@ footer button { padding-inline: var(--space-3); font-size: var(--font-small); }
 .window { max-width: 480px; margin: 0 auto; padding: 0 0 var(--space-4); }
 .window .target.waiting { opacity: 0.55; }
 .window .presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.window .presets button { display: flex; justify-content: flex-start; gap: var(--space-3); min-height: 56px; padding: var(--space-2) var(--space-3); font-size: var(--font-text, 1rem); }
+.window .presets button { display: flex; justify-content: flex-start; gap: var(--space-3); min-height: 56px; padding: var(--space-2) var(--space-3); font-size: 1rem; }
 .window .presets .schedule { grid-column: 1 / -1; }
 .window .presets .small { margin-left: auto; }
 .window footer button { flex: 1 1 11rem; min-height: 48px; }

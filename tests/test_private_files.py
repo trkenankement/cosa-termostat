@@ -91,10 +91,10 @@ class PrivateFilesTests(unittest.TestCase):
         cert, key = generate('192.168.0.10')
         write_private(self.dir, 'server.pem', cert)
         write_private(self.dir, 'server.key', key)
-        DeviceStore(self.dir).tls_context()
+        DeviceStore(self.dir).tls_context('192.168.0.10')
         os.link(self.dir / 'server.key', self.dir / 'other.key')
         with self.assertRaises(StoreError):
-            DeviceStore(self.dir).tls_context()
+            DeviceStore(self.dir).tls_context('192.168.0.10')
 
 
 if __name__ == '__main__':

@@ -58,13 +58,15 @@ def _zone(zone):
 
 
 def _valid(sample):
+    """While the heating is off there is no target, so that time is left out on purpose:
+    it would count as a cold room and teach a wrong warm-up time."""
     return (
         isinstance(sample, tuple)
         and len(sample) == 6
         and numeric(sample[0], -30, 60)
         and numeric(sample[1], 5, 32)
         and type(sample[2]) is bool
-        and sample[3] in ('manual', 'schedule', 'ventilation', 'station', 'auto')
+        and sample[3] in ('manual', 'schedule', 'ventilation', 'station', 'auto', 'turbo')
         and sample[4] in ('home', 'sleep', 'away', 'custom')
         and type(sample[5]) is bool
     )
@@ -184,10 +186,16 @@ class LocalStatistics:
         self.retention = days * 86400
         cutoff = int(now // 3600) * 3600 - self.retention
         self.pruned_hour = int(now // 3600)
-        self.thermal.prune(cutoff)
+        if self.thermal.prune(cutoff):
+            self.dirty = True
+        # Learning records can outlive the hourly buckets that once contained
+        # them. Apply the retention limit even if the hours are already empty.
+        warmups = [row for row in self.warmups if row[0] >= cutoff]
+        if len(warmups) != len(self.warmups):
+            self.warmups = warmups
+            self.dirty = True
         if self.hours and min(self.hours) < cutoff:
             self.hours = {k: v for k, v in self.hours.items() if k >= cutoff}
-            self.warmups = [row for row in self.warmups if row[0] >= cutoff]
             self.dirty = True
 
     def _hour(self, t):

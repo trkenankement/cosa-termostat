@@ -13,6 +13,7 @@ BY_DEVICE_CLASS = {
     ('sensor', 'rssi'),
     ('binary_sensor', 'connected'),
     ('binary_sensor', 'pending'),
+    ('binary_sensor', 'thermostat_link'),
 }
 
 

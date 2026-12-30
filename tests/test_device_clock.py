@@ -151,6 +151,25 @@ class ClockHealthTests(unittest.TestCase):
         t[0] = 700
         self.assertIsNone(h.problem('na', None))
 
+    def test_disconnected_time_does_not_count_as_missing_clock(self):
+        from custom_components.cosa_termostat.clock_health import ClockHealth
+
+        t = [0.0]
+        h = ClockHealth(clock=lambda: t[0])
+        self.assertIsNone(h.problem('na', None))
+        t[0] = 590
+        self.assertIsNone(h.problem('na', None))
+        h.disconnected()
+        t[0] = 3600
+        self.assertIsNone(h.problem('na', None))
+        t[0] += 600
+        self.assertEqual(h.problem('na', None), 'missing')
+        h.disconnected()
+        t[0] += 3600
+        self.assertEqual(h.problem('na', None), 'missing')
+        self.assertIsNone(h.problem('boot', 0))
+        self.assertIsNone(h.problem('na', None))
+
     def test_drift(self):
         from custom_components.cosa_termostat.clock_health import ClockHealth
 

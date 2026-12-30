@@ -35,6 +35,7 @@ export function programTab(panel) {
 }
 
 function modeName({ view, t }) {
+  if (view.control?.off) return t.general.off;
   const name = t.mode[view.mode] ?? t.mode.unknown;
   return isRunByHomeAssistant(view) ? `${name} · ${t.program.runByHomeAssistant}` : name;
 }

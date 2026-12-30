@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, time as wall_time, timedelta, timezone
 import logging
 import re
 from time import monotonic
@@ -11,11 +11,12 @@ from zoneinfo import ZoneInfo
 
 from .const import DEMO, PHYSICAL, PAIRING_SECONDS
 from .clock_health import MAX_OFFSET
+from .control_panel import next_change
 from .demo import DemoPeer
 from .device_store import DeviceStore
 from .private import EntryStoreError, entry_directory
 from .protocol_core.pending_file import FilePendingStore
-from .protocol_core.protocol import DeviceIdentity
+from .protocol_core.protocol import DeviceIdentity, parse_timestamp
 from .protocol_core.runtime import Unavailable
 from .protocol_core.transport import LocalMQTT
 from .protocol_core.startup import AutoStartup, DeviceState
@@ -58,6 +59,25 @@ class EntryRuntime(SharedState):
         if key in ('temperature', 'humidity'):
             return self.controller.reading(key)
         return None if self.snapshot() is None else self.controller.live.sensors.get(key)
+
+    def slot_time(self, day, slot):
+        """The next time this 15-minute slot of the weekly program begins."""
+        now = self.local_now()
+        date = now.date() + timedelta(days=(day - now.weekday()) % 7)
+        start = datetime.combine(date, wall_time(slot // 4, slot % 4 * 15), now.tzinfo)
+        return start if start > now else start + timedelta(days=7)
+
+    def ventilation_end(self):
+        """Our own estimate after a start from here, else what the thermostat reports by its clock."""
+        snap = self.snapshot()
+        if snap is None or snap.mode != 'ventilation':
+            return None
+        if self.controller.live.ventilation_estimate:
+            return parse_timestamp(self.controller.live.ventilation_estimate)
+        if not snap.rollback_at:
+            return None
+        ahead = 0 if self.auto is None else self._ventilation_offset(datetime.now(timezone.utc))
+        return parse_timestamp(snap.rollback_at) - timedelta(seconds=ahead)
 
     def diagnostics(self):
         connection = {} if self.simulation else self.backend.connection_status()
@@ -297,8 +317,10 @@ class EntryRuntime(SharedState):
         if self.simulation:
             self.backend.tick()
         self.backend.expire_pairing()
+        snap = self.snapshot()
         data = (
-            self.snapshot(),
+            snap,
+            None if snap is None else next_change(self, snap),
             tuple(sorted(self.controller.live.sensors.items())),
             tuple(self.diagnostics().items()),
             self.controller.live.health.get('combiState'),
@@ -336,7 +358,7 @@ class EntryRuntime(SharedState):
         """What to send. While HA runs the weekly program, "weekly program" is the
         way back to it: the thermostat's own mode would be put back to manual."""
         control = self.local_control
-        profile = control.running_profile() if operation == 'schedule' and control is not None else None
+        profile = control.running_profile(when_off=True) if operation == 'schedule' and control is not None else None
         return (operation, parameters) if profile is None else ('manual', {'profile': profile})
 
     async def execute(self, operation, **parameters):
@@ -402,8 +424,9 @@ def _identity(template):
     return DeviceIdentity(**template['identity'])
 
 
-async def create_runtime(config_dir, data, executor):
-    """Load existing entry storage; automatic mode restates last reported state."""
+async def create_runtime(config_dir, data, executor, time_zone=None):
+    """Load existing entry storage; automatic mode restates last reported state.
+    ``time_zone``: Home Assistant's, which can have changed since the setup."""
     if data.get('kind') not in (DEMO, PHYSICAL):
         raise ValueError('Unknown configuration kind')
     if data['kind'] == PHYSICAL and data.get('format') != 3:
@@ -422,8 +445,10 @@ async def create_runtime(config_dir, data, executor):
         device_store = DeviceStore(path)
         profile = await executor(device_store.load)
         stored_state = await executor(device_store.load_state)
-        context = await executor(device_store.tls_context)
+        context = await executor(device_store.tls_context, profile['host'])
         template = profile['template']
+        if time_zone:
+            template['config']['endpoint']['timeZone'] = time_zone  # the weekly program runs by it
         auto = AutoStartup(template, DeviceState(_identity(template), stored_state))
         auth = DeviceStore.peer_auth(profile)
         holder = {}

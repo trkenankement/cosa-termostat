@@ -183,6 +183,7 @@ def estimate(rows, flow_cfg, curve, comfort=None, current=None, cycle=None) -> d
         'outdoor': round(sum(o * s for _r, o, s in hours) / sum(s for *_x, s in hours), 1),
         'per_kelvin': _pct(setpoint_saving(hours, gains)),
         'schedule': _pct(schedule_saving(hours, comfort, gains)) if comfort is not None else None,
+        'schedule_reference': comfort,
         'cycling_loss': None if loss is None else round(loss, 1),
     }
     design = emitters(flow_cfg)
@@ -221,7 +222,7 @@ def for_boiler(rows, options, report, hand_set, comfort=None, cycle=None) -> dic
         extra = {'basis': 'curve'}
     else:
         result = estimate(rows, cfg, lambda _room, _outdoor: fixed, comfort, hand_set, cycle)
-        extra = {'basis': 'fixed', 'recommended': fixed}
+        extra = {'basis': 'fixed', 'recommended': fixed, 'current': hand_set}
     if 'flow' in result:
         result['flow'].update(extra)
     return result

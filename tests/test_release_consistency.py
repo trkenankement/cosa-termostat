@@ -61,6 +61,12 @@ class ReleaseTests(unittest.TestCase):
         self.assertTrue(headings, 'CHANGELOG.md has no "## <version>" entry')
         self.assertEqual(headings[0], version)
 
+    def test_release_uses_only_current_changelog_notes(self):
+        workflow = (ROOT / '.github' / 'workflows' / 'tests.yml').read_text('utf-8')
+        self.assertIn('--notes-file "$notes"', workflow)
+        self.assertNotIn('--generate-notes', workflow)
+        self.assertNotIn('--notes-start-tag', workflow)
+
     def test_marketplace_and_manifest_basics(self):
         manifest = json.loads((COMPONENT / 'manifest.json').read_text('utf-8'))
         self.assertEqual(manifest['domain'], 'cosa_termostat')

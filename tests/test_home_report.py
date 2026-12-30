@@ -77,6 +77,86 @@ class GasPeriodTests(unittest.TestCase):
         ])  # fmt: skip
         self.assertEqual(found[0].cost, 21 * 28.0)
 
+    def test_a_gap_within_a_month_comes_with_the_next_record(self):
+        first = date(2026, 11, 1)
+        days = {first + timedelta(days=i): 10.0 for i in range(54)}
+        for i in range(9, 13):
+            del days[first + timedelta(days=i)]
+        days[first + timedelta(days=13)] = 50.0  # the difference to the last record before the gap
+        costs = {day: amount * 2 for day, amount in days.items()}
+        found = self.periods(days, costs=costs)
+        self.assertEqual([(p.first, p.end, p.m3, p.cost) for p in found], [
+            (first, date(2026, 12, 1), 300.0, 600.0), (date(2026, 12, 1), date(2026, 12, 25), 240.0, 480.0),
+        ])  # fmt: skip
+
+    def test_a_gap_over_the_end_of_a_month_is_not_divided(self):
+        first = date(2026, 11, 1)
+        days = {first + timedelta(days=i): 10.0 for i in range(54)}
+        for i in range(28, 32):  # 29 November to 2 December
+            del days[first + timedelta(days=i)]
+        days[date(2026, 12, 3)] = 50.0
+        found = self.periods(days, costs=days)
+        self.assertEqual([(p.first, p.end, p.m3, p.cost) for p in found], [
+            (first, date(2026, 11, 29), 280.0, 280.0), (date(2026, 12, 4), date(2026, 12, 25), 210.0, 210.0),
+        ])  # fmt: skip
+
+    def test_a_gap_that_goes_on_is_not_covered(self):
+        first = date(2026, 12, 1)
+        days = {first + timedelta(days=i): 10.0 for i in range(10)}
+        days[self.today] = 150.0  # not over yet
+        found = self.periods(days)
+        self.assertEqual([(p.first, p.end, p.m3) for p in found], [(first, date(2026, 12, 11), 100.0)])
+
+    def test_a_gap_in_one_unit_does_not_count_the_gas_twice(self):
+        first = date(2026, 12, 1)
+        m3 = {first + timedelta(days=i): 2.0 for i in range(10)}
+        kwh = {day: 20.0 for day in m3}
+        del kwh[first + timedelta(days=4)], kwh[first + timedelta(days=5)]
+        kwh[first + timedelta(days=6)] = 60.0
+        for args in ((kwh, {}, False), (m3, {}, True)):
+            (period,) = gas.paired_periods(*args, 10, self.today, companion=m3 if args[0] is kwh else kwh)
+            self.assertEqual((period.m3, period.kwh, period.exact), (20.0, 200.0, True))
+
+    def test_monthly_bills_in_a_helper_with_a_record_every_day(self):
+        days = {date(2026, 9, 1) + timedelta(days=i): 0.0 for i in range(110)}
+        bills = {date(2026, 9, 14): 30.0, date(2026, 10, 14): 60.0, date(2026, 11, 14): 90.0, date(2026, 12, 14): 120.0}
+        self.assertEqual(self.periods({**days, **bills}), self.periods(bills))
+        kwh = {day: amount * 10 for day, amount in {**days, **bills}.items()}
+        paired = gas.paired_periods({**days, **bills}, {}, True, 10, self.today, companion=kwh)
+        self.assertEqual([(p.end, p.kwh, p.exact) for p in paired][-1], (date(2026, 12, 14), 1200.0, True))
+
+    def test_the_owner_can_say_what_the_records_are(self):
+        one = {date(2026, 12, 1) + timedelta(days=i): 120.0 if i == 13 else 0.0 for i in range(20)}
+        (bill,) = gas.periods(one, {}, True, 10, self.today, kind='bills')
+        self.assertEqual((bill.first, bill.end), (date(2026, 11, 14), date(2026, 12, 14)))
+        (month,) = gas.periods(one, {}, True, 10, self.today, kind='meter')
+        self.assertEqual((month.first, month.end), (date(2026, 12, 1), date(2026, 12, 21)))
+
+    def test_infrequent_use_with_measured_zeroes_is_a_meter(self):
+        days = {date(2026, 12, i): 10 if i in (1, 8) else 0 for i in range(1, 15)}
+        expected = gas.Period(date(2026, 12, 1), date(2026, 12, 15), 20, 200, None)
+        self.assertEqual(self.periods(days), [expected])
+        companion = {day: value * 10 for day, value in days.items()}
+        paired = gas.paired_periods(days, {}, True, 10, self.today, companion=companion)
+        self.assertEqual(paired, [expected._replace(exact=True)])
+
+    def test_meter_cost_requires_every_day_and_resets_at_month_boundary(self):
+        first = date(2026, 11, 29)
+        days = {first + timedelta(days=i): 1 for i in range(4)}
+        for damaged in (None, float('nan'), float('inf'), False):
+            costs = dict.fromkeys(days, 0)
+            costs[first] = 5
+            costs[date(2026, 11, 30)] = damaged
+            self.assertEqual([p.cost for p in self.periods(days, costs=costs)], [None, None])
+
+    def test_a_missing_cost_comes_with_the_next_one(self):
+        first = date(2026, 11, 1)
+        days = {first + timedelta(days=i): 10.0 for i in range(30)}
+        costs = {day: 250.0 for day in days}
+        del costs[date(2026, 11, 9)]
+        costs[date(2026, 11, 10)] = 500.0
+        self.assertEqual([p.cost for p in self.periods(days, costs=costs)], [7500.0])
+
     def test_partial_meter_day_excluded_from_both_totals(self):
         daily = {self.today - timedelta(days=i): 10 for i in range(35)}
         period = self.periods(daily, volume=False, costs=daily)[-1]
@@ -108,7 +188,7 @@ class GasPeriodTests(unittest.TestCase):
         result = gas.paired_periods(kwh, costs, False, 10, self.today, companion=m3)
         self.assertEqual(len(result), 1)
         period = result[0]
-        self.assertAlmostEqual(period.m3, 5.4)
+        self.assertAlmostEqual(period.m3, 3.2)  # the third day's record also holds the second's gas
         self.assertEqual((period.kwh, period.cost, period.exact), (57, 15, False))
         self.assertEqual((period.first, period.end), (first, third + timedelta(days=1)))
 
@@ -134,6 +214,11 @@ class CoolingTests(unittest.TestCase):
         result = hr.cooling(hours, at + 31 * 3600)
         self.assertTrue(result['available'])
         self.assertAlmostEqual(result['time_constant'], 40.0, delta=0.6)
+
+    def test_future_hours_do_not_train_cooling(self):
+        now = int(START.timestamp())
+        hours = {now + (i + 1) * 3600: row(24 - i * 0.2, 5.0) for i in range(20)}
+        self.assertFalse(hr.cooling(hours, now)['available'])
 
     def test_heated_or_half_recorded_hours_do_not_count(self):
         at = int(START.timestamp())
@@ -225,6 +310,7 @@ class WeatherTests(unittest.TestCase):
         need = [18.2 - first, (18.2 - second) * change]
         stats = recorded(60, lambda day: first if day < 30 else second, lambda day: 100 * need[day >= 30])
         begin = START.date()
+        stats.hours.update(recorded(31, 25, 0, start=datetime(2026, 7, 1, tzinfo=UTC)).hours)
         summer = gas.Period(date(2026, 7, 1), date(2026, 8, 1), 15.5, 155.0, None)
         bills = [summer] + [
             gas.Period(begin + timedelta(days=30 * i), begin + timedelta(days=30 * (i + 1)), kwh / 10, kwh, kwh * 1.5)
@@ -234,6 +320,24 @@ class WeatherTests(unittest.TestCase):
 
     def report(self, stats, bills=()):
         return hr.report(stats, 'UTC', (START + timedelta(days=60)).timestamp(), bills)
+
+    def test_summer_baseline_needs_recorded_absence_of_heating(self):
+        start = datetime(2026, 7, 1, tzinfo=UTC)
+        summer = gas.Period(start.date(), date(2026, 8, 1), 15.5, 155.0, None)
+        for days, heat in ((0, 0), (24, 0), (31, 1)):
+            stats = recorded(days, 25, heat, start=start)
+            result = hr.report(stats, 'UTC', START.timestamp(), [summer])
+            self.assertEqual(result['hot_water'], {'kwh_per_day': None, 'source': None})
+
+    def test_winter_demo_uses_its_own_baseline_only_when_explicit(self):
+        stats, bills = self.home(8.2, 3.2)
+        now = (START + timedelta(days=60)).timestamp()
+        live = hr.report(stats, 'UTC', now, bills[1:])
+        simulated = hr.report(stats, 'UTC', now, bills[1:], simulated_base_kwh=demo.HOT_WATER * gas.KWH_PER_M3)
+        self.assertEqual(live['hot_water'], {'kwh_per_day': None, 'source': None})
+        self.assertFalse(live['loss']['available'])
+        self.assertEqual(simulated['hot_water']['source'], 'simulation')
+        self.assertTrue(simulated['loss']['available'])
 
     def test_loss_and_hot_water_of_a_known_home(self):
         result = self.report(*self.home(8.2, 3.2))
@@ -280,6 +384,27 @@ class WeatherTests(unittest.TestCase):
         self.assertEqual(hr._partner(spans, lambda _i: True, 2), 0)
         self.assertEqual(hr._partner(spans, lambda i: i == 1, 2), 1)
         self.assertIsNone(hr._partner(spans, lambda _i: False, 2))
+
+    def test_after_multiple_missing_months_use_the_latest_eligible_pair(self):
+        months = [(date(2026, m, 1), date(2026, m + 1, 1)) for m in (7, 8, 9, 10)]
+        good = {'covered': hr.WEEK, 'weather': 48, 'heat_per_day': 3600}
+        empty = {'covered': 0, 'weather': None, 'heat_per_day': None}
+        found = hr.compare_heating(months, [good, good, empty, empty])
+        self.assertEqual(found['first'], ['2026-07-01', '2026-07-31'])
+        self.assertEqual(found['second'], ['2026-08-01', '2026-08-31'])
+
+    def test_future_buckets_are_not_used_in_daily_heat_report(self):
+        now = START.timestamp() + 1800
+        stats = LocalStatistics(now=now)
+        stats.hours = {
+            int(START.timestamp()) - 3600: row(21, 5, heat=900),
+            int(START.timestamp()): row(28, 5, heat=3600),
+            int(START.timestamp()) + 3600: row(28, 5, heat=3600),
+        }
+        stats.through = now + 3600  # after a backward system clock correction
+        daily, _room = hr._daily(stats, UTC, hr.ASSUMED_GAINS, now)
+        self.assertEqual(set(daily), {date(2026, 10, 31)})
+        self.assertEqual(daily[date(2026, 10, 31)][1], 900)
 
     def test_a_year_ago_is_still_known(self):
         stats = recorded(430, lambda day: 8.0 if day % 365 < 90 else 20.0, lambda day: 900.0 if day % 365 < 90 else 0.0)
@@ -365,3 +490,122 @@ class WeatherTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_forecast_uses_local_calendar_and_excludes_current_day_on_dst():
+    from zoneinfo import ZoneInfo
+
+    zone = ZoneInfo('Europe/Berlin')
+    # At 22:30 UTC this is already the first day of April in summer time.
+    now = datetime(2026, 3, 31, 22, 30, tzinfo=UTC)
+    stats = LocalStatistics(now=now.timestamp())
+    prior = gas.Period(date(2025, 4, 1), date(2025, 5, 1), 30, 300, None)
+    answer = hr.report(stats, zone.key, now.timestamp(), [prior])['gas_forecast']
+    assert answer['month'] == ['2026-04-01', '2026-04-30']
+    assert answer['through'] == '2026-03-31' and answer['reason'] == 'early'
+    assert answer['benchmark']['kwh'] == 300
+
+
+def test_selected_report_keeps_month_forecast_and_refuses_crossing_bills():
+    stats, bills = WeatherTests().home(8.2, 3.2)
+    now = (START + timedelta(days=60)).timestamp()
+    original = hr.report(stats, 'UTC', now, bills)
+    scoped = hr.report(stats, 'UTC', now, bills, start='2026-11-01', end='2026-11-30')
+    selected = scoped.pop('selected')
+    assert scoped == original  # including the current month forecast, gas split, and billing comparison
+    assert selected['start'] == '2026-11-01' and selected['end'] == '2026-11-30'
+    assert selected['available']
+    assert selected['loss']['available'] and selected['loss']['periods'] == 1
+    assert math.isclose(selected['loss']['kwh'], 1.0)
+    assert math.isclose(selected['loss']['cost_per_kwh'], 1.5)
+
+    # A bill must not be prorated to an arbitrary day; no historical price
+    # without a complete observed cost on every qualifying period.
+    partial = hr.report(stats, 'UTC', now, bills, start='2026-11-02', end='2026-11-30')['selected']
+    assert partial['loss'] == {'available': False}
+    without_cost = [*bills[:1], bills[1]._replace(cost=None), bills[2]]
+    loss = hr.report(stats, 'UTC', now, without_cost, start='2026-11-01', end='2026-11-30')['selected']['loss']
+    assert loss['available'] and 'cost_per_kwh' not in loss
+
+
+def test_selected_report_does_not_use_future_baseload_and_missing_weather():
+    stats, bills = WeatherTests().home(8.2, 3.2)
+    now = (START + timedelta(days=60)).timestamp()
+    # November's old bill cannot be explained with a summer allowance learned
+    # from a subsequent period. Here all older baseload records are removed.
+    no_base = hr.report(stats, 'UTC', now, bills[1:], start='2026-11-01', end='2026-11-30')['selected']
+    assert no_base['loss'] == {'available': False}
+
+    stats.hours = {hour: values for hour, values in stats.hours.items() if hour < START.timestamp()}
+    missing = hr.report(stats, 'UTC', now, bills, start='2026-11-01', end='2026-11-30')['selected']
+    assert missing['loss'] == {'available': False}
+    assert not missing['warming']['available'] and not missing['cooling']['available']
+
+
+def test_selected_report_requires_full_local_hours_and_completed_warmups():
+    from zoneinfo import ZoneInfo
+
+    zone = ZoneInfo('Europe/Istanbul')
+    first = datetime(2026, 12, 28, tzinfo=zone).timestamp()
+    end = first + 86400
+    now = end + 2 * 86400
+    stats = LocalStatistics(now=now)
+    # This cooling pair crosses into the selected day: it must not count.
+    for hour in range(-1, 27):
+        stats.hours[int(first + hour * 3600)] = row(30 - hour * 0.1, 0)
+    stats.warmups = [
+        [first - 60, 3600, 20, 22, 22, 5],
+        [first + 100, 3600, 20, 22, 22, 5],
+        [first + 200, 7200, 20, 22, 22, 5],
+        [end - 3600, 3600, 20, 22, 22, 5],
+        [end - 30, 3600, 20, 22, 22, 5],
+    ]
+    selected = hr.report(stats, zone.key, now, start='2026-12-28', end='2026-12-28')['selected']
+    assert selected['warming']['count'] == 3 and selected['warming']['minutes_per_degree'] == 30
+    assert selected['cooling']['hours'] == 22
+    assert math.isclose(selected['cooling']['per_hour'], 0.1)
+
+
+def test_selected_bounds_are_local_and_reject_invalid_ranges():
+    from zoneinfo import ZoneInfo
+    import pytest
+
+    tz = ZoneInfo('Europe/Berlin')
+    now = datetime(2026, 3, 30, tzinfo=tz).timestamp()
+    start, end = hr.selected_bounds(tz.key, now, '2026-03-29', '2026-03-29')
+    assert end - start == 23 * 3600
+    for first, last in [(None, '2026-03-29'), ('2026-03-30', '2026-03-29'), ('2026-03-29', '2026-04-01')]:
+        with pytest.raises(ValueError):
+            hr.selected_bounds(tz.key, now, first, last)
+
+
+def test_current_month_weather_attribution_uses_weighted_exact_calendar_reference():
+    today = date(2027, 1, 11)
+    stats = recorded(71, lambda day: 8.2 if day < 30 else 3.2 if day < 61 else 6.2, 900)
+    bills = [
+        gas.Period(date(2026, 11, 1), date(2026, 12, 1), 45, 450, 675),
+        gas.Period(date(2026, 12, 1), date(2027, 1, 1), 62, 620, 930),
+        gas.Period(date(2027, 1, 1), today, 16, 160, 240),
+    ]
+    now = datetime(2027, 1, 11, tzinfo=UTC).timestamp()
+    daily, _ = hr._daily(stats, UTC, hr.ASSUMED_GAINS, now)
+    comparison = hr.current_month_comparison(bills, daily, today, 5)
+    assert comparison['months'] == ['2026-12-01', '2026-11-01']
+    assert comparison['current_days'] == 10 and comparison['reference_days'] == 61
+    assert comparison['through'] == '2027-01-10'
+    before = 1070 / 61
+    weather = (30 * 10 + 31 * 15) / 61
+    expected = hr.split_change(before, 16, 5, weather * 24, 12 * 24)
+    for key, value in expected.items():
+        assert math.isclose(comparison[key], value)
+    assert math.isclose(comparison['weather_money'], expected['weather'] * before * 10 * 1.5)
+    assert math.isclose(comparison['own_money'], expected['own'] * before * 10 * 1.5)
+    assert hr.current_month_comparison(bills, daily, today, None) is None
+    assert hr.current_month_comparison(bills, daily, date(2027, 1, 12), 5) is None
+    # A month in the recorded gas reference must not be dropped merely because
+    # its weather record is sparse.
+    missing = {day: row for day, row in daily.items() if day.month != 11}
+    assert hr.current_month_comparison(bills, missing, today, 5) is None
+    # A missing/nonmatching cost must not be substituted from another month.
+    no_price = [*bills[:2], bills[2]._replace(cost=None)]
+    assert 'own_money' not in hr.current_month_comparison(no_price, daily, today, 5)

@@ -27,6 +27,10 @@ function explain(panel) {
   const openSettings = type => h(type, { id: 'open-settings', href: SETTINGS }, noDevice.openSettings);
   if (!panel.isLoaded) return { ...whyNotLoaded(panel), icon: 'info', actions: [openSettings('a.button'), retry('button')] };
   if (!view) return { title: shell.failure[message] ?? shell.failure.unavailable, lines: [], actions: [retry()] };
+  if (view.status?.connected === true && view.pair_problem) {
+    return { title: view.pair_problem === 'lost' ? noDevice.pairLost : noDevice.pairMissing,
+      lines: [noDevice.pairHelp], actions: [retry()] };
+  }
   if (view.status?.connected === true) return { title: noDevice.noData, lines: [noDevice.noDataNote], icon: 'timer', actions: [retry()] };
   if (hasNotConnected(view)) {
     if (view.health.previously_connected === true) {

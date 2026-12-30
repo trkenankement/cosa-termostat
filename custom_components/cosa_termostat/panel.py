@@ -321,11 +321,21 @@ async def ws_statistics(hass, connection, msg):
     {
         vol.Required('type'): 'cosa_termostat/home_report',
         vol.Required('entry_id'): vol.All(str, vol.Length(min=1, max=128)),
+        vol.Optional('start'): vol.All(str, vol.Length(min=10, max=10)),
+        vol.Optional('end'): vol.All(str, vol.Length(min=10, max=10)),
     }
 )
 @websocket_api.async_response
 async def ws_home_report(hass, connection, msg):
     """The home's heat report. It only reads; a forecast is told, never carried out."""
+    now = time()
+    dates = {'start': msg.get('start'), 'end': msg.get('end')}
+    if any(value is not None for value in dates.values()):
+        try:
+            home_report.selected_bounds(hass.config.time_zone, now, **dates)
+        except (ValueError, TypeError, OverflowError):
+            connection.send_error(msg['id'], 'invalid_format', 'Invalid statistics range')
+            return
     runtime = _runtime(hass, msg['entry_id'])
     stats = runtime.statistics if runtime and not runtime.closed else None
     if stats is None:
@@ -344,12 +354,21 @@ async def ws_home_report(hass, connection, msg):
         result = home_report.report(
             stats,
             hass.config.time_zone,
-            time(),
+            now,
             source.pop('periods'),
             (12, 1, 2, 3) if south else (6, 7, 8, 9),
+            simulated_base_kwh=demo.HOT_WATER * gas.KWH_PER_M3 if runtime.simulation else None,
+            **dates,
         )
+        # An unrecognised Energy unit has no defensible conversion to kWh.
+        if source.get('converted') is False:
+            projection = result['gas_forecast']
+            result['gas_forecast'] = {'available': False, 'reason': 'unit', 'month': projection['month']}
+            result.pop('current_comparison', None)
+            if 'selected' in result:
+                result['selected']['loss'] = {'available': False}
         result['forecast'] = _forecast(runtime, stats)
-        result['thermal'] = stats.thermal.report(time())
+        result['thermal'] = stats.thermal.report(now)
     except (ValueError, TypeError, ZeroDivisionError, OverflowError, KeyError) as err:
         _LOGGER.warning('COSA Termostat home report failed (%s)', type(err).__name__)
         connection.send_result(msg['id'], {'available': False, 'reason': 'error'})
@@ -376,9 +395,7 @@ def _forecast(runtime, stats):
     snap = runtime.snapshot()
     if (
         snap is None
-        or snap.open_window_state
-        or snap.rollback
-        or snap.rollback_at
+        or snap.interrupted
         or stats.thermal.paused
         or runtime.statistics_shadow is not None
         or runtime.statistics_clock_issue
@@ -404,14 +421,21 @@ def _efficiency(runtime, entry, stats, days, zone, summary, dates):
     if entry is None:
         return {'available': False, 'reason': 'entry'}
     snap = runtime.snapshot()
-    return efficiency.for_boiler(
+    cycle = summary.get('cycle') if (summary.get('starts') or 0) >= MIN_RUNS else None
+    result = efficiency.for_boiler(
         stats.hourly(days, zone, **dates),
         entry.options,
         runtime.flow_report,
         runtime.boiler_set,
         snap.profiles['home'] if snap is not None else None,
-        summary.get('cycle') if (summary.get('starts') or 0) >= MIN_RUNS else None,
+        cycle,
     )
+    # Cycling loss depends on the selected demand cycle, not outdoor-temperature history.
+    if result.get('reason') == 'outdoor_history':
+        loss = efficiency.cycling_loss(cycle)
+        if loss is not None:
+            result['cycling_loss'] = round(loss, 1)
+    return result
 
 
 @websocket_api.require_admin

@@ -22,8 +22,8 @@ import probatio as vol
 from . import gas
 
 SOURCE, ENABLED, FACTOR, DATES = 'gas_statistic', 'gas_enabled', 'gas_kwh_per_m3', 'gas_dates'
-COMPANION = 'gas_companion_statistic'
-DEFAULTS = {ENABLED: True, FACTOR: gas.KWH_PER_M3, DATES: gas.DATES[0]}
+COMPANION, KIND = 'gas_companion_statistic', 'gas_kind'
+DEFAULTS = {ENABLED: True, FACTOR: gas.KWH_PER_M3, KIND: gas.KINDS[0], DATES: gas.DATES[0]}
 UNKNOWN = '–'  # the same in every language
 READ_DAYS = 800  # two winters and the summer between them
 UNITS = {'energy': 'kWh', 'volume': 'm³'}  # Home Assistant converts to these
@@ -150,9 +150,10 @@ async def read(hass: HomeAssistant, options) -> dict[str, Any]:
     if kind == 'volume':
         result['per_m3'] = VolumeConverter.convert(1.0, 'm³', unit)
     args = (daily, costs, kind == 'volume', factor, now.date(), options.get(DATES, DEFAULTS[DATES]))
+    records = options.get(KIND, DEFAULTS[KIND])
     if companion and _compatible(source, companion, about):
         other = _per_day(rows.get(companion, []))
-        result['periods'] = gas.paired_periods(*args, companion=other)
+        result['periods'] = gas.paired_periods(*args, companion=other, kind=records)
         result['companion'] = {
             'name': about[companion].name,
             'status': 'measured' if result['periods'] and all(p.exact for p in result['periods']) else 'partial',
@@ -165,7 +166,7 @@ async def read(hass: HomeAssistant, options) -> dict[str, Any]:
             if energy > 0:
                 result['per_kwh'] = VolumeConverter.convert(volume / energy, 'm³', unit)
     else:
-        result['periods'] = gas.periods(*args)
+        result['periods'] = gas.periods(*args, kind=records)
         if companion:
             result['companion'] = {'status': 'unavailable', 'name': companion}
     if not result['periods']:
@@ -274,6 +275,9 @@ async def form(hass: HomeAssistant, options) -> vol.Schema:
             options=[selector.SelectOptionDict(value=key, label=name) for key, name in sorted(companions.items())],
             mode=selector.SelectSelectorMode.DROPDOWN,
         )
+    )
+    fields[vol.Required(KIND, default=options.get(KIND, DEFAULTS[KIND]))] = selector.SelectSelector(
+        selector.SelectSelectorConfig(options=list(gas.KINDS), translation_key='gas_kind')
     )
     fields[vol.Required(DATES, default=options.get(DATES, DEFAULTS[DATES]))] = selector.SelectSelector(
         selector.SelectSelectorConfig(options=list(gas.DATES), translation_key='gas_dates')

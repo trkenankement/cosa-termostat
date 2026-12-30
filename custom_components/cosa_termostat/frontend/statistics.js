@@ -102,6 +102,7 @@ export class Statistics {
     this.#panel.keepPreferences();
     this.#panel.render();
     void this.read();
+    if(this.#panel.report.isOld()) void this.#panel.report.read();
   }
 
   restoreDates(start, end) {
@@ -122,6 +123,7 @@ export class Statistics {
     }
     feedback.dropAt('dates');
     this.customRange = { start, end };
+    this.#panel.open.dates=false;
     this.choose('custom');
   }
 
@@ -223,6 +225,8 @@ export class Statistics {
       if (panel.isCurrent(visit)) {
         this.#answer = null;
         this.#readAt = 0;
+        panel.report.forget(); // it was made from the deleted records
+        void panel.report.read();
         panel.feedback.say('ok', statistics.cleared, { slot: 'storage', tab: 'statistics' });
         await this.read();
       }

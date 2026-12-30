@@ -261,6 +261,7 @@
         "data": {
           "gas_enabled": "Gaz verisini kullan",
           "gas_statistic": "Gaz kaynağı (isteğe bağlı)",
+          "gas_kind": "Gaz kayıtları nedir?",
           "gas_dates": "Fatura kaydının tarihi neyi gösterir?",
           "gas_kwh_per_m3": "1 m³ gazın enerjisi",
           "gas_companion_statistic": "Aynı gaza ait ikinci istatistik (isteğe bağlı)",
@@ -269,6 +270,7 @@
         "data_description": {
           "gas_enabled": "Kapatırsanız ısı karnesi yalnız Cosa kayıtlarıyla hesaplanır.",
           "gas_statistic": "Enerji sayfasındaki gaz kaynakları. Tek kaynak varsa boş bıraksanız da o kullanılır. Listede yoksa önce **Ayarlar → Panolar → Enerji → Gaz tüketimi** bölümüne ekleyin.",
+          "gas_kind": "Panel faturaları sayaç, sayacı fatura sanıyorsa seçin.",
           "gas_dates": "Yalnız elle girilen faturalar için. Panelde faturaların tarihleri yanlış görünüyorsa değiştirin.",
           "gas_kwh_per_m3": "Yalnız iki ölçümden biri eksikse m³ ile kWh arasında çevirmek için. Faturanızdaki veya sağlayıcınızın bildirdiği kWh/m³ değerini girin. Varsayılan değer 10,64’tür.",
           "gas_companion_statistic": "Ana kaynak kWh ise aynı tüketimin m³ kaydını, m³ ise kWh kaydını seçin. Enerji panosuna ikinci kaynak eklemeyin. Seçilen istatistiğin aynı gaz tüketimini ve tarihleri gösterdiğinden emin olun.",
@@ -361,7 +363,7 @@
       "dns_port_unavailable": "Bu adreste 53 numaralı port açılamıyor. AdGuard Home veya Pi-hole kullanıyorsanız yerel ad hizmetini kapalı bırakın; gerekirse yalnız Cosa'ya özel bir ad kaydı kullanın.",
       "clock_port_unavailable": "Bu adreste 80 numaralı port açılamıyor. Home Assistant web arayüzü bu portu kullanıyor olabilir. Saat hizmetini kapalı bırakın; termostatın kendi saatini veya Haftalık program ve manuel mod ayarını kullanın.",
       "invalid_wifi": "Wi-Fi adını yazın. Ad en fazla 32 karakter olabilir; Türkçe harfler iki karakter sayılır.",
-      "invalid_wifi_password": "Wi-Fi şifresi en fazla 64 karakter olabilir. Şifreyi yeniden yazın.",
+      "invalid_wifi_password": "Wi-Fi şifresi 8 ile 64 karakter arasında olmalıdır. Şifreyi yeniden yazın.",
       "retype_password": "Şifreyi yeniden yazın; güvenlik için saklanmadı.",
       "password_missing": "Wi-Fi şifresini yazın. Ağınızın şifresi yoksa alttaki kutuyu işaretleyin.",
       "password_not_expected": "Şifre yazdınız, ama \"Ağımın şifresi yok\" işaretli. Şifreyi yeniden yazıp işareti kaldırın ya da şifreyi boş bırakın.",
@@ -412,6 +414,7 @@
       "power_source": {
         "name": "Güç kaynağı",
         "state": {
+          "usb": "USB ile çalışıyor",
           "battery": "Pille çalışıyor",
           "adapter": "Adaptöre bağlı",
           "plugged": "Adaptöre bağlı",
@@ -428,8 +431,15 @@
           "schedule": "Haftalık program",
           "station": "İstasyon",
           "auto": "Otomatik",
-          "ventilation": "Havalandırma"
+          "ventilation": "Havalandırma",
+          "turbo": "Turbo"
         }
+      },
+      "next_program_change": {
+        "name": "Sıradaki program değişimi"
+      },
+      "ventilation_end": {
+        "name": "Havalandırma bitişi"
       },
       "time_source": {
         "name": "Cihaz saat kaynağı",
@@ -476,6 +486,9 @@
       },
       "connected": {
         "name": "Bağlantı"
+      },
+      "thermostat_link": {
+        "name": "Termostatın kablosuz bağlantısı"
       },
       "pending": {
         "name": "Son ayar doğrulanmadı"
@@ -644,6 +657,13 @@
         "36500": "Sınırsız"
       }
     },
+    "gas_kind": {
+      "options": {
+        "auto": "Kendisi bulsun (önerilen)",
+        "bills": "Fatura: her fatura için bir kayıt",
+        "meter": "Sayaç: kendiliğinden ilerler"
+      }
+    },
     "gas_dates": {
       "options": {
         "auto": "Kendiliğinden anlaşılsın (önerilir)",
@@ -706,6 +726,9 @@
     },
     "window_open": {
       "message": "COSA Termostat: termostat açık pencere algıladı ve ısıtmaya ara verdi, bu yüzden hiçbir şey gönderilmedi. Pencereyi kapatın, ısıtma geri gelince yeniden deneyin."
+    },
+    "turbo_running": {
+      "message": "COSA Termostat: termostatta Turbo çalışıyor, bu yüzden hiçbir şey gönderilmedi. Bitince yeniden deneyin."
     },
     "preset_needed": {
       "message": "COSA Termostat: termostat şu anda ne bir profili ne de haftalık programı izliyor, bu yüzden hiçbir şey gönderilmedi. Önce bir ön ayar seçin, örneğin Evde."

@@ -14,7 +14,8 @@ export function heatingBand(panel, lockedBy) {
   if (!Number.isFinite(low) || !Number.isFinite(high)) return [];
   const note = bandNote(panel, { low, high });
   // Off the grid (set elsewhere): show it, do not offer a write that would be refused.
-  if (!isOnGrid(low) || !isOnGrid(high)) {
+  // Heating that starts right at the target cannot be chosen here, but it stays as it is.
+  if (!(isOnGrid(low) || low === 0) || !isOnGrid(high)) {
     return [row('flame', band.label, h('span.small', null, band.notEditable), note)];
   }
   const device = { low: round(low), high: round(high) };
@@ -57,7 +58,7 @@ function bandEditor(panel, device, editor) {
   const list = (key, label) => h('label.field', null, label, choice(panel, {
     id: 'pid-' + key,
     label,
-    options: STEPS.map(step => [step, format.celsius(step)]),
+    options: (device[key] === 0 ? [0, ...STEPS] : STEPS).map(step => [step, format.celsius(step)]),
     value: values[key],
     onchange: value => {
       panel.band = { isOpen: true, values: { ...values, [key]: Number(value) }, madeOn: editor.values ? editor.madeOn : device };

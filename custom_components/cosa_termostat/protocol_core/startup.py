@@ -247,18 +247,27 @@ class AutoStartup:
         endpoint = cfg['endpoint']
         stored = dict(self.state.endpoint)
         if _rollback_elapsed(stored.get('rollbackAt')):
-            # The device ended its own ventilation while we were away: replay the
-            # mode it returns to, never the finished ventilation.
+            # Never replay a timed mode without its timer. If we cannot
+            # safely resume a known mode, let the device report its state.
             back = stored.get('rollback')
-            if (
-                stored.get('mode') == 'ventilation'
-                and isinstance(back, Mapping)
-                and back.get('mode') in ('schedule', 'manual')
-            ):
-                stored['mode'] = back['mode']
-                if back.get('option') in p.PROFILES:
-                    stored['option'] = back['option']
+            if stored.get('mode') in ('ventilation', 'turbo'):
+                # A target from the temporary mode must not override the resumed profile.
+                unknown = set(unknown) | {'targetTemperature'}
+                if p.valid_rollback(back) and back['mode'] in p.NORMAL_MODES:
+                    stored['mode'] = back['mode']
+                    if 'option' in back:
+                        stored['option'] = back['option']
+                    else:
+                        unknown.add('option')
+                else:
+                    unknown.update(('mode', 'option'))
             stored['rollback'], stored['rollbackAt'] = {}, None
+        if stored.get('option') == p.OFF:
+            unknown = set(unknown) | {'targetTemperature'}  # there is none; the stored one is from before
+        if stored.get('openWindowState') and not stored.get('rollbackAt'):
+            # An old report would stop the heating with nothing to end it; the
+            # thermostat detects a window that is still open by itself.
+            stored['openWindowState'] = False
         for key, value in stored.items():
             if key == 'combiSettings' and isinstance(endpoint.get(key), dict) and isinstance(value, dict):
                 endpoint[key] = {**endpoint[key], **value}

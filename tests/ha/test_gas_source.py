@@ -111,6 +111,21 @@ async def test_units_end_in_the_same_bills(energy, hass, unit, unit_class, facto
     assert (last.m3, last.kwh, last.cost) == (pytest.approx(120, rel=1e-4), pytest.approx(1276.8, rel=1e-4), 1800)
 
 
+async def test_a_month_with_a_recorder_gap_keeps_its_gas(energy, hass):
+    """Home Assistant itself puts the gas of days without a record on the next one."""
+    first = (dt_util.now().replace(day=1) - timedelta(days=1)).replace(
+        day=1, hour=12, minute=0, second=0, microsecond=0
+    )
+    rows = [{'start': first + timedelta(days=i), 'sum': 10.0 * (i + 1)} for i in range(28) if not 9 <= i < 13]
+    about = {'mean_type': StatisticMeanType.NONE, 'has_sum': True, 'name': 'Meter', 'source': 'meter'}
+    about |= {'statistic_id': 'meter:gas', 'unit_class': 'volume', 'unit_of_measurement': 'm³'}
+    async_add_external_statistics(hass, about, rows)
+    await async_wait_recording_done(hass)
+    await use_in_energy(hass, ('meter:gas', None))
+    (period,) = (await gas_ha.read(hass, {}))['periods']
+    assert (period.first, period.days, period.m3) == (first.date(), 28, pytest.approx(280))
+
+
 async def test_actual_gas_volume_and_energy_are_read_together(energy, hass):
     await add_bills(hass, 'bills:gas_energy', 'kWh', 'energy', [400, 800, 1500])
     await add_bills(hass, 'bills:gas_volume', 'ft³', 'volume', [40 / FT3, 80 / FT3, 120 / FT3])
@@ -192,7 +207,7 @@ async def test_source_is_chosen_in_the_settings(energy, hass, ports):  # noqa: F
     assert done['type'] is FlowResultType.CREATE_ENTRY
     await use_in_energy(hass, ('bills:gas', None), ('bills:other', None))
     form = await open_options(hass, entry, 'gas')
-    values = {'gas_statistic': 'bills:other', 'gas_dates': 'end', 'gas_kwh_per_m3': 10.2}
+    values = {'gas_statistic': 'bills:other', 'gas_kind': 'bills', 'gas_dates': 'end', 'gas_kwh_per_m3': 10.2}
     done = await options.async_configure(form['flow_id'], {'gas_enabled': True, **values})
     assert 'gas_enabled' not in entry.options  # not chosen, so not stored
     assert done['type'] is FlowResultType.CREATE_ENTRY
@@ -228,7 +243,21 @@ async def test_report_and_card_answer_only_administrators(
     assert f"= '{element}';" in module
     assert report['available'] and report['gas']['status'] == 'ready' and len(report['periods']) == 13
     assert report['cooling']['available'] and report['warming']['available'] and report['loss']['available']
+    assert report['hot_water'] == {'kwh_per_day': pytest.approx(6.384), 'source': 'simulation'}
     assert card['program'] is True and len(card['today']) == 96 and card['profiles']['home'] == 22.0
+    # A selected report is optional and does not select a different gas forecast month.
+    start = report['gas_forecast']['month'][0]
+    scoped = {**asked[0], 'start': start, 'end': start}
+    await admin.send_json_auto_id(scoped)
+    selected = (await admin.receive_json())['result']
+    assert selected['selected']['available'] and selected['selected']['start'] == start
+    assert selected['gas_forecast']['month'] == report['gas_forecast']['month']
+    assert selected['periods'] == report['periods']
+    await admin.send_json_auto_id({**asked[0], 'start': start})
+    assert (await admin.receive_json())['error']['code'] == 'invalid_format'
+    await other.send_json_auto_id(scoped)
+    assert (await other.receive_json())['error']['code'] == 'unauthorized'
+
     await admin.send_json_auto_id({'type': 'cosa_termostat/card', 'entity_id': 'climate.other'})
     assert (await admin.receive_json())['error']['code'] == 'not_found'
 
