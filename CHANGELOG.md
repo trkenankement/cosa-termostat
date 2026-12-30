@@ -1,6 +1,6 @@
 # Sürüm notları
 
-## Yayımlanmamış
+## 2026.9
 
 - Program sayfası, sıradaki sıcaklık artışından sonra odanın ne zaman ısınacağını ve o saatte sıcak olması için ne zaman başlamak gerektiğini yazar. Yalnız bilgidir, programı değiştirmez.
 - "Akıllı ısıtma doğruluğu" artık "Isınma tahmininin hatası" adını taşır ve her zaman son 90 güne bakar; gün ve hafta görünümünde hiç dolamıyordu.
