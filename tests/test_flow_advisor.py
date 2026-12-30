@@ -456,6 +456,22 @@ class FlowAdvisorTests(unittest.TestCase):
         self.assertEqual(hass.calls, [])
         self.assertIsNone(runtime.flow_report)
 
+    def test_the_target_of_turbo_does_not_move_the_weekly_value(self):
+        """It is far above every profile and would count as the comfort target of a whole week."""
+        adv, hass, runtime = advisor({'flow_output_entity': 'number.boiler'}, boiler=(40, 30, 80), trim=0.0)
+        self.tick(adv, 1000.0)
+        before, writes = runtime.flow_report, len(hass.calls)
+        runtime.snapshot().mode, runtime.snapshot().target = 'turbo', 32.0
+        for minute in range(1, 46):
+            self.tick(adv, 1000.0 + 60 * minute)
+        self.assertEqual(max(target for _hour, _outdoor, target in adv.cold), 21.0)
+        self.assertEqual(runtime.flow_report, before)
+        self.assertEqual(len(hass.calls), writes)
+        fresh, _, runtime = advisor({'flow_output_entity': 'number.boiler'}, boiler=(40, 30, 80))
+        runtime.snapshot().mode, runtime.snapshot().target = 'turbo', 32.0
+        self.tick(fresh, 1000.0)  # Home Assistant started meanwhile
+        self.assertEqual((list(fresh.cold), runtime.flow_report), ([], None))
+
     def test_unfinished_ventilation_rollback_blocks_the_write(self):
         for field, value in (
             ('rollback', {'mode': 'schedule', 'option': 'home'}),

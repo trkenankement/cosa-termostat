@@ -249,8 +249,16 @@ class FlowAdvisor:
             self._save()
         snap = runtime.snapshot()
         sample = runtime.backend.outdoor() if runtime.simulation else outdoor_observation(self.hass, self.entry, now)
-        off = snap is not None and snap.target is None  # nothing to heat to
-        if snap is None or sample is None or snap.operation_mode != 'heating' or off:
+        if snap is not None and snap.mode == 'turbo':
+            # Its target is far above every profile and says nothing about the home: the advice waits.
+            self._target = None
+            self.trim.reset()
+            self.bound.reset()
+            self.evidence.clear()
+            runtime.flow_report = self.last_report[1] if self.last_report else None
+            return
+        off = snap is not None and snap.off  # nothing to heat to
+        if snap is None or sample is None or snap.target is None or snap.operation_mode != 'heating':
             self._pause(now, None if off else snap, mode)
             return
         m = self._measure(now, snap, self._record_weather(now, sample, snap.target), learn)
