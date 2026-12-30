@@ -38,17 +38,17 @@ Isıtmanın kapalı olduğu tam saatlerde odanın saatte kaç derece soğuduğu.
 
 Ölçüm için oda başlangıçta hedeften en az 1 °C soğuk olmalıdır. İlk ısı talebi ve odanın hedefin 0,2 °C altına ulaştığını gösteren yeni sıcaklık bildirimi gerekir. Bu eşik yalnızca rapora aittir. Termostatın açma ve kapama ayarları değişmez.
 
-Başlangıç ve bitişte en fazla beş dakikalık sıcaklık bilgisi kullanılır. Hedef, profil veya mod değişirse, havalandırma algılanırsa, istatistik kaydı 90 saniyeden uzun kesilirse ya da sıcaklık bilgisi 30 dakikadan fazla eskirse ölçüm kesilir. 12 saati aşan veya eşiğe ulaşmayan kayıtlar öğrenmeye girmez.
+Başlangıç ve bitişte en fazla beş dakikalık sıcaklık bilgisi kullanılır. Hedef, profil veya mod değişirse, havalandırma algılanırsa, istatistik kaydı 15 dakikadan uzun kesilirse ya da sıcaklık bilgisi 30 dakikadan fazla eskirse ölçüm kesilir. 12 saati aşan veya eşiğe ulaşmayan kayıtlar öğrenmeye girmez.
 
 Seçili dönemde başlayıp biten en az üç geçerli ölçümden derece başına dakika hesaplanır. Normalde bu sürelerin ortancası kullanılır. Dış sıcaklık kaydı olan en az sekiz ölçümde hava yeterince değişmişse ve daha sıcak havada süre kısalıyorsa tahmin hava koşullarına uyarlanır. Modelin öğrenme geçmişi seçili istatistik döneminden bağımsız olarak korunur.
 
-## Akıllı ısıtma doğruluğu
+## Isınma tahmininin hatası
 
-Seçili dönemde başlayan ve biten, gerçekleşen süresi kayıtlı program artışlarının tahmin hatası kullanılır. Karşılaştırma için eski ve yeni hedeflerin haftalık programdaki geçişle eşleşmesi gerekir. Saat farkı için beş dakika pay bırakılır. Tahmin o ana kadarki ölçümlerle hesaplanır. Talep en geç beş dakika içinde görülmelidir. Süre hedef artışından başlar. Son 90 günde en fazla 100 sonuç tutulur; dönem filtresi bu tutulan geçmişe uygulanır. Bitiş zamanı bilinmeyen kesintiler ve zaman aşımları seçili dönem doğruluğuna katılmaz. En az 10 tamamlanmış ölçüm yoksa hata hesaplanmaz.
+Seçili dönemden bağımsız olarak son 90 günde gerçekleşen süresi kayıtlı program artışlarının tahmin hatası kullanılır. Karşılaştırma için eski ve yeni hedeflerin haftalık programdaki geçişle eşleşmesi gerekir. Saat farkı için beş dakika pay bırakılır. Tahmin o ana kadarki ölçümlerle hesaplanır. Talep en geç beş dakika içinde görülmelidir. Süre hedef artışından başlar. En fazla 100 sonuç tutulur. Kesintiler ve zaman aşımları doğruluğa katılmaz. En az 10 tamamlanmış ölçüm yoksa hata hesaplanmaz.
 
 Bu bir zamanlama karşılaştırmasıdır; gaz tasarrufunu ölçmez ve programı değiştirmez.
 
-## Soğuğun bedeli
+## Hava 1 °C soğuyunca ek gaz
 
 ```text
 bedel = (gaz − sıcak su payı) / Σ max(0, Ti − 2,8 − To) × 24          (1 °C ve gün başına)
@@ -60,11 +60,11 @@ Isıtma yapılmayan günlerin (ısı talebi sürenin %1'inden az) ihtiyacı sıf
 
 1. Haziran-Eylül aylarına (güney yarım kürede Aralık-Mart) en az %90 oranında denk gelen, en az 14 günlük dönemlerin günlük tüketim ortancası alınır. Dönemin en az %80’inde termostat kaydı olmalı ve kayıtlarda hiç ısı talebi görülmemelidir.
 2. En az 4 kayıtlı dönem varsa gaz ile soğuk arasındaki doğrunun, soğuk sıfırken gösterdiği değer.
-3. İkisi de yoksa sıcak su payı bilinmez. Soğuğun bedeli ve hava etkisi hesaplanmaz, yalnız toplam günlük tüketim farkı gösterilir.
+3. İkisi de yoksa sıcak su payı bilinmez. Hava 1 °C soğuyunca ek gaz ve hava etkisi hesaplanmaz, yalnız toplam günlük tüketim farkı gösterilir.
 
 ## Bu ay ve önceki 3 ay
 
-Bu karşılaştırma, seçili istatistik döneminden bağımsız olarak güncel takvim ayını ve önceki üç tamamlanmış takvim ayını esas alır. Günlük ortalamalar yalnız tamamen örtüşen kayıtlardan hesaplanır; ay sınırını aşan faturalar bölünmez. Uygun dönemler eksikse yalnız mevcut karşılaştırılabilir dönemler kullanılır ve kapsam belirtilir. Model için uygun olan eski ayların derece-saatleri ve gaz miktarları, takvim günlerinin sayısıyla ağırlıklandırılır. Bu ay ve karşılaştırmaya giren bütün geçmiş aylar için yeterli sıcaklık kaydı gerekirdi; eksik hava kaydı olan ayı sırf hesap yapabilmek için dışarıda bırakmayız. Dış hava farkı bir nedensellik veya tasarruf kanıtı değildir; yeterli hava/ısı talebi verisi ve geçerli sıcak su payı olmadan hava etkisine ayrı bir parasal değer verilmez. Isıtma süresi gaz değildir: petek suyu sıcaklığı değişirse aynı sürede farklı gaz yanabilir.
+Bu karşılaştırma, seçili istatistik döneminden bağımsız olarak güncel takvim ayını ve önceki üç tamamlanmış takvim ayını esas alır. Günlük ortalamalar yalnız tamamen örtüşen kayıtlardan hesaplanır; ay sınırını aşan faturalar bölünmez. Bu ayın kaydı geriden geliyorsa son kayıtlı güne kadar olan bölüm karşılaştırılır ve kaç gün olduğu yazar. Uygun dönemler eksikse yalnız mevcut karşılaştırılabilir dönemler kullanılır ve kapsam belirtilir. Model için uygun olan eski ayların derece-saatleri ve gaz miktarları, takvim günlerinin sayısıyla ağırlıklandırılır. Bu ay ve karşılaştırmaya giren bütün geçmiş aylar için yeterli sıcaklık kaydı gerekirdi; eksik hava kaydı olan ayı sırf hesap yapabilmek için dışarıda bırakmayız. Dış hava farkı bir nedensellik veya tasarruf kanıtı değildir; yeterli hava/ısı talebi verisi ve geçerli sıcak su payı olmadan hava etkisine ayrı bir parasal değer verilmez. Isıtma süresi gaz değildir: petek suyu sıcaklığı değişirse aynı sürede farklı gaz yanabilir.
 
 ## Kaynaklar
 
@@ -75,11 +75,11 @@ Bu karşılaştırma, seçili istatistik döneminden bağımsız olarak güncel 
 
 Enerji panosundaki gaz kaynağı tek kalmalıdır. Fatura ya da sayaç sistemi aynı tüketimi hem kWh hem m³ olarak kaydediyorsa, Cosa gaz ayarlarında isteğe bağlı ikinci istatistiği seçin. Yalnızca aynı gaz tüketimine ait, diğer birimdeki birikimli kaydı kullanın. İki günlük kayıt aynı güne, dönemsel faturalar aynı dönem sınırlarına göre birleştirilir. İki değer mevcutsa gerçek kaydedilmiş değerler gösterilir; biri eksikse yalnızca eksik birim belirtilen katsayıyla hesaplanır. Kapsamlar farklı olduğunda çakışan faturalar iki kez sayılmaz; farklı kayıt sıklıklarında ana kaynak kullanılır. Maliyet Enerji'deki ana kaynaktan bir kez alınır.
 
-## Seçili dönem çevrimleri
+## Isıtma çevrimleri
 
 Isı talebi grafiğinin üstündeki ortalama çevrim süresi seçili döneme aittir. Aynı değer Ayrıntılar bölümünde de yer alır.
 
-**İstatistik → Seçili dönem çevrimleri** bölümünü açtığınızda, tutulan son 50 kayıt arasından seçili aralığın tamamında gerçekleşen son beş tam çevrim görünür. Turuncu çubuklar süreyi listedeki en uzun çevrime göre karşılaştırır. Kayıt boşluğu, yeniden başlatma, havalandırma veya hedef değişimiyle kesilmiş çevrimler tamamlanmış örnekler sayılmaz. Beş dakikadan eski uç sıcaklıklar çizgiyle gösterilir. Önceki saatlik verilerden çevrim üretilmez; liste boşsa bu, o dönemde hiç ısı talebi olmadığı anlamına gelmez. Mevcut saklama ve silme ayarları geçerlidir.
+**İstatistik → Isıtma çevrimleri** bölümünü açtığınızda, tutulan son 50 kayıt arasından seçili aralığın tamamında gerçekleşen son beş çevrim görünür. Turuncu çubuklar süreyi listedeki en uzun çevrime göre karşılaştırır. Eksik çevrimin yanında nedeni yazar: hedef ya da mod değişmiş, kayıt kesilmiş veya başlangıcı görülmemiştir. Öncesinde ve sonrasında ısıtma açıksa 15 dakikaya kadar süren kopma ya da yeniden başlatma çevrimi eksik saymaz. Beş dakikadan eski uç sıcaklıklar çizgiyle gösterilir. Önceki saatlik verilerden çevrim üretilmez; liste boşsa bu, o dönemde hiç ısı talebi olmadığı anlamına gelmez. Mevcut saklama ve silme ayarları geçerlidir.
 
 ## Kısa çevrimler
 

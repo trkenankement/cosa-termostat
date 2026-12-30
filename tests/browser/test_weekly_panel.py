@@ -521,12 +521,12 @@ class DashboardTests(unittest.TestCase):
           efficiency:{available:true,hours:48,gains:2.8,gains_source:'assumed',signature:null,degree_hours:633,outdoor:5,per_kelvin:7.6,schedule:4.2,cycling_loss:.9,flow:{saving:5.3,efficiency_now:87.6,efficiency_recommended:92.5}}}""")
         self.tab('İstatistik')
         box = self.page.locator('#stats-efficiency')
-        expect(box.get_by_role('heading', name='Isıtma performansı ve tasarruf önerileri')).to_be_visible()
+        expect(box.get_by_role('heading', name='Tasarruf tahmini')).to_be_visible()
         expect(box.locator('.efficiencyMetric').last).to_contain_text('%5,3')
-        expect(box.get_by_text('1 °C düşürme')).to_be_visible()
+        expect(box.get_by_text('1 °C düşürürseniz')).to_be_visible()
         expect(box.get_by_text('%7,6', exact=True)).to_be_visible()
-        expect(box.get_by_text('22 → 21 °C', exact=False)).to_be_visible()
-        expect(box.get_by_text('0,9 yüzde puan', exact=False)).to_be_visible()
+        expect(box.get_by_text('Bu kadar az gaz yanar.')).to_be_visible()
+        expect(box.get_by_text('−%0,9', exact=True)).to_be_visible()
         expect(box.locator('.efficiencyMetric')).to_have_count(4)
 
     def test_statistics_efficiency_needs_outdoor_history(self):

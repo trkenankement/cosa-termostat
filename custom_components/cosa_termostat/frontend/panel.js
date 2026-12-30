@@ -41,7 +41,6 @@ class CosaTermostatPanel extends HTMLElement {
   #polling = null;
   #missedPolls = 0;
   #started = false;
-  #readAt = null;
 
   // What is shown
   entries = [];
@@ -282,7 +281,9 @@ class CosaTermostatPanel extends HTMLElement {
     // Read ahead once, so that the statistics are there when their tab is opened.
     const isShown = this.tab === 'statistics';
     if (isShown ? this.stats.isOld() : this.stats.isMissing()) void this.stats.read();
-    if (isShown ? this.report.isOld() : this.report.isMissing()) void this.report.read();
+    const isWanted = this.tab === 'program' ? this.report.isForecastOld()
+      : isShown ? this.report.isOld() : this.report.isMissing();
+    if (isWanted) void this.report.read();
   }
 
   #selectEntry(remembered) {
@@ -359,7 +360,6 @@ class CosaTermostatPanel extends HTMLElement {
     if (view?.available) {
       this.view = view;
       this.draft.follow(view);
-      this.#readAt = new Date();
       if (this.message !== 'empty') this.message = null;
     } else if (this.resync.isRunning && this.view?.available) {
       // While the thermostat reconnects on request, the last cards stay (locked) and the notice explains it.
@@ -445,10 +445,6 @@ class CosaTermostatPanel extends HTMLElement {
   #pollSoon() {
     clearTimeout(this.#soonTimer);
     if (this.isPending() || isStarting(this.#entryState)) this.#soonTimer = setTimeout(() => void this.poll(), POLL_SOON);
-  }
-
-  readTime() {
-    return this.#readAt ? this.format.time(this.#readAt) : '—';
   }
 
   // ---- drawing

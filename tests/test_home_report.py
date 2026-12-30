@@ -6,7 +6,8 @@ import unittest
 
 from custom_components.cosa_termostat import demo, gas, home_report as hr
 from custom_components.cosa_termostat.protocol_core import protocol as p
-from custom_components.cosa_termostat.statistics import MAX_GAP, OUTDOOR, SIZE, LocalStatistics
+from custom_components.cosa_termostat.statistics import OUTDOOR, SIZE, LocalStatistics
+from custom_components.cosa_termostat.thermal import BRIDGED
 
 UTC = timezone.utc
 START = datetime(2026, 11, 1, tzinfo=UTC)
@@ -261,7 +262,7 @@ class WarmingTests(unittest.TestCase):
             for minute in range(121):
                 room = round(17 + 5 * minute / 120, 1)
                 late = minute >= 100  # less than 1 C is left: no new timing starts
-                at += 60 + (MAX_GAP if broken == 'gap' and minute == 100 else 0)
+                at += 60 + (BRIDGED if broken == 'gap' and minute == 100 else 0)
                 mode = 'ventilation' if broken == 'ventilation' and minute == 100 else 'schedule'
                 target = 21.9 if broken == 'target' and late else 22.0
                 stats.observe(at, (room, target, True, mode, 'home', broken == 'window' and minute == 100), 5.0)
@@ -601,7 +602,10 @@ def test_current_month_weather_attribution_uses_weighted_exact_calendar_referenc
     assert math.isclose(comparison['weather_money'], expected['weather'] * before * 10 * 1.5)
     assert math.isclose(comparison['own_money'], expected['own'] * before * 10 * 1.5)
     assert hr.current_month_comparison(bills, daily, today, None) is None
-    assert hr.current_month_comparison(bills, daily, date(2027, 1, 12), 5) is None
+    # The reading of the last day is late: the recorded days are compared, not nothing at all.
+    assert hr.current_month_comparison(bills, daily, date(2027, 1, 12), 5) == comparison
+    late_start = [*bills[:2], bills[2]._replace(first=date(2027, 1, 2))]
+    assert hr.current_month_comparison(late_start, daily, today, 5) is None
     # A month in the recorded gas reference must not be dropped merely because
     # its weather record is sparse.
     missing = {day: row for day, row in daily.items() if day.month != 11}

@@ -114,6 +114,19 @@ def test_missing_reference_month_does_not_become_zero_usage(open_panel):
     expect(gas).to_contain_text('33')
 
 
+def test_gas_records_that_come_a_day_late_are_still_compared(open_panel):
+    periods = [dict(period) for period in REPORT['periods']]
+    periods[-1].update(span=['2026-12-01', '2026-12-23'], days=23, m3=46, kwh=489.44)
+    forecast = {'available': False, 'month': ['2026-12-01', '2026-12-31'], 'through': '2026-12-24', 'reason': 'weather'}
+    page = open_report(open_panel, 'en', periods=periods, gas_forecast=forecast)
+    gas = expand(page, '#gas')
+    expect(gas).to_contain_text('23 recorded days')
+    expect(gas.locator('.smartGasTile')).to_have_count(4)
+    projection = page.locator('#gas-projection')
+    expect(projection).to_contain_text('Recorded consumption this month')
+    expect(projection).to_contain_text('46.0 m³')
+
+
 def test_noncalendar_bills_are_not_allocated_to_months(open_panel):
     periods = [
         {'span': ['2026-10-15', '2026-11-13'], 'm3': 90, 'kwh': 957.6, 'cost': 1500, 'days': 30},
@@ -462,10 +475,10 @@ def test_selected_report_changes_and_forecast_does_not(open_panel):
                 'cooling': {'available': True, 'per_hour': 0.52, 'outdoor': 5, 'hours': 40},
                 'warming': {'available': False},
                 'loss': {'available': False},
-                'thermal': {'runs': [], 'complete': 0, 'short': 0, 'accuracy': {'count': 0}},
+                'thermal': {'runs': [], 'complete': 0, 'short': 0},
             }
         },
-        thermal={'accuracy': {'count': 12, 'mae': 300}, 'runs': []},
+        accuracy={'count': 12, 'mae': 300},
     )
     card = expand(page, '#home-report')
     behavior = expand(page, '#heating-behavior')
@@ -476,7 +489,7 @@ def test_selected_report_changes_and_forecast_does_not(open_panel):
     page.locator('#stats-30').click()
     expect(card.locator('#report-holding')).to_contain_text('0.52')
     expect(card.locator('#report-warming')).to_contain_text('Insufficient data')
-    expect(behavior).to_contain_text('Insufficient data')
+    expect(behavior).to_contain_text('5.0 min')  # of 90 days, whatever period is shown
     assert projection.inner_text() == before
     assert page.evaluate("sent('home_report').at(-1).start") == '2026-12-01'
     assert page.evaluate("sent('home_report').at(-1).end") == '2026-12-25'
@@ -575,13 +588,51 @@ def test_incomplete_cycles_are_listed_with_the_reason_but_not_averaged(open_pane
     expect(cycles.locator('.runNote')).to_have_text(
         ['Kaydı eksik', 'Kayıt kesildi, süre yaklaşık', 'Başlangıcı görülmedi', 'Hedef ya da mod değişti']
     )
-    expect(cycles.locator('.runSummaryMetric b').first).to_have_text('30,0 dk')  # of 40 and 20
-    expect(cycles).to_contain_text('Kaydı eksik çevrimler ortalamaya katılmaz.')
+    expect(cycles).to_contain_text('Son 5 çevrim')
     behavior = expand(page, '#heating-behavior')
     expect(behavior.locator('.behaviorMetric').first).to_have_text(
         'Kısa çevrimYok5 dakikadan kısa · 1 tam çevrim içinde'
     )
     assert page.evaluate('document.scrollingElement.scrollWidth') <= page.viewport_size['width']
+
+
+def test_the_program_tells_when_the_home_will_be_warm(open_panel):
+    rise = 1798203600  # 25 December, 16:00 in Istanbul
+    report = {**REPORT, 'forecast': {'start': rise, 'warm': rise + 7140, 'room': 21, 'target': 22, 'near': 5700}}
+    page = open_panel(panel_page.PHONE, panel_page.FULL + ANSWER % json.dumps(report), now='2026-12-25T09:00:00Z')
+    panel_page.tab(page, 'program')
+    line = page.locator('#warm-forecast')
+    expect(line).to_have_text(
+        '16:00 başlangıcında oda 18:00 civarında 22,0 °C olur. O saatte sıcak olması için başlangıcı 14:00 civarına alın.'
+    )
+    page.evaluate("ui().draft.selectDays([0]);ui().draft.paint('away')")
+    expect(line).to_have_count(0)  # it is about the saved program
+    page.evaluate('ui().draft.reset();ui().render()')
+    expect(line).to_have_count(1)
+    page.evaluate('report=>{ui().report.answer={...ui().report.answer,forecast:null};ui().render()}')
+    expect(line).to_have_count(0)
+
+
+def test_the_warm_time_follows_the_saved_program(open_panel):
+    rise = 1798203600
+    report = {**REPORT, 'forecast': {'start': rise, 'warm': rise + 7140, 'room': 21, 'target': 22, 'near': 5700}}
+    page = open_panel(panel_page.PHONE, panel_page.FULL + ANSWER % json.dumps(report), now='2026-12-25T09:00:00Z')
+    panel_page.tab(page, 'program')
+    line = page.locator('#warm-forecast')
+    expect(line).to_contain_text('16:00')
+    asked = page.evaluate("sent('home_report').length")
+    page.evaluate('ui().poll()')
+    page.evaluate('ui().poll()')
+    assert page.evaluate("sent('home_report').length") == asked  # nothing changed
+    # The program was saved: the old hour goes at once, the new one comes with the next reading.
+    page.evaluate(
+        """()=>{report.forecast={...report.forecast,start:report.forecast.start+7200,warm:report.forecast.warm+7200};
+        ui().view={...ui().view,profiles:{...ui().view.profiles,home:21.5}};ui().report.isForecastOld=()=>false;ui().render()}"""
+    )
+    expect(line).to_have_count(0)
+    page.evaluate('delete ui().report.isForecastOld')
+    page.evaluate("ui().view={...ui().view,profiles:{...ui().view.profiles,home:21.5}};ui().go('program')")
+    page.wait_for_function(f"sent('home_report').length>{asked}")
 
 
 def test_out_of_range_cycles_are_not_counted(open_panel):
@@ -638,7 +689,5 @@ def test_prior_year_benchmark_is_not_a_weather_forecast(open_panel):
     )
     projection = page.locator('#gas-projection')
     expect(projection).to_contain_text('Ge\u00e7en y\u0131l ayn\u0131 ay (kay\u0131tl\u0131)')
-    expect(projection).to_contain_text(
-        'hava ko\u015fullar\u0131na g\u00f6re d\u00fczeltilmi\u015f tahmin de\u011fildir', ignore_case=True
-    )
+    expect(projection).to_contain_text('Hava farkı hesaba katılmadı.')
     expect(projection.locator('#gas-projection-value')).to_have_count(0)
