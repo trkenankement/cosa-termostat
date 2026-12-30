@@ -1,6 +1,7 @@
 """Gas use from the Energy page: found, chosen, converted and shown, with Home Assistant's own recorder."""
 
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -260,6 +261,29 @@ async def test_report_and_card_answer_only_administrators(
 
     await admin.send_json_auto_id({'type': 'cosa_termostat/card', 'entity_id': 'climate.other'})
     assert (await admin.receive_json())['error']['code'] == 'not_found'
+
+
+async def test_going_through_the_periods_reads_the_gas_once(hass, monkeypatch):
+    reads, clock = [], [1000.0]
+
+    async def read(_hass, options):
+        reads.append(options)
+        return {'status': 'ready', 'periods': [len(reads)]}
+
+    monkeypatch.setattr(panel.gas_ha, 'read', read)
+    monkeypatch.setattr(panel, 'monotonic', lambda: clock[0])
+    entry = SimpleNamespace(options={'gas_statistic': 'a'})
+    runtime = SimpleNamespace(simulation=False, statistics_entry=entry, gas_read=None)
+
+    async def number(fresh=False):
+        return (await panel._gas(hass, runtime, None, fresh)).pop('periods')[0]
+
+    assert [await number(), await number()] == [1, 1]
+    assert await number(fresh=True) == 2  # the refresh button
+    clock[0] += 61
+    assert await number() == 3
+    entry.options = {'gas_statistic': 'b'}
+    assert await number() == 4
 
 
 async def test_a_broken_gas_source_does_not_hide_the_report(hass, simulation, hass_ws_client, monkeypatch):

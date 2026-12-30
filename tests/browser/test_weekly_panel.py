@@ -194,7 +194,13 @@ class BrowserTests(unittest.TestCase):
         )
         self.assertEqual(
             self.page.evaluate('requests.map(r=>r.type)'),
-            ['cosa_termostat/entries', 'cosa_termostat/program/get', 'cosa_termostat/templates/list'],
+            [
+                'cosa_termostat/entries',
+                'cosa_termostat/program/get',
+                'cosa_termostat/statistics',
+                'cosa_termostat/home_report',
+                'cosa_termostat/templates/list',
+            ],
         )
 
     def test_mouse_grid_selection_continues_with_keyboard(self):
@@ -207,12 +213,13 @@ class BrowserTests(unittest.TestCase):
         self.assertFalse(self.page.evaluate('requests.some(r=>r.type.endsWith("/draft"))'))
 
     def test_non_admin_clears_program(self):
+        asked = self.page.evaluate('requests.length')
         self.page.evaluate(
             'document.querySelector("cosa-termostat-panel").hass={...fakeHass,user:{id:"other",is_admin:false}}'
         )
         expect(self.page.get_by_text('Bu panel yalnızca HA yöneticileri için kullanılabilir.')).to_be_visible()
         expect(self.page.locator('cosa-termostat-panel .bar')).to_have_count(0)
-        self.assertEqual(self.page.evaluate('requests.length'), 3)
+        self.assertEqual(self.page.evaluate('requests.length'), asked)
 
     def test_ventilation_program_read_only(self):
         self.page.evaluate('window.mode="ventilation"')

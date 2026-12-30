@@ -26,6 +26,7 @@ const POLL = 5000;
 const POLL_SOON = 1500; // locked by another command or being loaded: normally a moment
 const READ_ENTRIES = 10000; // a device can be renamed, removed, reloaded or switched off
 const READ_TIMEOUT = 15000;
+const PATIENCE = 150; // answers normally take less; drawing before them would only empty the page and fill it again
 const MISSED_POLLS = 3;
 
 class CosaTermostatPanel extends HTMLElement {
@@ -60,6 +61,7 @@ class CosaTermostatPanel extends HTMLElement {
   lastEntryRetry = 0;
   localizeReason = null; // Home Assistant's own texts why an entry did not start
   pollTimer = null;
+  #lateDrawing = null;
 
   cache = new Cache();
   feedback = new Feedback(this);
@@ -277,8 +279,10 @@ class CosaTermostatPanel extends HTMLElement {
   #readTab() {
     if (!this.entry || !this.isLoaded || this.message === 'lost') return;
     if (this.tab === 'program') void this.ownTemplates.read();
-    if (this.tab === 'statistics' && this.stats.isOld()) void this.stats.read();
-    if (this.tab === 'statistics' && this.report.isOld()) void this.report.read();
+    // Read ahead once, so that the statistics are there when their tab is opened.
+    const isShown = this.tab === 'statistics';
+    if (isShown ? this.stats.isOld() : this.stats.isMissing()) void this.stats.read();
+    if (isShown ? this.report.isOld() : this.report.isMissing()) void this.report.read();
   }
 
   #selectEntry(remembered) {
@@ -389,7 +393,7 @@ class CosaTermostatPanel extends HTMLElement {
     this.render();
     if (this.tab === 'statistics' && this.isLoaded) {
       void this.stats.read();
-      void this.report.read();
+      void this.report.read({ fresh: true });
     }
     try {
       if (await this.#followEntries(visit)) await this.#readView(visit);
@@ -470,6 +474,18 @@ class CosaTermostatPanel extends HTMLElement {
     });
     this.dialogs.show();
     this.feedback.revealError();
+  }
+
+  /** After asking for statistics and after each answer: draws them together, or what is there when one takes long. */
+  drawStatistics() {
+    if (!this.isConnected || this.tab !== 'statistics') return;
+    if (this.stats.isReading || this.report.isReading) {
+      this.#lateDrawing ??= setTimeout(() => { this.#lateDrawing = null; if (this.isConnected) this.render(); }, PATIENCE);
+      return;
+    }
+    clearTimeout(this.#lateDrawing);
+    this.#lateDrawing = null;
+    this.render();
   }
 
   /** Read out by a screen reader, although nothing visible says it. */

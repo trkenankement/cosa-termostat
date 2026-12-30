@@ -6,7 +6,6 @@ import { dayIn } from './format.js';
 const DAY = 86400000;
 const LONGEST_RANGE = 1096;
 const REFRESH = 60000;
-const PATIENCE = 150; // ms; an answer normally takes less, and the page would only collapse and open again
 const ENOUGH = 3600; // seconds of records before shares mean anything
 
 export class Statistics {
@@ -51,6 +50,11 @@ export class Statistics {
 
   get shownTolerance() {
     return this.#answerFor?.tolerance ?? this.tolerance;
+  }
+
+  /** Nothing was asked yet about what is chosen now. */
+  isMissing() {
+    return !this.current && !this.isReading;
   }
 
   isOld() {
@@ -185,15 +189,14 @@ export class Statistics {
 
   async read() {
     const panel = this.#panel;
-    if (!panel.admin || !panel.entry || panel.tab !== 'statistics') return;
+    if (!panel.admin || !panel.entry) return;
     const visit = panel.epoch;
     const key = this.#key();
     if (this.#request?.visit === visit && isSame(this.#request.key, key)) return;
     // An earlier device or date range may still be waiting for an answer.
     const request = { visit, key };
     this.#request = request;
-    if (this.current) panel.render();
-    else setTimeout(() => { if (this.#request === request) panel.render(); }, PATIENCE);
+    panel.drawStatistics();
     let answer;
     try {
       answer = await panel.read({
@@ -210,7 +213,7 @@ export class Statistics {
       this.#answerFor = key;
       this.#readAt = isPassing(answer?.failure) ? 0 : Date.now();
     }
-    if (panel.isConnected && panel.tab === 'statistics') panel.render();
+    panel.drawStatistics();
   }
 
   async clear() {

@@ -436,6 +436,13 @@ def test_last_view_and_past_anchor_are_remembered(open_panel):
     assert page.evaluate("(({start,end})=>[start,end])(sent('statistics').at(-1))") == ['2028-02-01', '2028-02-29']
 
 
+def test_the_statistics_are_there_before_their_tab_is_opened(open_panel):
+    page = open_panel(setup=FULL)
+    page.wait_for_function('ui().stats.current&&!ui().stats.isReading&&!ui().report.isReading')
+    page.evaluate('()=>{const read=fakeHass.callWS;fakeHass.callWS=async m=>{await new Promise(done=>{const go=window.release;window.release=()=>{go?.();done();};});return read(m);};}')
+    assert page.evaluate("()=>{ui().go('statistics');return !!ui().shadowRoot.querySelector('.statHero')}")
+
+
 def test_a_quick_answer_replaces_the_page_without_emptying_it(open_panel):
     page = statistics(open_panel)
     page.evaluate("""()=>{window.emptied=0;new MutationObserver(()=>{if(ui().shadowRoot.querySelector('.skeleton'))emptied++;})
@@ -445,9 +452,10 @@ def test_a_quick_answer_replaces_the_page_without_emptying_it(open_panel):
         page.wait_for_function('ui().stats.current&&!ui().stats.isReading')
         expect(page.locator('#stats-' + period)).to_have_attribute('aria-pressed', 'true')
     assert page.evaluate('emptied') == 0
-    page.evaluate('()=>{const read=fakeHass.callWS;fakeHass.callWS=async m=>{await pause(600);return read(m);};}')
+    page.evaluate('()=>{const read=fakeHass.callWS;fakeHass.callWS=async m=>{await new Promise(done=>{const go=window.release;window.release=()=>{go?.();done();};});return read(m);};}')
     page.locator('#stats-1').click()
     expect(page.locator('.skeleton').first).to_be_visible()  # a slow one says that it is being read
+    page.evaluate('release()')
     expect(page.locator('.skeleton')).to_have_count(0)
 
 

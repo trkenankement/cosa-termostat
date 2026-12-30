@@ -34,21 +34,31 @@ export class HomeReport {
     return this.#answerFor === this.#key() ? this.answer?.selected : null;
   }
 
+  get isReading() {
+    return this.#request !== null;
+  }
+
+  /** Nothing was asked yet about what is chosen now. */
+  isMissing() {
+    return this.#answerFor !== this.#key() && !this.isReading;
+  }
+
   isOld() {
     const key = this.#key();
     return this.#request?.key !== key && (this.#answerFor !== key || Date.now() - this.#readAt >= REFRESH);
   }
 
-  async read() {
+  /** ``fresh``: also the gas of the last minute is read again. */
+  async read({ fresh = false } = {}) {
     const panel = this.#panel;
     const key = this.#key();
-    if (!panel.admin || !panel.entry || panel.tab !== 'statistics' || this.#request?.key === key) return;
+    if (!panel.admin || !panel.entry || this.#request?.key === key) return;
     const { entry } = panel;
     const { start, end } = panel.stats.range;
     const request = this.#request = { key };
     let answer;
     try {
-      answer = await panel.read({ type: 'cosa_termostat/home_report', entry_id: entry, start, end });
+      answer = await panel.read({ type: 'cosa_termostat/home_report', entry_id: entry, start, end, ...(fresh && { fresh }) });
     } catch (error) {
       answer = { available: false, failure: reportFailure('reading the heat report', error) };
     }
@@ -57,8 +67,6 @@ export class HomeReport {
     this.#readAt = isPassing(answer?.failure) ? 0 : Date.now();
     this.#answerFor = key;
     this.answer = answer ?? { available: false };
-    const { stats } = panel;
-    const statisticsFollow = stats.isReading && !stats.current; // they draw the page themselves, within a moment
-    if (panel.isConnected && panel.tab === 'statistics' && !statisticsFollow) panel.render();
+    panel.drawStatistics();
   }
 }
