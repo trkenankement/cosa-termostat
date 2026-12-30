@@ -6,7 +6,8 @@ import unittest
 
 from custom_components.cosa_termostat import demo, gas, home_report as hr
 from custom_components.cosa_termostat.protocol_core import protocol as p
-from custom_components.cosa_termostat.statistics import MAX_GAP, OUTDOOR, SIZE, LocalStatistics
+from custom_components.cosa_termostat.statistics import OUTDOOR, SIZE, LocalStatistics
+from custom_components.cosa_termostat.thermal import BRIDGED
 
 UTC = timezone.utc
 START = datetime(2026, 11, 1, tzinfo=UTC)
@@ -261,7 +262,7 @@ class WarmingTests(unittest.TestCase):
             for minute in range(121):
                 room = round(17 + 5 * minute / 120, 1)
                 late = minute >= 100  # less than 1 C is left: no new timing starts
-                at += 60 + (MAX_GAP if broken == 'gap' and minute == 100 else 0)
+                at += 60 + (BRIDGED if broken == 'gap' and minute == 100 else 0)
                 mode = 'ventilation' if broken == 'ventilation' and minute == 100 else 'schedule'
                 target = 21.9 if broken == 'target' and late else 22.0
                 stats.observe(at, (room, target, True, mode, 'home', broken == 'window' and minute == 100), 5.0)

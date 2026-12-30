@@ -462,10 +462,10 @@ def test_selected_report_changes_and_forecast_does_not(open_panel):
                 'cooling': {'available': True, 'per_hour': 0.52, 'outdoor': 5, 'hours': 40},
                 'warming': {'available': False},
                 'loss': {'available': False},
-                'thermal': {'runs': [], 'complete': 0, 'short': 0, 'accuracy': {'count': 0}},
+                'thermal': {'runs': [], 'complete': 0, 'short': 0},
             }
         },
-        thermal={'accuracy': {'count': 12, 'mae': 300}, 'runs': []},
+        accuracy={'count': 12, 'mae': 300},
     )
     card = expand(page, '#home-report')
     behavior = expand(page, '#heating-behavior')
@@ -476,7 +476,7 @@ def test_selected_report_changes_and_forecast_does_not(open_panel):
     page.locator('#stats-30').click()
     expect(card.locator('#report-holding')).to_contain_text('0.52')
     expect(card.locator('#report-warming')).to_contain_text('Insufficient data')
-    expect(behavior).to_contain_text('Insufficient data')
+    expect(behavior).to_contain_text('5.0 min')  # of 90 days, whatever period is shown
     assert projection.inner_text() == before
     assert page.evaluate("sent('home_report').at(-1).start") == '2026-12-01'
     assert page.evaluate("sent('home_report').at(-1).end") == '2026-12-25'
@@ -582,6 +582,23 @@ def test_incomplete_cycles_are_listed_with_the_reason_but_not_averaged(open_pane
         'Kısa çevrimYok5 dakikadan kısa · 1 tam çevrim içinde'
     )
     assert page.evaluate('document.scrollingElement.scrollWidth') <= page.viewport_size['width']
+
+
+def test_the_program_tells_when_the_home_will_be_warm(open_panel):
+    rise = 1798203600  # 25 December, 16:00 in Istanbul
+    report = {**REPORT, 'forecast': {'start': rise, 'warm': rise + 7140, 'room': 21, 'target': 22, 'near': 5700}}
+    page = open_panel(panel_page.PHONE, panel_page.FULL + ANSWER % json.dumps(report), now='2026-12-25T09:00:00Z')
+    panel_page.tab(page, 'program')
+    line = page.locator('#warm-forecast')
+    expect(line).to_have_text(
+        '16:00 başlangıcında oda 18:00 civarında 22,0 °C olur. O saatte sıcak olması için başlangıcı 14:00 civarına alın.'
+    )
+    page.evaluate("ui().draft.selectDays([0]);ui().draft.paint('away')")
+    expect(line).to_have_count(0)  # it is about the saved program
+    page.evaluate('ui().draft.reset();ui().render()')
+    expect(line).to_have_count(1)
+    page.evaluate('report=>{ui().report.answer={...ui().report.answer,forecast:null};ui().render()}')
+    expect(line).to_have_count(0)
 
 
 def test_out_of_range_cycles_are_not_counted(open_panel):

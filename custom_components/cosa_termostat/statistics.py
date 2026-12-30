@@ -8,7 +8,7 @@ import math
 from typing import Any, TypeGuard
 from zoneinfo import ZoneInfo
 
-from .thermal import Thermal
+from .thermal import BRIDGED, Thermal
 
 TOLERANCES = (0.3, 0.5, 0.7, 1.0)
 BASE = 9
@@ -87,6 +87,22 @@ def _valid_warmup(row, now):
     )
 
 
+def _valid_warming(row, now):
+    """A warm-up that a restart interrupted."""
+    return (
+        isinstance(row, dict)
+        and numeric(row.get('start'), 0, now)
+        and numeric(row.get('seen'), row['start'], now)
+        and type(row.get('waiting')) is bool
+        and numeric(row.get('room'), -30, 60)
+        and numeric(row.get('target'), 5, 32)
+        and (row.get('outdoor') is None or numeric(row['outdoor'], -50, 45))
+        and isinstance(row.get('mode'), (list, tuple))
+        and len(row['mode']) == 2
+        and ('estimate' not in row or numeric(row['estimate'], 0, WARM_LONGEST))
+    )
+
+
 def _add_comfort(row, error, seconds):
     """Time within, below and above each tolerance around the target."""
     row[2] += seconds
@@ -132,6 +148,9 @@ class LocalStatistics:
         kept = stored.get('warmups') if isinstance(stored, dict) else None
         if isinstance(kept, list):
             self.warmups = [list(row) for row in kept[-WARMUPS:] if _valid_warmup(row, now)]
+        going_on = stored.get('warming') if isinstance(stored, dict) else None
+        if isinstance(going_on, dict) and _valid_warming(going_on, now):
+            self.warming = {**going_on, 'mode': tuple(going_on['mode'])}
         version = stored.get('version') if isinstance(stored, dict) else None
         if version == 2 and type(stored.get('heating')) is bool and numeric(stored.get('run'), 0, 1e9):
             self.heating, self.run = stored['heating'], stored['run']
@@ -180,6 +199,7 @@ class LocalStatistics:
             'run': round(self.run, 2),
             'since': since,
             'hours': {str(k): [round(x, 2) for x in v] for k, v in self.hours.items() if k >= since},
+            'warming': self.warming,
             'warmups': [[None if x is None else round(x, 1) for x in row] for row in self.warmups],
         }
 
@@ -218,7 +238,7 @@ class LocalStatistics:
         outdoor = outdoor if numeric(outdoor, -50, 45) else None
         sample = sample if _valid(sample) else None
         self.thermal.observe(now, sample, reading_age)
-        self._time_warming(now, sample if not self.thermal.paused else None, outdoor, reading_age, scheduled)
+        self._time_warming(now, sample, outdoor, reading_age, scheduled)
         if sample is None:
             self.last = self.cycle_start = None
             return
@@ -245,14 +265,20 @@ class LocalStatistics:
     def _time_warming(self, now, sample, outdoor, age, scheduled):
         """Learn from measured recoveries. A scheduler tick is not a radio report."""
         row, self.warming = self.warming, None
-        usable = sample and not sample[5] and sample[3] in ('manual', 'schedule')
+        if row and sample is None and not self.thermal.paused and 0 <= now - row['seen'] <= BRIDGED:
+            self.warming = row  # a short gap, such as a restart: the start is known and the end is still to be seen
+            return
+        usable = sample and not self.thermal.paused and not sample[5] and sample[3] in ('manual', 'schedule')
         if sample and (not sample[2] or sample[1] != self.timed_out_target):
             self.timed_out_target = None
         if row:
-            elapsed = now - row['start']
+            elapsed, unseen = now - row['start'], now - row['seen']
+            # Demand that began, or a room that became warm, inside a gap has no known time.
+            inside = unseen > MAX_GAP and (row['waiting'] or sample and sample[0] >= row['target'] - WARM_AT - 1e-6)
             if (
                 not usable
-                or not 0 <= now - row['seen'] <= MAX_GAP
+                or not 0 <= unseen <= BRIDGED
+                or inside
                 or sample[1] != row['target']
                 or sample[3:5] != row['mode']
                 or not numeric(age, 0, 1800)
@@ -263,7 +289,7 @@ class LocalStatistics:
                 self.timed_out_target = row['target']
                 self.thermal.finish(row, 'timeout')
                 return
-            if row.get('waiting'):
+            if row['waiting']:
                 if elapsed > 300 or not sample[2] and sample[0] >= row['target'] - WARM_AT:
                     self.thermal.finish(row, 'interrupted')
                     return

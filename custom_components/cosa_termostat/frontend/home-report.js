@@ -67,6 +67,7 @@ export class HomeReport {
     this.#readAt = isPassing(answer?.failure) ? 0 : Date.now();
     this.#answerFor = key;
     this.answer = answer ?? { available: false };
-    panel.drawStatistics();
+    if (panel.tab === 'program') panel.render(); // it tells when the home will be warm
+    else panel.drawStatistics();
   }
 }

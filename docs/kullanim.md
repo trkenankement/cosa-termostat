@@ -91,6 +91,10 @@ Program, haftanın her gününü 15 dakikalık adımlarla dört profile böler. 
 
 Çizelgede fareyle saatleri sürükleyip seçin, sonra profili seçin. **Hafta içini seç** ve **Hafta sonunu seç** düğmeleri günleri topluca seçer. Telefondaki günlük liste burada da vardır.
 
+### Oda ne zaman ısınır?
+
+Haftalık programın altında, sıradaki sıcaklık artışından sonra odanın hedefe yaklaşık ne zaman ulaşacağı ve o saatte sıcak olması için ne zaman başlamak gerektiği yazar. Son 90 günde ölçülmüş en az üç ısınma gerekir. Yalnız bilgidir, programı değiştirmez; kaydedilmemiş taslak varken görünmez.
+
 ### Kaydetmek
 
 - Yaptığınız değişiklikler önce **taslaktır**. **Kaydet**'e basana kadar termostata hiçbir şey gitmez.

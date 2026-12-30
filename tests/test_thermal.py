@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from custom_components.cosa_termostat.statistics import LocalStatistics
@@ -159,7 +161,7 @@ def test_interrupted_and_timed_out_predictions_are_not_successes():
         else:
             s.thermal.pause(reason == 'pause')
             s.observe(
-                5060 + (100 if reason == 'gap' else 60),
+                5060 + (1000 if reason == 'gap' else 60),
                 reading(True, 21, 23 if reason == 'target' else 22, reason == 'window'),
                 reading_age=1900 if reason == 'stale' else 0,
             )
@@ -228,8 +230,36 @@ def test_selected_thermal_uses_complete_events_and_enough_observations():
     selected = t.report(10000, since=1000)
     assert selected['complete'] == 2 and selected['short'] == 1
     assert len(selected['runs']) == 3  # incomplete cycles remain marked clean=False
-    assert selected['accuracy']['count'] == 10 and selected['accuracy']['mae'] == 60
-    assert selected['accuracy']['interrupted'] == 0  # completion timestamp unknown
-    too_few = t.report(4000, since=1000)['accuracy']
-    assert too_few['count'] < 10 and too_few['mae'] is None
-    assert t.report(20000)['accuracy']['count'] == 12
+    assert t.accuracy(20000)['count'] == 12 and t.accuracy(20000)['mae'] == 60
+
+
+@pytest.mark.parametrize(
+    'gap, room_after, learned',
+    [
+        (13, 21, [100, 1800]),  # the restart of 29 December 2026 lost a measurement of 113 minutes
+        (900, 21, [100, 1800]),
+        (901, 21, None),
+        (300, 21.8, None),  # it became warm inside the gap: nobody knows when
+    ],
+)
+def test_a_restart_does_not_lose_the_warm_up_that_goes_on(gap, room_after, learned):
+    s = LocalStatistics(now=100)
+    for t in range(100, 701, 60):
+        s.observe(t, reading(True, 20.5))
+    s.observe(701, None)
+    s = LocalStatistics(json.loads(json.dumps(s.data())), now=700 + gap)
+    for t in [*range(700 + gap, 1900, 60), 1900]:
+        s.observe(t, reading(True, 21.8 if t == 1900 else room_after))
+    measured = [row[:2] for row in s.warmups if row[0] == 100]
+    assert measured == ([learned] if learned else [])
+
+
+def test_a_damaged_warm_up_is_not_restored():
+    s = LocalStatistics(now=100)
+    s.observe(100, reading(True, 20.5))
+    good = json.loads(json.dumps(s.data()))
+    assert LocalStatistics(good, now=110).warming == s.warming
+    for change in ({'seen': 99}, {'start': 'x'}, {'mode': 'x'}, {'target': None}, {'waiting': 1}, {'estimate': -1}):
+        damaged = {**good, 'warming': {**good['warming'], **change}}
+        assert LocalStatistics(damaged, now=110).warming is None
+    assert LocalStatistics({**good, 'warming': [1]}, now=110).warming is None

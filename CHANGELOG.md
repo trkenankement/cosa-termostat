@@ -1,5 +1,12 @@
 # Sürüm notları
 
+## Yayımlanmamış
+
+- Program sayfası, sıradaki sıcaklık artışından sonra odanın ne zaman ısınacağını ve o saatte sıcak olması için ne zaman başlamak gerektiğini yazar. Yalnız bilgidir, programı değiştirmez.
+- "Akıllı ısıtma doğruluğu" her zaman son 90 güne bakar; gün ve hafta görünümünde hiç dolamıyordu.
+- Home Assistant'ı yeniden başlatmak süren ısınma ölçümünü artık silmez.
+- Panelde gösterilmeyen 87 metin silindi.
+
 ## 2026.8
 
 - Isıtma çevrimi listesi artık kaydı eksik çevrimleri gizlemez, nedenini yanına yazar. Kısa bir kopma ya da yeniden başlatma (15 dakikaya kadar) çevrimi eksik saymaz.
