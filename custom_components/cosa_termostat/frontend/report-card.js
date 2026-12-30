@@ -78,7 +78,7 @@ export function selectedRuns(panel) {
   const {start,end}=panel.stats.range;
   const zone=panel.format.zone;
   const local=stamp=>dayIn(zone,new Date(stamp*1000));
-  return (panel.report.selected?.thermal?.runs??panel.report.answer?.thermal?.runs??[]).filter(run=>run.clean&&Number.isFinite(run.start)&&Number.isFinite(run.end)&&run.end>run.start&&local(run.start)>=start&&local(run.end)<=end).sort((a,b)=>b.end-a.end);
+  return (panel.report.selected?.thermal?.runs??panel.report.answer?.thermal?.runs??[]).filter(run=>Number.isFinite(run.start)&&Number.isFinite(run.end)&&run.end>run.start&&local(run.start)>=start&&local(run.end)<=end).sort((a,b)=>b.end-a.end);
 }
 
 export function gasCard(panel) {
@@ -211,14 +211,17 @@ export function cycleHistoryCard(panel) {
   const change = value => Number.isFinite(value) ? (value >= 0.05 ? '+' : value <= -0.05 ? '−' : '') + format.celsius(Math.abs(value)) : '—';
   const rise = run => known(run.initial, run.initial_age) && known(run.final, run.final_age) ? run.final - run.initial : null;
   const empty = answer == null ? report.readingRuns : !answer.available ? report.unavailableRuns : report.selectedRunsMissing;
-  const complete = selectedRuns(panel).slice(0,5);
-  const rises = complete.map(rise).filter(Number.isFinite);
-  const longest = Math.max(1, ...complete.map(elapsed));
+  const shown = selectedRuns(panel).slice(0,5);
+  // The duration of a run that was cut by a new target is known; one with a gap is not sure.
+  const measured = shown.filter(run => run.clean || run.reason === 'changed');
+  const rises = measured.map(rise).filter(Number.isFinite);
+  const longest = Math.max(1, ...shown.map(elapsed));
   const average = values => values.reduce((sum, value) => sum + value, 0) / values.length;
   const stat = (name, value) => h('div.runSummaryMetric', null, h('span.small', null, name), h('b', null, value));
   const metric = (cls, title, value) => h('div.' + cls, null, h('span.small.runLabel', null, title), h('b', null, value));
   const recent = run => h('li.runItem', null,
-    metric('runWhen', report.runWhen, interval(run)),
+    h('div.runWhen', null, h('span.small.runLabel', null, report.runWhen), h('b', null, interval(run)),
+      !run.clean && h('span.small.runNote', null, report.runReasons[run.reason] ?? report.runReasons.unknown)),
     h('div.runDuration', null, h('span.small.runLabel', null, report.runDuration), h('b', null, duration(elapsed(run))),
       h('div.durationTrack', { role:'img', 'aria-label': report.runScale(duration(longest)) + ': ' + duration(elapsed(run)) },
         h('span', { style:'width:' + 100 * elapsed(run) / longest + '%' }))),
@@ -226,13 +229,14 @@ export function cycleHistoryCard(panel) {
     metric('runDelta', report.runDelta, change(rise(run))));
   return h('section.surface.folded', { id: 'demand-runs' },
     foldable(panel, 'selectedRuns', report.selectedCyclesHeading,
-    h('div.runHeading', null, h('h2', null, report.selectedRecentRuns), complete.length && h('span.small', null, report.runScale(duration(longest)))),
-    complete.length ? [
+    h('div.runHeading', null, h('h2', null, report.selectedRecentRuns), shown.length && h('span.small', null, report.runScale(duration(longest)))),
+    shown.length ? [
       h('div.runSummary', null,
-        stat(report.averageRun, duration(average(complete.map(elapsed)))),
+        stat(report.averageRun, measured.length ? duration(average(measured.map(elapsed))) : '—'),
         stat(report.averageRise, rises.length ? change(average(rises)) : '—')),
       h('div.runHeader', { 'aria-hidden': 'true' },
         [report.runWhen, report.runDuration, report.runRoom, report.runDelta].map(label => h('span.small', null, label))),
-      h('ol.recentRuns', null, complete.map(recent)),
+      h('ol.recentRuns', null, shown.map(recent)),
+      measured.length < shown.length && h('p.small', null, report.runsLeftOut),
     ] : h('p.small', null, empty)));
 }

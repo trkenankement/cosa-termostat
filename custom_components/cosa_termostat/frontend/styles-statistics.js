@@ -74,7 +74,7 @@ export const STATISTICS = `
 .runHeading h2 { margin:0; }
 .durationTrack { height:6px; border-radius:6px; overflow:hidden; background:color-mix(in srgb,var(--heat) 13%,var(--card)); }
 .durationTrack span { display:block; height:100%; border-radius:inherit; background:var(--heat); }
-.runLabel { color:var(--muted); }
+.runLabel,.runNote { color:var(--muted); }
 @container page (max-width:739px) {
   .runItem { padding-block:var(--space-2); row-gap:var(--space-1); }
   .runWhen .runLabel,.runDuration .runLabel { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; white-space:nowrap; }
