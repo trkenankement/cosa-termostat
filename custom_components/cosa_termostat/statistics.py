@@ -490,6 +490,9 @@ class LocalStatistics:
         offset = BASE + TOLERANCES.index(tolerance) * 3
         # A heating thermostat cannot cool: a home that is warm by itself is not a loss of comfort.
         above = sum(_time_above(r, offset) for _, r in hours)
+        # The same for the mean difference: without the time above the tolerance and its degree-seconds.
+        controlled = eligible - above
+        difference = max(0.0, error - total[offset + 2] - tolerance * above)
         one_day = days in (1, 'yesterday') or (days == 'custom' and start == end)
         length = 7 if days in (365, 'year', 'last_year', 'calendar_year') else 10
 
@@ -529,7 +532,8 @@ class LocalStatistics:
             'comfort': min(1.0, (total[offset] + above) / eligible) if eligible else None,
             'above': min(1.0, above / eligible) if eligible else None,
             'eligible': round(eligible),
-            'mae': error / eligible if eligible else None,
+            'deviation': difference / controlled if controlled >= 60 else None,
+            'controlled': round(controlled),
             'cold': total[offset + 1] / 3600 if eligible else None,
             'hot': total[offset + 2] / 3600 if eligible else None,
             'starts': int(starts) if valid else None,

@@ -1,5 +1,11 @@
 # Sürüm notları
 
+## Yayımlanmamış
+
+- Isıtma çevrimi listesi artık kaydı eksik çevrimleri gizlemez, nedenini yanına yazar. Kısa bir kopma ya da yeniden başlatma (15 dakikaya kadar) çevrimi eksik saymaz.
+- "Hedefe yakınlık" odanın kendiliğinden sıcak kaldığı süreyi saymaz; gece hedef düşünce termostat hatalıymış gibi görünüyordu.
+- "Çevrim istikrarı 0 / 1" yerine "Kısa çevrim: Yok" yazar.
+
 ## 2026.7
 
 - Tasarruf tahminindeki kayıt süresi yukarı yuvarlanmaz; üç gün dolmadan "72 sa" yazabiliyordu.

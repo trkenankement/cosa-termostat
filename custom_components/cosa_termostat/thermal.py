@@ -2,6 +2,10 @@
 
 from dataclasses import dataclass, asdict, fields
 
+MAX_GAP = 90  # s between two readings that follow each other
+BRIDGED = 900  # s without readings that a run survives when it heats before and after, such as a restart
+REASONS = (None, 'start', 'gap', 'changed')
+
 
 def valid(x, lo, hi):
     return type(x) in (int, float) and lo <= x <= hi
@@ -18,6 +22,13 @@ class Run:
     readings: int = 0
     initial_age: float | None = None
     final_age: float | None = None
+    seen: float | None = None  # last reading that still asked for heat
+    reason: str | None = None  # why it is not clean; None in older records
+
+    def spoil(self, reason):
+        """The first reason counts."""
+        if self.clean:
+            self.clean, self.reason = False, reason
 
     def valid(self, now):
         return (
@@ -27,6 +38,8 @@ class Run:
             and type(self.clean) is bool
             and type(self.readings) is int
             and self.readings >= 0
+            and self.reason in REASONS
+            and (self.seen is None or valid(self.seen, self.start, now))
             and all(age is None or valid(age, 0, 21600) for age in (self.initial_age, self.final_age))
             and (
                 (self.end is None and self.final is None)
@@ -143,11 +156,8 @@ class Thermal:
         }
 
     def observe(self, now, sample, age=0):
-        continuous = self.last is not None and 0 < now - self.last <= 90
-        if not continuous or not sample:
+        if not sample or self.last is None or not 0 < now - self.last <= MAX_GAP:
             self.previous = None
-            if self.live:
-                self.live.clean = False
         self.last = now
         if not sample:
             return
@@ -157,14 +167,21 @@ class Thermal:
                 self.excluded = {h for h in self.excluded if h >= hour - 91 * 86400}
                 self.excluded.add(hour)
         room, target, heat, mode, _, window = sample
-        clean = not window and mode in ('manual', 'schedule')
+        normal = not window and mode in ('manual', 'schedule')
         age = age if valid(age, 0, 21600) else None
         stamp = now - age if age is not None else None
         if heat and self.live is None:
-            self.live = Run(now, room, target, clean=clean and self.previous is False, initial_age=age)
+            self.live = Run(now, room, target, initial_age=age, seen=now)
+            if self.previous is not False:
+                self.live.spoil('start')
             self.last_report = None
         if self.live:
-            self.live.clean &= clean and self.live.target == target
+            unseen = None if self.live.seen is None else now - self.live.seen
+            lost = unseen is None or not 0 <= unseen <= (BRIDGED if heat else MAX_GAP)
+            if lost:
+                self.live.spoil('gap')
+            if not normal or self.live.target != target:
+                self.live.spoil('changed')
             if (
                 stamp is not None
                 and stamp >= self.live.start - 0.5
@@ -172,9 +189,13 @@ class Thermal:
             ):
                 self.live.readings += 1
                 self.last_report = stamp
-            if not heat:
+            if heat:
+                self.live.seen = now
+            else:
                 run, self.live = self.live, None
-                if now > run.start:
-                    run.end, run.final, run.final_age = now, room, age
+                # It ended somewhere in the gap: only the part that was seen is sure.
+                end = min(now, run.seen) if lost and run.seen is not None else now
+                if end > run.start:
+                    run.end, run.final, run.final_age = end, room, None if lost else age
                     self.runs = (self.runs + [run])[-50:]
         self.previous = heat
