@@ -109,7 +109,7 @@ def test_a_year_is_shown_by_month(open_panel):
 def test_the_daily_mean_stands_first_and_the_sum_below(open_panel):
     page = statistics(open_panel, THREE_DAYS)
     expect(page.locator('.statHero .demandAverage b')).to_have_text('5 sa 0 dk')
-    expect(page.locator('.statSummaryTile').first).to_contain_text('Toplam ısı talebi süresi')
+    expect(page.locator('.statSummaryTile').first).to_contain_text('Isıtma süresi')
     expect(page.locator('.statHero h2')).to_have_text('Isıtma ve sıcaklık')
     expect(page.locator('.demandAverage')).to_contain_text('Günlük ortalama')
     expect(page.locator('.statSummaryTile').first).to_contain_text('15 sa 0 dk')
@@ -490,12 +490,12 @@ def test_design_a_numeric_savings_and_temperature_gap(open_panel):
     expect(page.locator('.combinedHistory line.roomTrace.pointMarker')).to_have_count(3)
     expect(page.locator('.combinedHistory line.roomTrace:not(.pointMarker)')).to_have_count(1)
     estimate = page.locator('#stats-efficiency')
-    expect(estimate).to_contain_text('Isıtma performansı ve tasarruf önerileri')
+    expect(estimate).to_contain_text('Tasarruf tahmini')
     expect(estimate).to_contain_text('%8,5')
     expect(estimate).to_contain_text('%4,7')
     expect(estimate).to_contain_text('22,0 °C')
-    expect(estimate).to_contain_text('45,0 °C / 55,0 °C')
-    expect(estimate).to_contain_text('düşük ayarı koruyun')
+    expect(estimate).to_contain_text('Ayarınız 45,0 °C · öneri 55,0 °C')
+    expect(estimate).to_contain_text('ayarınız kalsın')
 
 
 def test_compact_sticky_custom_editor_closes_after_apply(open_panel):

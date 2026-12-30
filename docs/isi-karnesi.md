@@ -42,13 +42,13 @@ Başlangıç ve bitişte en fazla beş dakikalık sıcaklık bilgisi kullanılı
 
 Seçili dönemde başlayıp biten en az üç geçerli ölçümden derece başına dakika hesaplanır. Normalde bu sürelerin ortancası kullanılır. Dış sıcaklık kaydı olan en az sekiz ölçümde hava yeterince değişmişse ve daha sıcak havada süre kısalıyorsa tahmin hava koşullarına uyarlanır. Modelin öğrenme geçmişi seçili istatistik döneminden bağımsız olarak korunur.
 
-## Akıllı ısıtma doğruluğu
+## Isınma tahmininin hatası
 
 Seçili dönemden bağımsız olarak son 90 günde gerçekleşen süresi kayıtlı program artışlarının tahmin hatası kullanılır. Karşılaştırma için eski ve yeni hedeflerin haftalık programdaki geçişle eşleşmesi gerekir. Saat farkı için beş dakika pay bırakılır. Tahmin o ana kadarki ölçümlerle hesaplanır. Talep en geç beş dakika içinde görülmelidir. Süre hedef artışından başlar. En fazla 100 sonuç tutulur. Kesintiler ve zaman aşımları doğruluğa katılmaz. En az 10 tamamlanmış ölçüm yoksa hata hesaplanmaz.
 
 Bu bir zamanlama karşılaştırmasıdır; gaz tasarrufunu ölçmez ve programı değiştirmez.
 
-## Soğuğun bedeli
+## Hava 1 °C soğuyunca ek gaz
 
 ```text
 bedel = (gaz − sıcak su payı) / Σ max(0, Ti − 2,8 − To) × 24          (1 °C ve gün başına)
@@ -60,7 +60,7 @@ Isıtma yapılmayan günlerin (ısı talebi sürenin %1'inden az) ihtiyacı sıf
 
 1. Haziran-Eylül aylarına (güney yarım kürede Aralık-Mart) en az %90 oranında denk gelen, en az 14 günlük dönemlerin günlük tüketim ortancası alınır. Dönemin en az %80’inde termostat kaydı olmalı ve kayıtlarda hiç ısı talebi görülmemelidir.
 2. En az 4 kayıtlı dönem varsa gaz ile soğuk arasındaki doğrunun, soğuk sıfırken gösterdiği değer.
-3. İkisi de yoksa sıcak su payı bilinmez. Soğuğun bedeli ve hava etkisi hesaplanmaz, yalnız toplam günlük tüketim farkı gösterilir.
+3. İkisi de yoksa sıcak su payı bilinmez. Hava 1 °C soğuyunca ek gaz ve hava etkisi hesaplanmaz, yalnız toplam günlük tüketim farkı gösterilir.
 
 ## Bu ay ve önceki 3 ay
 
@@ -75,11 +75,11 @@ Bu karşılaştırma, seçili istatistik döneminden bağımsız olarak güncel 
 
 Enerji panosundaki gaz kaynağı tek kalmalıdır. Fatura ya da sayaç sistemi aynı tüketimi hem kWh hem m³ olarak kaydediyorsa, Cosa gaz ayarlarında isteğe bağlı ikinci istatistiği seçin. Yalnızca aynı gaz tüketimine ait, diğer birimdeki birikimli kaydı kullanın. İki günlük kayıt aynı güne, dönemsel faturalar aynı dönem sınırlarına göre birleştirilir. İki değer mevcutsa gerçek kaydedilmiş değerler gösterilir; biri eksikse yalnızca eksik birim belirtilen katsayıyla hesaplanır. Kapsamlar farklı olduğunda çakışan faturalar iki kez sayılmaz; farklı kayıt sıklıklarında ana kaynak kullanılır. Maliyet Enerji'deki ana kaynaktan bir kez alınır.
 
-## Seçili dönem çevrimleri
+## Isıtma çevrimleri
 
 Isı talebi grafiğinin üstündeki ortalama çevrim süresi seçili döneme aittir. Aynı değer Ayrıntılar bölümünde de yer alır.
 
-**İstatistik → Seçili dönem çevrimleri** bölümünü açtığınızda, tutulan son 50 kayıt arasından seçili aralığın tamamında gerçekleşen son beş çevrim görünür. Turuncu çubuklar süreyi listedeki en uzun çevrime göre karşılaştırır. Eksik çevrimin yanında nedeni yazar: hedef ya da mod değişmiş, kayıt kesilmiş veya başlangıcı görülmemiştir. Öncesinde ve sonrasında ısıtma açıksa 15 dakikaya kadar süren kopma ya da yeniden başlatma çevrimi eksik saymaz. Süresi kesin olmayanlar ortalamaya katılmaz. Beş dakikadan eski uç sıcaklıklar çizgiyle gösterilir. Önceki saatlik verilerden çevrim üretilmez; liste boşsa bu, o dönemde hiç ısı talebi olmadığı anlamına gelmez. Mevcut saklama ve silme ayarları geçerlidir.
+**İstatistik → Isıtma çevrimleri** bölümünü açtığınızda, tutulan son 50 kayıt arasından seçili aralığın tamamında gerçekleşen son beş çevrim görünür. Turuncu çubuklar süreyi listedeki en uzun çevrime göre karşılaştırır. Eksik çevrimin yanında nedeni yazar: hedef ya da mod değişmiş, kayıt kesilmiş veya başlangıcı görülmemiştir. Öncesinde ve sonrasında ısıtma açıksa 15 dakikaya kadar süren kopma ya da yeniden başlatma çevrimi eksik saymaz. Süresi kesin olmayanlar ortalamaya katılmaz. Beş dakikadan eski uç sıcaklıklar çizgiyle gösterilir. Önceki saatlik verilerden çevrim üretilmez; liste boşsa bu, o dönemde hiç ısı talebi olmadığı anlamına gelmez. Mevcut saklama ve silme ayarları geçerlidir.
 
 ## Kısa çevrimler
 

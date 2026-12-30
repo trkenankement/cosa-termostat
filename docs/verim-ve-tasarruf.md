@@ -1,7 +1,7 @@
 # Verim ve tasarruf tahmini
 
 > **Kısaca**
-> - Panelin **İstatistik** sekmesindeki **Isıtma performansı ve tasarruf önerileri** kartı dört tahmin gösterir: petek suyunu öneriye göre ayarlamanın kazancı, odayı 1 °C düşürmenin kazancı, seçili dönemde ölçülen sıcaklıkların sürekli Evde profili referansına göre tahmini kazancı ve aç/kapa kaybı.
+> - Panelin **İstatistik** sekmesindeki **Tasarruf tahmini** kartı dört tahmin gösterir: petek suyunu öneriye göre ayarlamanın kazancı, odayı 1 °C düşürmenin kazancı, seçili dönemde ölçülen sıcaklıkların sürekli Evde profili referansına göre tahmini kazancı ve aç/kapa kaybı.
 > - Hepsi evinizin ölçümlerinden ve bilinen formüllerden hesaplanır; sayaçtan okunmuş gaz değildir.
 > - Tahmin için en az 12 saatlik dış sıcaklık kaydı gerekir. 72 saatten azsa panel sonucu "ön tahmin" olarak işaretler.
 

@@ -372,11 +372,8 @@ function heatingBehavior(panel, answer) {
 }
 
 function details(panel, answer) {
-  const { t: { statistics, common, unit }, format } = panel;
+  const { t: { statistics, common }, format } = panel;
   return h('section.surface.folded', null, foldable(panel, 'statistics', common.details, h('div', null,
-    row('flame', statistics.cycle, format.duration(answer.cycle)),
-    row('info', statistics.below, format.number(answer.cold, unit.degreeHours, 2)),
-    row('info', statistics.above, format.number(answer.hot, unit.degreeHours, 2)),
     row('timer', statistics.recorded, recordedTime(format, answer))),
   ));
 }

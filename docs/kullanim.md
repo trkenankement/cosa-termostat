@@ -125,8 +125,8 @@ Kendi programınızı da **Şu anki programı şablon olarak kaydet** ile saklay
 | --- | --- |
 | **Isıtma süresi** | Termostatın ısı istediği süre. Brülörün yandığı süre ya da gaz tüketimi değildir |
 | **Konfor** | Odanın yeterince sıcak olduğu süre: hedefte, üstünde ya da en çok seçtiğiniz fark kadar altında. Dışarıda profili ve havalandırma sayılmaz |
-| **Isıtma performansı ve tasarruf önerileri** | Kombinin tahmini verimi, odayı 1 °C düşürmenin ve programın kazancı. [Hesaptır](verim-ve-tasarruf.md), sayaç ölçümü değildir |
-| **Ayrıntılar** | Sapma, çevrim süresi, kayıtlı süre |
+| **Tasarruf tahmini** | Kombinin tahmini verimi, odayı 1 °C düşürmenin ve programın kazancı. [Hesaptır](verim-ve-tasarruf.md), sayaç ölçümü değildir |
+| **Ayrıntılar** | Dönemin ne kadarının kayıtlı olduğu |
 
 - **Yıl** görünümünde içinde bulunduğunuz yıl, geçen yılla ay ay karşılaştırılır: günde ortalama ısıtma, dış sıcaklık ve oda. Süren ay, geçen yılın aynı gününe kadar olan kısmıyla karşılaştırılır.
 - **Özel** bölümünde başlangıç ve bitiş seçilir; bir seferde en çok 3 yıl gösterilir. Daha eski kayıtlar silinmez, başka bir aralıkla açılır.
@@ -170,9 +170,9 @@ Aynı sekmenin altındaki iki bölüm yalnız bilgi verir, termostata komut gön
 | --- | --- | --- |
 | **Isıyı tutma** | Isıtma kapalıyken odanın saatte kaç derece soğuduğu. Küçük olması iyidir | 12 saat ısıtmasız kayıt |
 | **Isınma hızı** | 1 °C ısınmanın kaç dakika sürdüğü ve evin kaçta ısınacağı | 3 ısınma |
-| **Ön ısıtma sürelerini karşılaştır** | Sabit bir saat ile öğrenilen sürenin zamanlama hatası | Haftalık program ve karar için 10 tamamlanmış karşılaştırma |
-| **Son 50 ısı talebi çevrimi** | Bildirimler, süre ve kısa çevrimlerin payı | İstatistik kaydı |
-| **Soğuğun bedeli** | Dışarısı 1 °C soğudukça giden ek gaz | Gaz kaynağı ve dış sıcaklık kaydı |
+| **Isınma tahmininin hatası** | Tahmin edilen ısınma süresinin gerçekten ortalama ne kadar saptığı | Haftalık program ve son 90 günde 10 tahmin |
+| **Isıtma çevrimleri** | Seçili dönemin son beş çevrimi: süresi, oda sıcaklığı ve eksikse nedeni | İstatistik kaydı |
+| **Hava 1 °C soğuyunca ek gaz** | Dışarısı 1 °C soğudukça giden ek gaz | Gaz kaynağı ve dış sıcaklık kaydı |
 | **Gaz ve faturalar** | Son dönemin öncekiyle farkı. **Havanın etkisi** soğuktan ya da ılıktan gelen kısımdır; **Kalan fark** oda sıcaklığı, program, misafir gibi geri kalan her şeydir | Gaz kaynağı |
 
 Faturalarınız ya da sayacınız Home Assistant'ın **Enerji** sayfasındaysa buraya kendiliğinden gelir. m³ de kWh de olur. Yeterli gaz ve sıcaklık geçmişinde ay sonu gaz ve maliyet tahmini görünür; kaydedilen ve modellenen tüketim ayrıdır. Ayrıntısı: [ısı karnesi](isi-karnesi.md).

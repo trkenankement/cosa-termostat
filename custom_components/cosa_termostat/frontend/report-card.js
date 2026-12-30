@@ -223,13 +223,13 @@ export function cycleHistoryCard(panel) {
     h('div.runWhen', null, h('span.small.runLabel', null, report.runWhen), h('b', null, interval(run)),
       !run.clean && h('span.small.runNote', null, report.runReasons[run.reason] ?? report.runReasons.unknown)),
     h('div.runDuration', null, h('span.small.runLabel', null, report.runDuration), h('b', null, duration(elapsed(run))),
-      h('div.durationTrack', { role:'img', 'aria-label': report.runScale(duration(longest)) + ': ' + duration(elapsed(run)) },
+      h('div.durationTrack', { role:'img', 'aria-label': report.runDuration + ': ' + duration(elapsed(run)) },
         h('span', { style:'width:' + 100 * elapsed(run) / longest + '%' }))),
     metric('runRoom', report.runRoom, [temperature(run.initial, run.initial_age), ' → ', temperature(run.final, run.final_age)]),
     metric('runDelta', report.runDelta, change(rise(run))));
   return h('section.surface.folded', { id: 'demand-runs' },
     foldable(panel, 'selectedRuns', report.selectedCyclesHeading,
-    h('div.runHeading', null, h('h2', null, report.selectedRecentRuns), shown.length && h('span.small', null, report.runScale(duration(longest)))),
+    h('h2', null, report.selectedRecentRuns),
     shown.length ? [
       h('div.runSummary', null,
         stat(report.averageRun, measured.length ? duration(average(measured.map(elapsed))) : '—'),

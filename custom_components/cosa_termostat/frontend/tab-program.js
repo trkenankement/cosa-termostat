@@ -29,15 +29,9 @@ export function programTab(panel) {
       weekCard(panel, editable),
       isProgram(view.rows) && dayEditor(panel, editable),
       templates(panel, { editable, folded: writable })),
-    h('p.small.programMeta', null, `${t.program.lastRead}: ${panel.readTime()} · ${t.program.mode}: ${modeName(panel)}`),
+    isRunByHomeAssistant(view) && h('p.small.programMeta', null, t.program.runByHomeAssistant),
     saveBar(panel, editable),
   ];
-}
-
-function modeName({ view, t }) {
-  if (view.control?.off) return t.general.off;
-  const name = t.mode[view.mode] ?? t.mode.unknown;
-  return isRunByHomeAssistant(view) ? `${name} · ${t.program.runByHomeAssistant}` : name;
 }
 
 /** One message at a time, the one to act on first. An unconfirmed setting is explained above all tabs. */

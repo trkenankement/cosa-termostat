@@ -70,8 +70,6 @@ export const STATISTICS = `
 .runWhen b,.runDuration b { font-weight:600; }
 .runDuration,.runDelta { text-align:end; }
 .runDuration b { font-size:var(--font-title); }
-.runHeading { display:flex; align-items:baseline; flex-wrap:wrap; gap:var(--space-2); justify-content:space-between; }
-.runHeading h2 { margin:0; }
 .durationTrack { height:6px; border-radius:6px; overflow:hidden; background:color-mix(in srgb,var(--heat) 13%,var(--card)); }
 .durationTrack span { display:block; height:100%; border-radius:inherit; background:var(--heat); }
 .runLabel,.runNote { color:var(--muted); }

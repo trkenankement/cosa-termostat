@@ -655,7 +655,5 @@ def test_prior_year_benchmark_is_not_a_weather_forecast(open_panel):
     )
     projection = page.locator('#gas-projection')
     expect(projection).to_contain_text('Ge\u00e7en y\u0131l ayn\u0131 ay (kay\u0131tl\u0131)')
-    expect(projection).to_contain_text(
-        'hava ko\u015fullar\u0131na g\u00f6re d\u00fczeltilmi\u015f tahmin de\u011fildir', ignore_case=True
-    )
+    expect(projection).to_contain_text('Hava farkı hesaba katılmadı.')
     expect(projection.locator('#gas-projection-value')).to_have_count(0)

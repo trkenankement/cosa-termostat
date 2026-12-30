@@ -41,7 +41,6 @@ class CosaTermostatPanel extends HTMLElement {
   #polling = null;
   #missedPolls = 0;
   #started = false;
-  #readAt = null;
 
   // What is shown
   entries = [];
@@ -359,7 +358,6 @@ class CosaTermostatPanel extends HTMLElement {
     if (view?.available) {
       this.view = view;
       this.draft.follow(view);
-      this.#readAt = new Date();
       if (this.message !== 'empty') this.message = null;
     } else if (this.resync.isRunning && this.view?.available) {
       // While the thermostat reconnects on request, the last cards stay (locked) and the notice explains it.
@@ -445,10 +443,6 @@ class CosaTermostatPanel extends HTMLElement {
   #pollSoon() {
     clearTimeout(this.#soonTimer);
     if (this.isPending() || isStarting(this.#entryState)) this.#soonTimer = setTimeout(() => void this.poll(), POLL_SOON);
-  }
-
-  readTime() {
-    return this.#readAt ? this.format.time(this.#readAt) : '—';
   }
 
   // ---- drawing
