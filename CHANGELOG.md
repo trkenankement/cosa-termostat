@@ -9,6 +9,7 @@
 - Yarıda kalan bir adres değişikliğinden sonra bağlantı sertifikası kendiliğinden yenilenir.
 - Bağlantının kesik olduğu süre artık "cihaz saati eksik" uyarısına sayılmaz.
 - Havalandırma bitince cihazın kendi seçtiği profile dönmesi ve USB ile beslenen termostat tanınır.
+- Petek suyu ayarlarında ileri bölüme yanlış bir sayı yazılınca uyarı artık Gönder düğmesinin üstünde görünür; önceden ekranın dışında kalıyordu.
 
 ## 2026.4
 

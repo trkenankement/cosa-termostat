@@ -937,6 +937,9 @@ class CosaTermostatOptionsFlow(config_entries.OptionsFlow):
             values = flow_options.flatten(user_input)
             output = values.get(flow_options.OUTPUT)
             errors, limits = flow_options.check(values, self.hass.states.get(output) if output else None, excluded)
+            if 'base' in errors:
+                # Above this long form the message would be scrolled out of sight.
+                errors = {'options_action': errors['base']}
             if not errors:
                 for key in (flow_options.OUTPUT, flow_options.MODULATION):
                     options.pop(key, None)

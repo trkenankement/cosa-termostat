@@ -62,8 +62,8 @@ def flatten(user_input: dict[str, Any]) -> dict[str, Any]:
 
 
 def form(values: dict[str, Any], excluded_outputs: list[str]) -> vol.Schema:
-    """The form filled with ``values``. The advanced part is always folded: were
-    it open, the message above the form would be scrolled out of sight."""
+    """The form filled with ``values``. The advanced part is always folded, which
+    keeps the message about a wrong number in it on the screen."""
     current = {'flow_' + key: value for key, value in flow.settings(values).items()}
 
     def number(field):
@@ -93,8 +93,8 @@ def form(values: dict[str, Any], excluded_outputs: list[str]) -> vol.Schema:
 def check(values: dict[str, Any], output_state, excluded_outputs: list[str]) -> tuple[dict[str, str], dict[str, str]]:
     """(form errors, placeholders) of flat ``values``; the first problem only.
 
-    The frontend shows no errors inside the folded part. They appear above the
-    form instead, and their text names the field.
+    The frontend shows no errors inside the folded part. They are returned as
+    'base' instead, and their text names the field.
 
     ``output_state``: state of the chosen output entity, None when unknown.
     """

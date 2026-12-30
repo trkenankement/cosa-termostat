@@ -344,9 +344,9 @@ async def test_flow_value_out_of_range_names_the_range(hass, ports, field, value
     (values if field in values else values['flow_advanced'])[field] = value
     result = await hass.config_entries.options.async_configure(form['flow_id'], values)
     assert result['type'] is FlowResultType.FORM
-    # The page shows no errors inside the folded part, only above the form: that text names the field.
+    # The page shows no errors inside the folded part. The one next to Submit names the field.
     basic = field in ('flow_min_flow', 'flow_max_flow')
-    assert result['errors'] == ({field: 'out_of_range'} if basic else {'base': f'{field}_range'})
+    assert result['errors'] == ({field: 'out_of_range'} if basic else {'options_action': f'{field}_range'})
     assert (result['description_placeholders']['low'], result['description_placeholders']['high']) == (low, high)
     assert entry.options == {}
 
