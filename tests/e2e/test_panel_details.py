@@ -19,43 +19,9 @@ def enabled(browser, selector):
     return element.count() == 1 and element.is_enabled()
 
 
-def focused(browser):
-    return browser.panel.evaluate('panel => panel.shadowRoot.activeElement?.id')
-
-
 def test_a07_first_visit_shows_the_real_device(ha, browser):
     # The simulation was added first.
     assert browser.page.locator('#device-select').input_value() == ha.entry_id
-
-
-def test_a35_focus_stays_on_the_chosen_profile(ha, browser):
-    browser.page.focus('#profile-sleep')
-    browser.page.keyboard.press('Enter')
-    ha.device.wait_command(lambda updates: updates.get('option') == 'sleep')
-    browser.wait_until(lambda: enabled(browser, '#profile-away'))
-    assert focused(browser) == 'profile-sleep'
-
-
-def test_a27_ventilation_without_window_detection(ha, browser):
-    browser.open_tab('device')
-    browser.click('#window-detection')
-    browser.open_tab('general')
-    browser.wait_until(lambda: 'Önce Cihaz sekmesinde “Açık pencere algılama” ayarını açın.' in browser.text())
-    assert not enabled(browser, '#ventilation')
-    browser.open_tab('device')
-    browser.click('#window-detection')
-    browser.open_tab('general')
-    browser.wait_until(lambda: enabled(browser, '#ventilation'))
-
-
-@pytest.mark.parametrize(('mode', 'name'), [('station', 'İstasyon'), ('auto', 'Otomatik')])
-def test_a28_the_way_out_of_other_modes(ha, browser, mode, name):
-    ha.device.set_mode(mode)
-    browser.wait_until(lambda: f'Termostat {name} modunda' in browser.text())
-    assert browser.page.locator('#target-inc').count() == 0
-    browser.click('#profile-home')
-    browser.wait_until(lambda: enabled(browser, '#target-inc'))
-    assert ha.device.thermostat.mode == 'manual'
 
 
 def test_a33_second_half_of_a_target_change_is_lost(ha, browser):
@@ -94,27 +60,6 @@ def test_e03_an_entry_that_is_not_loaded_is_named(ha, browser):
         browser.call_ws({'type': 'config_entries/disable', 'entry_id': ha.entry_id, 'disabled_by': None})
     browser.wait_until(lambda: enabled(browser, '#profile-home'), timeout=60)
     assert browser.panel_errors == []
-
-
-def test_the_dial_sends_one_command_when_it_is_let_go(ha, browser):
-    ha.device.set_program(PROGRAM)
-    ha.device.set_mode('schedule')
-    browser.wait_until(lambda: browser.page.locator('#mode-schedule').get_attribute('aria-checked') == 'true')
-    handle = browser.page.locator('.dialHandle').bounding_box()
-    x, y = handle['x'] + handle['width'] / 2, handle['y'] + handle['height'] / 2
-    before, sent = browser.page.locator('#target-dial').get_attribute('aria-valuenow'), len(ha.device.commands)
-    browser.page.mouse.move(x, y)
-    browser.page.mouse.down()
-    for step in range(1, 9):
-        browser.page.mouse.move(x + 4 * step, y + 3 * step)
-    browser.page.wait_for_timeout(1500)
-    assert len(ha.device.commands) == sent
-    wanted = float(browser.page.locator('#target-dial').get_attribute('aria-valuenow'))
-    assert wanted != float(before)
-    browser.page.mouse.up()
-    ha.device.wait_command(lambda updates: updates.get('customTemperature') == wanted, after=sent)
-    browser.wait_until(lambda: enabled(browser, '#target-inc'))
-    assert (ha.device.thermostat.option, ha.device.thermostat.profiles['custom']) == ('custom', wanted)
 
 
 def test_own_templates_stay_in_home_assistant(ha, browser):

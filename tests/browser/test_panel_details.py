@@ -449,19 +449,19 @@ READ_FAILURES = [
 
 
 @pytest.mark.parametrize(('answer', 'message'), READ_FAILURES)
-@pytest.mark.parametrize('name', ['general', 'program'])
-def test_e03_a_failed_read_says_why(page, answer, message, name):
+def test_e03_a_failed_read_says_why(page, answer, message):
     log = []
     page.on('console', lambda entry: log.append(entry.text))
-    tab(page, name)
     page.evaluate(f"""() => {{
       const get = fakeHass.callWS;
       fakeHass.callWS = msg => msg.type === 'cosa_termostat/program/get' ? {answer} : get(msg);
     }}""")
     for _ in range(3):  # single missed polls keep the last screen
         poll(page)
-    assert message in page.locator('main').inner_text()
     assert message in page.get_by_role('alert').inner_text()
+    for name in ('general', 'program'):
+        tab(page, name)
+        assert message in page.locator('main').inner_text()
     assert any('COSA Termostat' in line for line in log)
     assert not any(word in line for line in log for word in ('secret-id', 'fixture-entry', 'fixture-user'))
 

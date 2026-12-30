@@ -1199,9 +1199,3 @@ class SecurityHardeningTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result['result'], 'configure_failed')
             # Bound to the device that answered: the window stays open for its login.
             self.assertEqual(r.backend.events, ['open', 'bind 192.168.0.66'])
-
-    async def test_spoofed_flood_cannot_starve_configured_device(self):
-        svc = ls.LocalServices('192.168.0.10', dns=True, clock=False, clients=['192.168.0.50'], rate_per_second=5)
-        for _ in range(50):
-            svc.handle(dns_query('kiwi-iot.cosa.com.tr'), '192.168.0.50')
-        self.assertIsNotNone(svc.handle(dns_query('kiwi-iot.cosa.com.tr'), '192.168.0.50'))

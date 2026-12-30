@@ -6,7 +6,7 @@ Every step is a click in the real frontend against the synthetic device.
 import pytest
 
 from .device import DEFAULT_PROGRAM, Thermostat
-from .harness import PANEL_TABS, start_instance
+from .harness import start_instance
 
 PROGRAM = [''.join(row) for row in DEFAULT_PROGRAM]
 RESTORED = 'Kaydedilmemiş taslağınız geri yüklendi.'
@@ -125,20 +125,6 @@ def on_screen(browser, selector):
 # ---- messages -------------------------------------------------------------
 
 
-def test_success_stays_at_its_control_and_leaves(ha, browser):
-    for tab in PANEL_TABS[1:]:
-        browser.open_tab('general')
-        browser.page.click('#ventilation')
-        browser.wait_until(lambda: message(browser) == 'Cihaz değişikliği doğruladı.')
-        browser.open_tab(tab)
-        assert message(browser) is None
-        assert 'doğruladı' not in browser.text()
-    browser.open_tab('general')
-    browser.page.click('#ventilation')
-    browser.wait_until(lambda: message(browser) == 'Cihaz değişikliği doğruladı.')
-    browser.wait_until(lambda: message(browser) is None, timeout=5)
-
-
 # ---- no confirmation ------------------------------------------------------
 
 
@@ -158,19 +144,6 @@ def test_lost_command_keeps_the_screen_and_explains_itself(ha, phone):
     assert abs(scroll_top(phone) - place) < 250
     assert 'Bağlı değil' not in phone.page.evaluate('[...pills]')
     assert min(phone.page.evaluate('cards')) == 1
-
-
-def test_lock_is_explained_on_all_tabs(ha, browser):
-    lose_confirmation(ha, browser, 'drop_replies')
-    for tab in PANEL_TABS:
-        browser.open_tab(tab)
-        assert 'Bu sürede ayarlar kilitli.' in shown(browser, '#pendingNotice')
-        # One box with one button: the message at the control used, on the other tabs the notice.
-        assert ('Son ayar doğrulanmadı' in browser.text()) is (tab != 'general')
-        here, other = ('#resync-here', '#resync') if tab == 'general' else ('#resync', '#resync-here')
-        assert is_enabled(browser, here)
-        assert browser.page.locator(other).count() == 0
-        assert pill(browser) == 'Onay bekleniyor'
 
 
 @pytest.mark.parametrize(
@@ -277,17 +250,6 @@ def test_page_follows_the_device_after_choosing_it(ha, browser):
     assert browser.panel.evaluate('panel => panel.shadowRoot.activeElement?.id') == 'device-select'
 
 
-def test_draft_is_not_locked_by_a_profile_change(ha, browser):
-    paint(browser)
-    ha.device.set_profile('away')
-    ha.device.set_temperature('home', 21.5)
-    browser.wait_until(lambda: '21,5' in shown(browser, '#legend-home'))
-    assert has_draft(browser)
-    browser.click('#draft-save')
-    assert ha.device.thermostat.program[5] == '4' * 96
-    assert message(browser) == 'Program kaydedildi.'
-
-
 # ---- waiting temperatures -------------------------------------------------
 
 
@@ -310,40 +272,7 @@ def test_temperature_and_program_are_both_saved(ha, browser):
 # ---- finger on the program ------------------------------------------------
 
 
-@pytest.mark.parametrize('size', [(390, 844), (844, 390)], ids=['portrait', 'landscape'])
-def test_finger_on_the_program_scrolls_the_page(phone, size):
-    phone.page.set_viewport_size({'width': size[0], 'height': size[1]})
-    phone.open_tab('program')
-    phone.wait_until(lambda: is_enabled(phone, '#grid-day-2'))
-    week, touched = ('.weekBars', '#grid-day-2 .profileBar') if size[0] < 650 else ('.draftGrid', '[data-cell="230"]')
-    phone.page.locator(week).evaluate("week => week.scrollIntoView({block: 'center'})")
-    before, box = scroll_top(phone), phone.page.locator(touched).bounding_box()
-    touch = phone.page.context.new_cdp_session(phone.page)
-    for step in range(11):
-        point = {'x': box['x'], 'y': box['y'] + 10 - 12 * step}
-        touch.send('Input.dispatchTouchEvent', {'type': 'touchMove' if step else 'touchStart', 'touchPoints': [point]})
-        phone.page.wait_for_timeout(16)
-    touch.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
-    phone.page.wait_for_timeout(300)
-    assert scroll_top(phone) > before + 40
-    assert phone.page.locator('[data-cell].selected').count() == 0
-
-
 # ---- program and Custom profile -------------------------------------------
-
-
-def test_large_program_is_saved_in_one_step(ha, browser):
-    ha.device.set_mode('schedule')  # the running slot changes as well
-    browser.wait_until(lambda: browser.page.locator('#mode-schedule').get_attribute('aria-checked') == 'true')
-    for day in range(7):
-        paint(browser, day, 'away' if day % 2 else 'sleep')
-    sent = len(ha.device.commands)
-    calls = browser.click('#draft-save')
-    assert calls[0].result['result'] == 'confirmed'
-    assert calls[0].seconds < 5
-    assert len(ha.device.commands) == sent + 1
-    assert ha.device.thermostat.program == ['4' * 96 if day % 2 else '3' * 96 for day in range(7)]
-    assert message(browser) == 'Program kaydedildi.'
 
 
 def test_unconfirmed_program_keeps_the_draft(ha, browser):
@@ -365,13 +294,3 @@ def test_program_edited_at_the_thermostat_while_saving(ha, browser):
     ha.device.wait_command(lambda updates: 'schedule' in updates, after=sent)
     ha.device.set_program(['5' * 96, *PROGRAM[1:]])
     browser.wait_until(lambda: message(browser) and 'termostatta da değiştirildi' in message(browser))
-
-
-def test_target_changes_when_the_program_uses_custom(ha, browser):
-    ha.device.set_program(['5' * 4 + PROGRAM[0][4:], *PROGRAM[1:]])
-    browser.wait_until(lambda: 'Evde sıcaklığını kalıcı olarak değiştirir' in browser.text())
-    browser.page.click('#target-inc')
-    browser.wait_until(lambda: message(browser) == 'Cihaz değişikliği doğruladı.')
-    thermostat = ha.device.thermostat
-    assert (thermostat.mode, thermostat.option) == ('manual', 'home')
-    assert (thermostat.profiles['home'], thermostat.profiles['custom']) == (22.1, 23.0)

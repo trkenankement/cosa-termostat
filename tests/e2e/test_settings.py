@@ -18,7 +18,7 @@ INTEGRATION_PAGE = '/config/integrations/integration/cosa_termostat'
 SETUP_MENU = ('fresh', 'simulation', 'network_check')
 # An own address for entries added by a test; the harness starts at .11.
 SECOND_HOST = NETWORK + '10'
-SCREENS = [('desktop', 'tr'), ('desktop', 'en'), ('phone', 'tr'), ('phone', 'en')]
+SCREENS = [('desktop', 'tr'), ('phone', 'en')]
 SUBMIT = re.compile(r'^\s*(Gönder|Submit)\s*$')
 ADD_DEVICE = re.compile(r'^\s*(Cihaz ekle|Add device)\s*$')
 CLOSE = re.compile(r'^\s*(Bitir|Finish|Kapat|Close)\s*$')

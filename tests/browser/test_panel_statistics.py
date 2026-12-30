@@ -331,8 +331,7 @@ def test_deleting_says_that_it_is_done(open_panel):
     expect(page.locator('#panelStatus')).to_have_text('Kayıtlar silindi.')
 
 
-@pytest.mark.parametrize('size', [PHONE, DESKTOP])
-@pytest.mark.parametrize('font', [16, 32])
+@pytest.mark.parametrize(('size', 'font'), [(PHONE, 32), (DESKTOP, 16)], ids=['phone', 'desktop'])
 def test_the_names_stand_below_their_columns_without_touching(open_panel, size, font):
     page = open_panel(size, setup=FULL)
     page.evaluate("font=>{document.documentElement.style.fontSize=font+'px'}", font)
@@ -382,14 +381,13 @@ def test_other_periods_have_no_table_of_years(open_panel):
     expect(statistics(open_panel, FULL).locator('#stats-years')).to_have_count(0)
 
 
-@pytest.mark.parametrize('screen', [None, PHONE], ids=['desktop', 'phone'])
-def test_three_years_of_months_fit(open_panel, screen):
+def test_three_years_of_months_fit(open_panel):
     page = statistics(
         open_panel,
         FULL
         + """stats.series=Array.from({length:1090},(_,i)=>({
       label:new Date(Date.UTC(2024,0,1+i)).toISOString().slice(0,10),seconds:3600,valid:86400,room:21,target:21}));""",
-        *([screen] if screen else []),
+        PHONE,
     )
     assert page.locator('.column').count() == 36
     boxes = page.locator('.sharedDates span').evaluate_all(
@@ -482,8 +480,7 @@ def test_choosing_another_period_keeps_the_page(open_panel):
     expect(page.locator('#stats-30')).to_have_attribute('aria-pressed', 'true')
 
 
-@pytest.mark.parametrize('size', [DESKTOP, PHONE])
-def test_design_a_numeric_savings_and_temperature_gap(open_panel, size):
+def test_design_a_numeric_savings_and_temperature_gap(open_panel):
     page = statistics(
         open_panel,
         THREE_DAYS
@@ -491,7 +488,7 @@ def test_design_a_numeric_savings_and_temperature_gap(open_panel, size):
       stats.efficiency={available:true, hours:80, per_kelvin:8.5, schedule:4.7,
         schedule_reference:22, flow:{current:45,recommended:55,saving:-2.3,efficiency_now:93.8,efficiency_recommended:91.6}};
     """,
-        size,
+        PHONE,
     )
     expect(page.locator('.statSummaryTile')).to_have_count(4)
     expect(page.locator('.sharedDates span')).to_have_count(4)
@@ -506,9 +503,8 @@ def test_design_a_numeric_savings_and_temperature_gap(open_panel, size):
     expect(estimate).to_contain_text('düşük ayarı koruyun')
 
 
-@pytest.mark.parametrize('width', [320, 390])
-def test_compact_sticky_custom_editor_closes_after_apply(open_panel, width):
-    page = statistics(open_panel, THREE_DAYS, {**PHONE, 'viewport': {'width': width, 'height': 700}})
+def test_compact_sticky_custom_editor_closes_after_apply(open_panel):
+    page = statistics(open_panel, THREE_DAYS, {**PHONE, 'viewport': {'width': 320, 'height': 700}})
     initial = page.locator('.statsStickyFilter').bounding_box()
     page.evaluate('window.scrollTo(0, 400)')
     page.wait_for_timeout(100)

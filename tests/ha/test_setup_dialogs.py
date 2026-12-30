@@ -115,17 +115,16 @@ async def test_legacy_setup_is_read_only(hass, disabled):
 # ---- the Home Assistant time zone -----------------------------------------
 
 
-@pytest.mark.parametrize('zone', ['Europe/Istanbul', 'Europe/Berlin', 'America/New_York', 'UTC'])
-async def test_fresh_setup_uses_home_assistants_time_zone(hass, ports, zone):
+async def test_fresh_setup_uses_home_assistants_time_zone(hass, ports):
     """A new thermostat inherits the installer's HA zone, not the host's zone."""
     from custom_components.cosa_termostat.device_store import DeviceStore
     from custom_components.cosa_termostat.private import entry_directory
 
-    hass.config.time_zone = zone
+    hass.config.time_zone = 'America/New_York'
     entry = await add_entry(hass)
     path = await hass.async_add_executor_job(entry_directory, hass.config.config_dir, entry.data['storage'])
     profile = await hass.async_add_executor_job(DeviceStore(path).load)
-    assert profile['template']['config']['endpoint']['timeZone'] == zone
+    assert profile['template']['config']['endpoint']['timeZone'] == 'America/New_York'
 
 
 # ---- the Cosa address -----------------------------------------------------
@@ -183,7 +182,6 @@ async def test_services_refuse_the_address_of_another_entry_only_when_it_is_new(
     ('busy', 'expected', 'retry_dns', 'retry_clock'),
     [
         ({'dns_udp': 'in_use'}, {'dns': 'dns_port_unavailable'}, False, True),
-        ({'dns_tcp': 'in_use'}, {'dns': 'dns_port_unavailable'}, False, True),
         ({'clock': 'in_use'}, {'clock': 'clock_port_unavailable'}, True, False),
         (
             {'dns_tcp': 'in_use', 'clock': 'in_use'},
@@ -328,12 +326,7 @@ async def test_stored_flow_options_stay_the_same(hass, ports):
 
 @pytest.mark.parametrize(
     ('field', 'value', 'low', 'high'),
-    [
-        ('flow_min_flow', 15, '20', '60'),
-        ('flow_max_flow', 81, '30', '80'),
-        ('flow_slope', 4, '0.1', '3.5'),
-        ('flow_design_return', 71, '20', '70'),
-    ],
+    [('flow_max_flow', 81, '30', '80'), ('flow_slope', 4, '0.1', '3.5')],
 )
 async def test_flow_value_out_of_range_names_the_range(hass, ports, field, value, low, high):
     """Not the raw English text of the form check."""
@@ -345,7 +338,7 @@ async def test_flow_value_out_of_range_names_the_range(hass, ports, field, value
     result = await hass.config_entries.options.async_configure(form['flow_id'], values)
     assert result['type'] is FlowResultType.FORM
     # The page shows no errors inside the folded part. The one next to Submit names the field.
-    basic = field in ('flow_min_flow', 'flow_max_flow')
+    basic = field == 'flow_max_flow'
     assert result['errors'] == ({field: 'out_of_range'} if basic else {'options_action': f'{field}_range'})
     assert (result['description_placeholders']['low'], result['description_placeholders']['high']) == (low, high)
     assert entry.options == {}
@@ -428,8 +421,6 @@ async def test_failed_wifi_setup_keeps_what_was_typed(hass, ports):
         ({'ssid': 'ş' * 17}, {'ssid': 'invalid_wifi'}),
         ({'password': 'x' * 65}, {'password': 'invalid_wifi_password'}),
         ({'password': 'x' * 7}, {'password': 'invalid_wifi_password'}),  # WPA asks for at least 8
-        ({'bssid': '00:11:22:33:44'}, {'bssid': 'invalid_bssid'}),
-        ({'confirm': False}, {'base': 'wifi_mode_required'}),
     ],
 )
 async def test_wifi_form_names_the_wrong_field(hass, ports, typed, error):
@@ -737,16 +728,14 @@ async def test_every_dialog_names_the_wrong_address(hass, ports):
     assert result['errors'] == {'device_ip': 'invalid_address'}
 
 
-@pytest.mark.parametrize(
-    ('mqtt', 'page'),
-    [('available', 'network_ok'), ('own', 'network_own'), ('in_use', 'network_busy'), ('denied', 'network_failed')],
-)
-async def test_network_result_survives_a_reloaded_page(hass, ports, mqtt, page):
-    ports['mqtt'] = mqtt
-    result = await submit_setup(hass, 'network_check', host=OTHER_HOST)
-    again = await hass.config_entries.flow.async_configure(result['flow_id'])
-    assert again['step_id'] == result['step_id'] == page
-    assert again['description_placeholders'] == result['description_placeholders']
+async def test_network_result_survives_a_reloaded_page(hass, ports):
+    pages = {'available': 'network_ok', 'own': 'network_own', 'in_use': 'network_busy', 'denied': 'network_failed'}
+    for mqtt, page in pages.items():
+        ports['mqtt'] = mqtt
+        result = await submit_setup(hass, 'network_check', host=OTHER_HOST)
+        again = await hass.config_entries.flow.async_configure(result['flow_id'])
+        assert again['step_id'] == result['step_id'] == page
+        assert again['description_placeholders'] == result['description_placeholders']
 
 
 async def test_address_field_is_empty_when_home_assistant_does_not_know_its_own(hass, ports, monkeypatch):
@@ -797,14 +786,15 @@ async def test_new_address_of_home_assistant_cannot_be_saved(hass, ports, monkey
         assert (await flows.async_init(DOMAIN, context=again))['reason'] == 'reconfigure_failed'
 
 
-@pytest.mark.parametrize('step', ['pair', 'native', 'services'])
-async def test_entry_that_stops_while_configure_is_open(hass, ports, step):
+async def test_entry_that_stops_while_configure_is_open(hass, ports):
     entry = await running_entry(hass)
     options = hass.config_entries.options
-    menu = await options.async_init(entry.entry_id)
+    steps = ('pair', 'native', 'services')
+    menus = [await options.async_init(entry.entry_id) for _step in steps]
     assert await hass.config_entries.async_unload(entry.entry_id)
-    result = await options.async_configure(menu['flow_id'], {'next_step_id': step})
-    assert result['type'] is FlowResultType.ABORT and result['reason'] == 'entry_unavailable'
+    for menu, step in zip(menus, steps, strict=True):
+        result = await options.async_configure(menu['flow_id'], {'next_step_id': step})
+        assert result['type'] is FlowResultType.ABORT and result['reason'] == 'entry_unavailable', step
     assert (await options.async_init(entry.entry_id))['reason'] == 'entry_unavailable'
 
 

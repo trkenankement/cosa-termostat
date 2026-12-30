@@ -187,7 +187,6 @@ def texts(page):
     return page.locator('main').inner_text()
 
 
-@pytest.mark.parametrize('name', TABS)
 @pytest.mark.parametrize(
     ('state', 'more', 'title', 'body'),
     [
@@ -199,21 +198,24 @@ def texts(page):
         ('failed_unload', {}, 'Cihaz başlatılamadı', 'Home Assistant’ı yeniden başlatın'),
     ],
 )
-def test_one_card_says_why_the_device_is_not_loaded(open_panel, name, state, more, title, body):
+def test_one_card_says_why_the_device_is_not_loaded(open_panel, state, more, title, body):
     page = open_panel(
         setup="""fakeHass.loadBackendTranslation=async(kind,domain)=>(key)=>
       kind==='exceptions'&&key==='component.'+domain+'.exceptions.port_in_use.message'?'8883 dolu':'';"""
     )
-    tab(page, name)
     entry_is(page, state, **more)
     poll(page)
     card = page.locator('#no-device')
-    expect(card.locator('h2')).to_have_text(title)
-    expect(card).to_contain_text(body)
-    expect(page.locator('#open-settings')).to_have_attribute('href', '/config/integrations/integration/cosa_termostat')
-    expect(page.locator('main').locator('.notice, .status, .surface')).to_have_count(1)
-    expect(page.locator('.localStatus')).to_have_text('Veri yok')
     expect(page.get_by_role('alert')).to_contain_text(title)
+    for name in TABS:
+        tab(page, name)
+        expect(card.locator('h2')).to_have_text(title)
+        expect(card).to_contain_text(body)
+        expect(page.locator('#open-settings')).to_have_attribute(
+            'href', '/config/integrations/integration/cosa_termostat'
+        )
+        expect(page.locator('main').locator('.notice, .status, .surface')).to_have_count(1)
+        expect(page.locator('.localStatus')).to_have_text('Veri yok')
     entry_is(page, 'loaded')
     poll(page)
     expect(card).to_have_count(0)

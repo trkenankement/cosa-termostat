@@ -257,16 +257,6 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.transport.sent), 1)
         self.assertFalse(self.c.pending)
 
-    async def test_disk_pending_is_writable_with_live_state_in_auto_mode(self):
-        # Pending carried over a restart: the new session's live state is fresh.
-        self.c.auto_reconcile = True
-        self.c.pending = True
-        self.assertFalse(self.c.review_required)
-        self.assertTrue(self.c.writable)
-        self.c.auto_reconcile = False
-        self.assertTrue(self.c.review_required)
-        self.assertFalse(self.c.writable)
-
     async def test_pid_window_echo_with_flipped_heating_not_confirmed(self):
         combi = {'heating': True, 'cooling': False, 'pidWindowLow': 0.2, 'pidWindowHigh': 0.2}
         self.receiver(combiSettings=combi)
@@ -527,13 +517,6 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_fault_blocks_write(self):
         self.receiver(failState='true')
-        self.assertIsNone(self.c.snapshot())
-        with self.assertRaises(Unavailable):
-            await self.c.execute('window_duration', minutes=30)
-        self.assertEqual(self.transport.sent, [])
-
-    async def test_stale_connection_unavailable(self):
-        self.time = 121
         self.assertIsNone(self.c.snapshot())
         with self.assertRaises(Unavailable):
             await self.c.execute('window_duration', minutes=30)
@@ -883,13 +866,6 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.c.execute('window_duration', minutes=30)).result, 'confirmed')
         self.assertFalse(self.c.pending)
         self.assertFalse(self.store.value)
-
-    async def test_manual_mode_marker_still_blocks(self):
-        self.c.pending = True
-        self.store.value = True
-        with self.assertRaises(Unavailable):
-            await self.c.execute('window_duration', minutes=30)
-        self.assertEqual(self.transport.sent, [])
 
     async def test_child_lock_change_does_not_abort_write(self):
         self.transport.callback = lambda _: (

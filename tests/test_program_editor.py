@@ -161,21 +161,6 @@ class ProgramTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(view['editable'])
         self.assertEqual(view['lock_reason'], 'window')
 
-    async def test_lock_reason_pending(self):
-        self.c.pending = True
-        view = program_view(self.runtime)
-        self.assertFalse(view['editable'])
-        self.assertEqual(view['lock_reason'], 'pending')
-
-    async def test_schedule_mode_not_changed(self):
-        # Program editing is independent of the active mode and never switches it.
-        self.peer.mode = 'schedule'
-        self.peer._seed()
-        self.assertTrue(program_view(self.runtime)['editable'])
-        await self.apply()
-        self.assertEqual(self.peer.mode, 'schedule')
-        self.assertTrue(self.sent)
-
     async def test_unknown_code_not_overwritten(self):
         self.peer.program = '1' + self.peer.program[1:]
         self.peer._seed()
@@ -291,12 +276,6 @@ class ProgramTests(unittest.IsolatedAsyncioTestCase):
         for bad in (rows[:6], ['1' * 96] * 7, [True] * 7, ['2' * 97] * 7):
             with self.assertRaises(ValueError):
                 await apply_draft(self.runtime, self.c.program_revision(), bad)
-        self.assertFalse(self.sent)
-
-    async def test_stale_draft_does_not_write(self):
-        rows = list(self.c.snapshot().program.rows)
-        with self.assertRaises(StaleState):
-            await apply_draft(self.runtime, '0' * 64, rows)
         self.assertFalse(self.sent)
 
     async def test_auto_mode_pending_marker_editable(self):

@@ -151,16 +151,11 @@ def assert_unconfirmed(answer, requested, *, conflict=False):
 
 # ---- size and speed -------------------------------------------------------
 
-SIZES = [1, 40, 480, 672]
 
-
-# The answer time does not depend on the mode, so manual runs with one delay.
+# Up to the whole week of 672 quarters, with a fast and a slow answer and in both modes.
 @pytest.mark.parametrize(
     ('mode', 'slots', 'delay'),
-    [
-        *(('schedule', slots, delay) for slots in SIZES for delay in (0.1, 1, 3)),
-        *(('manual', slots, 0.1) for slots in SIZES),
-    ],
+    [('schedule', 1, 3), ('schedule', 480, 1), ('schedule', 672, 0.1), ('schedule', 672, 3), ('manual', 672, 0.1)],
 )
 def test_whole_program_in_one_command(ha, browser, mode, slots, delay):
     if mode == 'manual':

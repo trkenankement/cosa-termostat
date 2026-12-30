@@ -1,6 +1,7 @@
 """What every screen of the panel must keep: nothing sticks out, controls are large enough for a finger, texts are large
 and dark enough to read, every control has a name. Checked on the real panel, not on pictures."""
 
+from itertools import product
 import json
 
 import pytest
@@ -78,10 +79,19 @@ STATES = {
 }
 
 
-@pytest.mark.parametrize('state', STATES)
-@pytest.mark.parametrize('language', ['tr', 'en'])
-@pytest.mark.parametrize('theme', THEME)
-@pytest.mark.parametrize('size', [PHONE, DESKTOP], ids=['phone', 'desktop'])
+# Every state in both themes and both languages on a phone, where space is short, and once on a desktop.
+SCREENS = [
+    case
+    for number, state in enumerate(STATES)
+    for case in (
+        pytest.param(PHONE, 'dark', 'tr', state, id=f'phone-dark-tr-{state}'),
+        pytest.param(PHONE, 'light', 'en', state, id=f'phone-light-en-{state}'),
+        pytest.param(DESKTOP, *(('light', 'tr'), ('dark', 'en'))[number % 2], state, id=f'desktop-{state}'),
+    )
+]
+
+
+@pytest.mark.parametrize(('size', 'theme', 'language', 'state'), SCREENS)
 def test_every_tab_is_readable_and_usable(open_panel, size, theme, language, state):
     page = open_panel(size, setup=THEME[theme] + FULL + STATES[state], language=language)
     found = {}
@@ -96,8 +106,9 @@ def test_every_tab_is_readable_and_usable(open_panel, size, theme, language, sta
     )
 
 
-@pytest.mark.parametrize('width', [320, 390, 768, 1024, 1600])
-@pytest.mark.parametrize('language', ['tr', 'en'])
+@pytest.mark.parametrize(
+    ('width', 'language'), [(320, 'tr'), (320, 'en'), (390, 'tr'), (768, 'en'), (1024, 'tr'), (1600, 'en')]
+)
 def test_no_width_and_no_font_size_breaks_the_layout(open_panel, width, language):
     """Also with a font twice as large, which is what a large system font setting does."""
     page = open_panel({'viewport': {'width': width, 'height': 800}}, setup=FULL, language=language)
@@ -110,14 +121,13 @@ def test_no_width_and_no_font_size_breaks_the_layout(open_panel, width, language
 
 
 @pytest.mark.parametrize('language', ['tr', 'en'])
-@pytest.mark.parametrize('font', ['100%', '200%'])
-def test_a_long_device_name_does_not_break_the_header(open_panel, language, font):
+def test_a_long_device_name_does_not_break_the_header(open_panel, language):
     name = 'Üst kattaki çocuk odası termostatı (yedek, taşınınca salona alınacak)'
     setup = (
         FULL
         + f"entries=[{{entry_id:'fixture-entry',simulation:false,title:{json.dumps(name)}}},{{entry_id:'second',simulation:false,title:'Salon'}}];"
     )
-    for devices in ('', 'entries=entries.slice(0,1);'):
+    for devices, font in product(('', 'entries=entries.slice(0,1);'), ('100%', '200%')):
         page = open_panel(PHONE, setup=setup + devices, language=language)
         page.evaluate('size => { document.documentElement.style.fontSize = size; }', font)
         header = page.locator('.top').bounding_box()

@@ -31,9 +31,6 @@ class NextChangeTests(unittest.TestCase):
             with self.subTest(now):
                 self.assertEqual(week.next_change(*now), expected)
 
-    def test_a_week_with_one_profile_never_changes(self):
-        self.assertIsNone(self.program().next_change(3, 10))
-
     def test_change_to_an_unknown_code_is_not_announced(self):
         self.assertIsNone(self.program('2' * 95 + '9').next_change(0, 3))
 

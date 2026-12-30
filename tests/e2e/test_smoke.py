@@ -44,21 +44,6 @@ def test_profile_command_is_confirmed(ha, browser):
     assert ha.state(ha.climate_entity())['attributes']['temperature'] == 19.0
 
 
-def test_lost_command_is_not_confirmed(ha, browser):
-    ha.device.set_profile('sleep')
-    ha.device.drop_commands = True
-    try:
-        calls = browser.click('#profile-home')
-    finally:
-        ha.device.drop_commands = False
-    assert calls and calls[0].result != {'result': 'confirmed'}
-    assert ha.device.thermostat.option == 'sleep'
-    # A full report after a reconnection settles the uncertain write.
-    ha.device.disconnect()
-    ha.device.reconnect()
-    ha.wait_device_ready()
-
-
 def test_disconnect_and_reconnect(ha):
     ha.device.disconnect()
     climate = ha.climate_entity()

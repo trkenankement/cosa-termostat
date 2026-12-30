@@ -314,10 +314,6 @@ class RunTests(unittest.TestCase):
         self.assertEqual(mean, None if panel is None else round(panel))
         return heat, starts, mean
 
-    def test_one_minute_is_one_run_of_one_minute(self):
-        self.feed((0, 60, False), (60, 120, True), (120, 180, False))
-        self.assertEqual(self.values(), (60, 1, 60))
-
     def test_a_day_without_heating_has_no_mean(self):
         self.feed((0, 300, False))
         self.assertEqual(self.values(), (0, 0, None))

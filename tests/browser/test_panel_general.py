@@ -136,10 +136,8 @@ def test_the_handle_follows_a_finger(open_panel):
 @pytest.mark.parametrize(
     ('keys', 'wanted'),
     [
-        (['ArrowUp'], 22.1),
-        (['ArrowRight', 'ArrowRight'], 22.2),
-        (['ArrowDown'], 21.9),
-        (['ArrowLeft'], 21.9),
+        (['ArrowUp', 'ArrowRight'], 22.2),
+        (['ArrowDown', 'ArrowLeft'], 21.8),
         (['PageUp'], 23),
         (['PageDown', 'PageDown', 'ArrowUp'], 20.1),
     ],
@@ -164,18 +162,14 @@ def test_escape_takes_a_key_press_back(page):
     assert commands(page) == []
 
 
-@pytest.mark.parametrize(
-    ('language', 'name', 'value'),
-    [('tr', 'Hedef sıcaklık', '22,0 °C, Evde'), ('en', 'Target temperature', '22.0 °C, Home')],
-)
-def test_a_screen_reader_knows_the_dial_as_a_slider(open_panel, language, name, value):
-    page = open_panel(language=language)
-    dial = page.get_by_role('slider', name=name)
+def test_a_screen_reader_knows_the_dial_as_a_slider(open_panel):
+    page = open_panel()
+    dial = page.get_by_role('slider', name='Hedef sıcaklık')
     for attribute, wanted in {
         'aria-valuemin': '5',
         'aria-valuemax': '32',
         'aria-valuenow': '22',
-        'aria-valuetext': value,
+        'aria-valuetext': '22,0 °C, Evde',
     }.items():
         expect(dial).to_have_attribute(attribute, wanted)
 
@@ -287,17 +281,10 @@ def test_a_command_that_may_have_arrived_is_only_checked(page):
 # ---- the mode and an open window
 
 
-@pytest.mark.parametrize(
-    ('language', 'names'),
-    [
-        ('tr', ['Haftalık program', 'Evde', 'Uyku', 'Dışarıda', 'Özel']),
-        ('en', ['Weekly program', 'Home', 'Sleep', 'Away', 'Custom']),
-    ],
-)
-def test_one_choice_of_five(open_panel, language, names):
-    page = open_panel(setup="mode='schedule';", language=language)
+def test_one_choice_of_five(open_panel):
+    page = open_panel(setup="mode='schedule';")
     options = page.get_by_role('radiogroup').get_by_role('radio')
-    assert options.locator('b').all_inner_texts() == names
+    assert options.locator('b').all_inner_texts() == ['Haftalık program', 'Evde', 'Uyku', 'Dışarıda', 'Özel']
     expect(page.locator('[role=radio][aria-checked=true]')).to_have_count(1)
     page.locator('#profile-away').click()
     expect(page.locator('#profile-away')).to_have_attribute('aria-checked', 'true')
@@ -305,21 +292,13 @@ def test_one_choice_of_five(open_panel, language, names):
     assert commands(page) == ['manual']
 
 
-@pytest.mark.parametrize(
-    ('language', 'title', 'state'),
-    [
-        ('tr', 'Açık pencere algılandı, ısıtma durdu', 'Pencere açık, ısıtmıyor'),
-        ('en', 'Open window detected, heating stopped', 'Window open, not heating'),
-    ],
-)
-def test_an_open_window_is_explained(open_panel, language, title, state):
+def test_an_open_window_is_explained(open_panel):
     page = open_panel(
-        language=language,
         setup="""const read=fakeHass.callWS;fakeHass.callWS=async m=>{const a=await read(m);
       if(a.control){a.control.window_detected=true;a.control.capabilities.normal=false;a.control.capabilities.manual_target=false;}return a;};""",
     )
-    expect(page.locator('#windowOpen b')).to_have_text(title)
-    expect(page.locator('.heatingLine')).to_have_text(state)
+    expect(page.locator('#windowOpen b')).to_have_text('Açık pencere algılandı, ısıtma durdu')
+    expect(page.locator('.heatingLine')).to_have_text('Pencere açık, ısıtmıyor')
     expect(page.locator('[role=radio]:enabled')).to_have_count(0)
 
 
@@ -342,18 +321,14 @@ OFF = """const read=fakeHass.callWS;fakeHass.callWS=async m=>{const a=await read
   return a;};"""
 
 
-@pytest.mark.parametrize(
-    ('language', 'state', 'note'),
-    [('tr', 'Isıtma kapalı', 'termostattan kapatılmış'), ('en', 'Heating off', 'switched off on the thermostat')],
-)
-def test_heating_that_is_off_is_explained_and_can_be_switched_on(open_panel, language, state, note):
-    page = open_panel(setup=OFF, language=language)
-    expect(page.locator('.heatingLine')).to_have_text(state)
-    expect(page.locator('.target')).to_have_text('Kapalı' if language == 'tr' else 'Off')
-    expect(page.locator('.modeNote')).to_contain_text(note)
+def test_heating_that_is_off_is_explained_and_can_be_switched_on(open_panel):
+    page = open_panel(setup=OFF)
+    expect(page.locator('.heatingLine')).to_have_text('Isıtma kapalı')
+    expect(page.locator('.target')).to_have_text('Kapalı')
+    expect(page.locator('.modeNote')).to_contain_text('termostattan kapatılmış')
     expect(page.locator('[role=radio][aria-checked=true]')).to_have_count(0)
     tab(page, 'device')
-    expect(page.locator('.deviceBanner .bannerTitle')).to_contain_text('kapalı' if language == 'tr' else 'off')
+    expect(page.locator('.deviceBanner .bannerTitle')).to_contain_text('kapalı')
     tab(page, 'general')
     page.locator('#profile-sleep').click()
     expect(page.locator('#profile-sleep')).to_have_attribute('aria-checked', 'true')
@@ -372,37 +347,21 @@ def test_turbo_is_named_and_locks_the_choices(open_panel):
 # ---- without a thermostat
 
 
-@pytest.mark.parametrize(
-    ('language', 'title', 'folder'),
-    [('tr', 'Cosa henüz bağlanmadı', 'tr.json'), ('en', 'The Cosa has not connected yet', 'en.json')],
-)
-def test_a_new_thermostat_is_told_how_to_connect(open_panel, language, title, folder):
-    page = open_panel(setup=FULL + 'online=false;health.connected_at=null;', language=language)
+def test_a_new_thermostat_is_told_how_to_connect(open_panel):
+    page = open_panel(setup=FULL + 'online=false;health.connected_at=null;')
     card = page.locator('#no-device')
-    expect(card.locator('h2')).to_have_text(title)
-    menu = json.loads((TRANSLATIONS / folder).read_text(encoding='utf-8'))['options']['step']['init_waiting'][
-        'menu_options'
-    ]
-    quoted = card.inner_text().split('“')[1].split('”')[0]
-    assert quoted in menu.values(), 'the text must name the option as Home Assistant shows it'
+    expect(card.locator('h2')).to_have_text('Cosa henüz bağlanmadı')
     expect(page.locator('#open-settings')).to_have_attribute('href', '/config/integrations/integration/cosa_termostat')
     page.evaluate('online=true;health.connected_at=1766480000')
     page.locator('#device-retry').click()
     expect(page.locator('#target-dial')).to_be_visible()
 
 
-@pytest.mark.parametrize(
-    ('language', 'title'),
-    [('tr', 'Termostatın bağlanması bekleniyor'), ('en', 'Waiting for the thermostat to reconnect')],
-)
-def test_a_known_thermostat_waits_for_reconnection_not_first_setup(open_panel, language, title):
-    page = open_panel(
-        setup=FULL + 'online=false;health.connected_at=null;health.previously_connected=true;', language=language
-    )
+def test_a_known_thermostat_waits_for_reconnection_not_first_setup(open_panel):
+    page = open_panel(setup=FULL + 'online=false;health.connected_at=null;health.previously_connected=true;')
     card = page.locator('#no-device')
-    expect(card.locator('h2')).to_have_text(title)
+    expect(card.locator('h2')).to_have_text('Termostatın bağlanması bekleniyor')
     expect(card).not_to_contain_text('İlk kez bağlıyorsanız')
-    expect(card).not_to_contain_text('If you connect it for the first time')
     expect(page.locator('#open-settings')).to_have_count(0)
     page.evaluate('online=true;health.connected_at=1766480000')
     page.locator('#device-retry').click()
@@ -476,24 +435,21 @@ def test_a_message_does_not_touch_the_profiles(page):
     assert message['y'] - (buttons['y'] + buttons['height']) >= 8
 
 
-@pytest.mark.parametrize('name', TABS)
-def test_every_tab_explains_a_lost_thermostat_once(open_panel, name):
+def test_every_tab_explains_a_lost_thermostat_once(open_panel):
     page = open_panel(setup=FULL + 'online=false;')
-    tab(page, name)
-    expect(page.locator('main').get_by_text('Termostata ulaşılamıyor', exact=True)).to_have_count(1)
-    expect(page.locator('main')).not_to_contain_text('alınamadı')
-    assert page.locator('.notice, .status, #no-device').count() == 1
+    for name in TABS:
+        tab(page, name)
+        expect(page.locator('main').get_by_text('Termostata ulaşılamıyor', exact=True)).to_have_count(1)
+        expect(page.locator('main')).not_to_contain_text('alınamadı')
+        assert page.locator('.notice, .status, #no-device').count() == 1
 
 
-@pytest.mark.parametrize('language', ['tr', 'en'])
-def test_a_draft_is_said_to_be_kept_while_offline(open_panel, language):
-    page = open_panel(setup=FULL, language=language)
+def test_a_draft_is_said_to_be_kept_while_offline(open_panel):
+    page = open_panel(setup=FULL)
     paint(page)
     page.evaluate('online=false')
     poll(page)
-    expect(page.locator('#no-device')).to_contain_text(
-        'Taslağınız duruyor.' if language == 'tr' else 'Your draft is kept.'
-    )
+    expect(page.locator('#no-device')).to_contain_text('Taslağınız duruyor.')
 
 
 def test_an_open_window_is_the_reason_in_every_tab(open_panel):

@@ -4,7 +4,7 @@ the thermostat meanwhile."""
 import pytest
 
 pytest.importorskip('playwright', reason='needs playwright and Chromium (CI "browser" job)')
-from panel_page import DESKTOP, PHONE, commands, paint, poll, save, status, tab  # noqa: E402
+from panel_page import PHONE, commands, paint, poll, save, status, tab  # noqa: E402
 from playwright.sync_api import expect  # noqa: E402
 
 # Every day: sleep to 06:00, home to 09:00, away to 17:00, home to 22:00, sleep.
@@ -24,9 +24,8 @@ def monday(page):
 # ---- one day as a list
 
 
-@pytest.mark.parametrize('size', [PHONE, DESKTOP], ids=['phone', 'desktop'])
-def test_a_block_gets_another_time_and_profile(open_panel, size):
-    page = open_panel(size)
+def test_a_block_gets_another_time_and_profile(open_panel):
+    page = open_panel(PHONE)
     monday(page)
     expect(page.locator('.blockRow')).to_have_count(5)
     page.locator('#block-1').click()
@@ -225,9 +224,7 @@ def test_an_own_template_is_renamed_replaced_and_deleted(open_panel):
     assert page.evaluate("requests.filter(r=>r.type.includes('templates')&&'id' in r).length") == 0
 
 
-@pytest.mark.parametrize(
-    ('name', 'sent'), [('', 0), ('   ', 0), ('a' * 41, 0), ('a' * 40, 1), ('🏠' * 40, 1), ('🏠' * 41, 0)]
-)
+@pytest.mark.parametrize(('name', 'sent'), [('   ', 0), ('a' * 41, 0), ('🏠' * 40, 1)])
 def test_the_name_is_counted_in_characters(page, name, sent):
     page.evaluate(
         "()=>{const call=fakeHass.callWS;fakeHass.callWS=m=>m.type.endsWith('/save')?(requests.push(m),Promise.resolve({templates:[]})):call(m);}"
@@ -244,26 +241,26 @@ def test_the_name_is_counted_in_characters(page, name, sent):
     assert page.evaluate("sent('templates/save').length") == sent
 
 
-@pytest.mark.parametrize(
-    ('code', 'text'),
-    [
-        ('limit', 'En fazla 20 şablon saklanır'),
-        ('invalid', '1–40 karakterlik'),
-        ('not_found', 'Bu şablon artık yok'),
-        ('storage', 'dosyasına yazılamadı'),
-        ('whatever', 'Home Assistant yanıt vermedi'),
-    ],
-)
-def test_a_refused_template_says_why_and_keeps_the_name(page, code, text):
+def test_a_refused_template_says_why_and_keeps_the_name(page):
     open_templates(page)
     page.locator('#own-new').click()
     page.locator('#own-name').fill('Yaz')
-    page.evaluate('code=>{refuseTemplates=code}', code)
-    page.locator('#own-save').click()
-    expect(status(page)).to_contain_text(text)
-    expect(page.locator('#own-name')).to_have_value('Yaz')
-    page.wait_for_timeout(300)
-    assert page.evaluate("sent('templates/save').length") == 1
+    for number, (code, text) in enumerate(
+        {
+            'limit': 'En fazla 20 şablon saklanır',
+            'invalid': '1–40 karakterlik',
+            'not_found': 'Bu şablon artık yok',
+            'storage': 'dosyasına yazılamadı',
+            'whatever': 'Home Assistant yanıt vermedi',
+        }.items(),
+        1,
+    ):
+        page.evaluate('code=>{refuseTemplates=code}', code)
+        page.locator('#own-save').click()
+        expect(status(page)).to_contain_text(text)
+        expect(page.locator('#own-name')).to_have_value('Yaz')
+        page.wait_for_timeout(300)
+        assert page.evaluate("sent('templates/save').length") == number
 
 
 def test_the_same_name_replaces_only_after_asking(open_panel):

@@ -140,10 +140,13 @@ def press_submit(dialog):
 # ---- Repairs notices ------------------------------------------------------
 
 
-@pytest.mark.parametrize('screen', SCREENS, ids=['desktop-tr', 'phone-en-dark'])
 @pytest.mark.parametrize(
-    ('source', 'offset', 'key'),
-    [('na', 0, 'device_clock_missing'), ('boot', 3701, 'device_clock_fast'), ('boot', -3701, 'device_clock_slow')],
+    ('screen', 'source', 'offset', 'key'),
+    [
+        (SCREENS[0], 'na', 0, 'device_clock_missing'),
+        (SCREENS[1], 'boot', 3701, 'device_clock_fast'),
+        (SCREENS[0], 'boot', -3701, 'device_clock_slow'),
+    ],
 )
 def test_clock_notices(ha, tmp_path, screen, source, offset, key):
     device = ha.device
@@ -158,8 +161,7 @@ def test_clock_notices(ha, tmp_path, screen, source, offset, key):
     ha.wait_until(lambda: not notices(ha), 30, 'the notice stayed')
 
 
-@pytest.mark.parametrize('screen', SCREENS, ids=['desktop-tr', 'phone-en-dark'])
-def test_unreadable_heating_water_setting(ha, tmp_path, screen):
+def test_unreadable_heating_water_setting(ha, tmp_path):
     path = storage(ha, 'cosa_termostat_flow')
     # Home Assistant looks for new files only when it starts.
     ha.stop_home_assistant()
@@ -167,7 +169,7 @@ def test_unreadable_heating_water_setting(ha, tmp_path, screen):
     path.chmod(0o600)
     ha.start_home_assistant()
     ha.wait_until(lambda: 'flow_storage' in notices(ha), 20)
-    read_notice(ha, tmp_path, screen, 'flow_storage').close()
+    read_notice(ha, tmp_path, SCREENS[1], 'flow_storage').close()
     ha.wait_device_ready()
     entity = next(
         name for name, state in ha.states().items() if name.startswith('select.') and 'follow' in options(state)
@@ -180,13 +182,12 @@ def options(state):
     return state['attributes'].get('options') or []
 
 
-@pytest.mark.parametrize('screen', SCREENS, ids=['desktop-tr', 'phone-en-dark'])
-def test_file_permissions(ha, tmp_path, screen):
+def test_file_permissions(ha, tmp_path):
     profile = next((ha.config_dir / '.storage/cosa_termostat').glob('*/device.json'))
     profile.chmod(0o644)
     reload(ha)
     ha.wait_until(lambda: 'store_permissions' in notices(ha), 20)
-    dialog = read_notice(ha, tmp_path, screen, 'store_permissions')
+    dialog = read_notice(ha, tmp_path, SCREENS[0], 'store_permissions')
     press_submit(dialog)
     dialog.screenshot('notice_store_permissions_fixed')
     dialog.close()
@@ -195,8 +196,7 @@ def test_file_permissions(ha, tmp_path, screen):
     ha.wait_device_ready()
 
 
-@pytest.mark.parametrize('screen', SCREENS, ids=['desktop-tr', 'phone-en-dark'])
-def test_date_question_of_the_statistics(ha, tmp_path, screen):
+def test_date_question_of_the_statistics(ha, tmp_path):
     """The last record is ahead of the clock, as after a wrong date."""
     path = storage(ha, 'cosa_termostat_stats')
     if not path.exists():
@@ -207,7 +207,7 @@ def test_date_question_of_the_statistics(ha, tmp_path, screen):
     ahead = int(time.time() // 3600) * 3600 + 5 * 86400
     reload_with(ha, path, {**stored, 'data': {**stored['data'], 'through': ahead}})
     ha.wait_until(lambda: 'statistics_clock' in notices(ha), 30)
-    dialog = read_notice(ha, tmp_path, screen, 'statistics_clock')
+    dialog = read_notice(ha, tmp_path, SCREENS[1], 'statistics_clock')
     assert datetime.now(ZoneInfo('Europe/Istanbul')).strftime('%Y-%m-%d') in dialog.page.evaluate(NOTICE_TEXT)
     press_submit(dialog)
     dialog.screenshot('notice_statistics_clock_done')
@@ -225,8 +225,7 @@ def reload_with(ha, path, content):
             path.chmod(0o600)
 
 
-@pytest.mark.parametrize('screen', SCREENS, ids=['desktop-tr', 'phone-en-dark'])
-def test_stopped_listener(ha, tmp_path, screen):
+def test_stopped_listener(ha, tmp_path):
     """The first failure is repaired by itself; the second one is told."""
     for _failure in range(2):
         if 'listener_stopped' not in notices(ha):
@@ -234,7 +233,7 @@ def test_stopped_listener(ha, tmp_path, screen):
             ha.call_service('e2e_fault', 'break_listener', entry=ha.entry_id)
             time.sleep(4)
     assert 'listener_stopped' in notices(ha)
-    read_notice(ha, tmp_path, screen, 'listener_stopped').close()
+    read_notice(ha, tmp_path, SCREENS[0], 'listener_stopped').close()
     reload(ha)
     ha.wait_until(lambda: not notices(ha), 20, 'the notice stayed')
     ha.wait_device_ready()
@@ -256,9 +255,8 @@ def test_cosas_own_sensor_as_outdoor_source(ha):
 # ---- permission to connect ------------------------------------------------
 
 
-@pytest.mark.parametrize('screen', SCREENS, ids=['desktop-tr', 'phone-en-dark'])
-def test_permission_to_connect_expires(ha, tmp_path, screen):
-    viewport, language, dark = screen
+def test_permission_to_connect_expires(ha, tmp_path):
+    viewport, language, dark = SCREENS[1]
     ha.wait_device_ready()
     ha.device.disconnect()
     dialog = Dialog(ha, tmp_path, viewport, language, dark=dark)

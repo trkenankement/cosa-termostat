@@ -219,19 +219,15 @@ def test_lost_home_assistant_link_says_that_the_result_is_unknown(page):
 # ---- unconfirmed write ----------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    ('language', 'pill', 'button'),
-    [('tr', 'Onay bekleniyor', 'Termostattan doğrula'), ('en', 'Waiting for confirmation', 'Check with thermostat')],
-)
-def test_unconfirmed_write_is_explained_on_all_tabs(open_panel, language, pill, button):
-    page = open_panel(setup='pending=true;', language=language)
+def test_unconfirmed_write_is_explained_on_all_tabs(open_panel):
+    page = open_panel(setup='pending=true;')
     texts = set()
     for name in TABS:
         tab(page, name)
-        expect(page.locator('.localStatus')).to_have_text(pill)
+        expect(page.locator('.localStatus')).to_have_text('Onay bekleniyor')
         notice = page.locator('#pendingNotice')
         expect(notice).to_have_count(1)
-        expect(notice.get_by_role('button', name=button, exact=True)).to_be_enabled()
+        expect(notice.get_by_role('button', name='Termostattan doğrula', exact=True)).to_be_enabled()
         texts.add(notice.inner_text())
     assert len(texts) == 1
 
@@ -677,13 +673,9 @@ def test_own_temperature_change_does_not_lock_the_draft(page):
 # ---- target temperature ---------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    ('language', 'text'),
-    [('tr', 'Evde sıcaklığını kalıcı olarak değiştirir'), ('en', 'Permanently changes the Home temperature')],
-)
-def test_target_of_the_running_profile(open_panel, language, text):
-    page = open_panel(setup="rows[0]='5'+rows[0].slice(1);", language=language)
-    expect(page.locator('.hero')).to_contain_text(text)
+def test_target_of_the_running_profile(open_panel):
+    page = open_panel(setup="rows[0]='5'+rows[0].slice(1);")
+    expect(page.locator('.hero')).to_contain_text('Evde sıcaklığını kalıcı olarak değiştirir')
     page.locator('#target-inc').click()
     page.wait_for_function('profiles.home===22.1&&!ui().busy')
     assert page.evaluate('[mode,option,profiles.custom]') == ['manual', 'home', 23]

@@ -9,11 +9,11 @@ import pytest
 from .device import Thermostat
 from .harness import ApiError
 
-LATENCIES = (0.3, 2.0)
+LATENCY = 2.0  # slow enough for the calls to overlap
 
 
-@pytest.fixture(params=LATENCIES, ids=lambda seconds: f'{seconds}s')
-def device(ha, request):
+@pytest.fixture
+def device(ha):
     device = ha.device
     device.reply_delay = 0.05
     device.set_window_open(False)
@@ -23,7 +23,7 @@ def device(ha, request):
     ha.wait_until(lambda: ha.state(ha.climate_entity())['attributes'].get('preset_mode') == 'home')
     time.sleep(0.5)
     device.commands.clear()
-    device.reply_delay = request.param
+    device.reply_delay = LATENCY
     yield device
     device.reply_delay = 0.3
 

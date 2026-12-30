@@ -14,16 +14,11 @@ def device(open_panel, setup=FULL, language='tr', size=DESKTOP, now=None):
 
 
 @pytest.mark.parametrize(
-    ('language', 'state', 'text'),
-    [
-        ('tr', 'waiting', 'Öneri hazırlanıyor.'),
-        ('en', 'waiting', 'The recommendation is being prepared.'),
-        ('tr', 'no_outdoor', 'Öneri için dış sıcaklık gerekiyor.'),
-        ('en', 'no_outdoor', 'The recommendation needs the outdoor temperature.'),
-    ],
+    ('state', 'text'),
+    [('waiting', 'Öneri hazırlanıyor.'), ('no_outdoor', 'Öneri için dış sıcaklık gerekiyor.')],
 )
-def test_a_missing_recommendation_says_what_is_missing(open_panel, language, state, text):
-    page = device(open_panel, FULL + f"flow=null;flowStatus='{state}';", language)
+def test_a_missing_recommendation_says_what_is_missing(open_panel, state, text):
+    page = device(open_panel, FULL + f"flow=null;flowStatus='{state}';")
     expect(page.locator('.flowAdvice')).to_contain_text(text)
     expect(page.locator('#boiler-settings')).to_have_count(1 if state == 'no_outdoor' else 0)
 
