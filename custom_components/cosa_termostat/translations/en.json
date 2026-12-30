@@ -261,6 +261,7 @@
         "data": {
           "gas_enabled": "Use the gas data",
           "gas_statistic": "Gas source (optional)",
+          "gas_kind": "What are the records?",
           "gas_dates": "What does the date of a bill mean?",
           "gas_kwh_per_m3": "Energy of 1 m³ of gas",
           "gas_companion_statistic": "Second statistic for the same gas (optional)",
@@ -269,6 +270,7 @@
         "data_description": {
           "gas_enabled": "When off, the home heat report uses only the records of the Cosa.",
           "gas_statistic": "Gas sources of the Energy page. If there is only one, it is used even when this is empty. If it is not in the list, first add it under **Settings → Dashboards → Energy → Gas consumption**.",
+          "gas_kind": "Choose it if the panel takes bills for a meter or the other way round.",
           "gas_dates": "Only for bills entered by hand. Change it if the panel shows wrong dates for them.",
           "gas_kwh_per_m3": "Used only when one of the two measurements is missing. Use the kWh per m³ stated on your bill or supplied by your provider. The default is 10.64.",
           "gas_companion_statistic": "If the main source is kWh, choose the m³ record of the same use, or vice versa. Do not add a second gas source to Energy. Choose the statistic for the same gas use and dates.",
@@ -643,6 +645,13 @@
         "90": "90 days",
         "180": "180 days",
         "36500": "No limit"
+      }
+    },
+    "gas_kind": {
+      "options": {
+        "auto": "Find out by itself (recommended)",
+        "bills": "Bills, one entry for each",
+        "meter": "A meter that counts by itself"
       }
     },
     "gas_dates": {

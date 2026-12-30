@@ -77,16 +77,60 @@ class GasPeriodTests(unittest.TestCase):
         ])  # fmt: skip
         self.assertEqual(found[0].cost, 21 * 28.0)
 
-    def test_daily_meter_does_not_stretch_over_unobserved_days(self):
-        first = date(2026, 12, 1)
-        days = {first: 2.0, first + timedelta(days=1): 0.0, first + timedelta(days=2): 2.0}
-        days.update({first + timedelta(days=9): 3.0, first + timedelta(days=10): 4.0})
-        costs = {day: 5.0 for day in days}
+    def test_a_gap_within_a_month_comes_with_the_next_record(self):
+        first = date(2026, 11, 1)
+        days = {first + timedelta(days=i): 10.0 for i in range(54)}
+        for i in range(9, 13):
+            del days[first + timedelta(days=i)]
+        days[first + timedelta(days=13)] = 50.0  # the difference to the last record before the gap
+        costs = {day: amount * 2 for day, amount in days.items()}
         found = self.periods(days, costs=costs)
         self.assertEqual([(p.first, p.end, p.m3, p.cost) for p in found], [
-            (first, first + timedelta(days=3), 4.0, 15.0),
-            (first + timedelta(days=9), first + timedelta(days=11), 7.0, 10.0),
+            (first, date(2026, 12, 1), 300.0, 600.0), (date(2026, 12, 1), date(2026, 12, 25), 240.0, 480.0),
         ])  # fmt: skip
+
+    def test_a_gap_over_the_end_of_a_month_is_not_divided(self):
+        first = date(2026, 11, 1)
+        days = {first + timedelta(days=i): 10.0 for i in range(54)}
+        for i in range(28, 32):  # 29 November to 2 December
+            del days[first + timedelta(days=i)]
+        days[date(2026, 12, 3)] = 50.0
+        found = self.periods(days, costs=days)
+        self.assertEqual([(p.first, p.end, p.m3, p.cost) for p in found], [
+            (first, date(2026, 11, 29), 280.0, 280.0), (date(2026, 12, 4), date(2026, 12, 25), 210.0, 210.0),
+        ])  # fmt: skip
+
+    def test_a_gap_that_goes_on_is_not_covered(self):
+        first = date(2026, 12, 1)
+        days = {first + timedelta(days=i): 10.0 for i in range(10)}
+        days[self.today] = 150.0  # not over yet
+        found = self.periods(days)
+        self.assertEqual([(p.first, p.end, p.m3) for p in found], [(first, date(2026, 12, 11), 100.0)])
+
+    def test_a_gap_in_one_unit_does_not_count_the_gas_twice(self):
+        first = date(2026, 12, 1)
+        m3 = {first + timedelta(days=i): 2.0 for i in range(10)}
+        kwh = {day: 20.0 for day in m3}
+        del kwh[first + timedelta(days=4)], kwh[first + timedelta(days=5)]
+        kwh[first + timedelta(days=6)] = 60.0
+        for args in ((kwh, {}, False), (m3, {}, True)):
+            (period,) = gas.paired_periods(*args, 10, self.today, companion=m3 if args[0] is kwh else kwh)
+            self.assertEqual((period.m3, period.kwh, period.exact), (20.0, 200.0, True))
+
+    def test_monthly_bills_in_a_helper_with_a_record_every_day(self):
+        days = {date(2026, 9, 1) + timedelta(days=i): 0.0 for i in range(110)}
+        bills = {date(2026, 9, 14): 30.0, date(2026, 10, 14): 60.0, date(2026, 11, 14): 90.0, date(2026, 12, 14): 120.0}
+        self.assertEqual(self.periods({**days, **bills}), self.periods(bills))
+        kwh = {day: amount * 10 for day, amount in {**days, **bills}.items()}
+        paired = gas.paired_periods({**days, **bills}, {}, True, 10, self.today, companion=kwh)
+        self.assertEqual([(p.end, p.kwh, p.exact) for p in paired][-1], (date(2026, 12, 14), 1200.0, True))
+
+    def test_the_owner_can_say_what_the_records_are(self):
+        one = {date(2026, 12, 1) + timedelta(days=i): 120.0 if i == 13 else 0.0 for i in range(20)}
+        (bill,) = gas.periods(one, {}, True, 10, self.today, kind='bills')
+        self.assertEqual((bill.first, bill.end), (date(2026, 11, 14), date(2026, 12, 14)))
+        (month,) = gas.periods(one, {}, True, 10, self.today, kind='meter')
+        self.assertEqual((month.first, month.end), (date(2026, 12, 1), date(2026, 12, 21)))
 
     def test_infrequent_use_with_measured_zeroes_is_a_meter(self):
         days = {date(2026, 12, i): 10 if i in (1, 8) else 0 for i in range(1, 15)}
@@ -103,7 +147,15 @@ class GasPeriodTests(unittest.TestCase):
             costs = dict.fromkeys(days, 0)
             costs[first] = 5
             costs[date(2026, 11, 30)] = damaged
-            self.assertEqual([p.cost for p in self.periods(days, costs=costs)], [None, 0])
+            self.assertEqual([p.cost for p in self.periods(days, costs=costs)], [None, None])
+
+    def test_a_missing_cost_comes_with_the_next_one(self):
+        first = date(2026, 11, 1)
+        days = {first + timedelta(days=i): 10.0 for i in range(30)}
+        costs = {day: 250.0 for day in days}
+        del costs[date(2026, 11, 9)]
+        costs[date(2026, 11, 10)] = 500.0
+        self.assertEqual([p.cost for p in self.periods(days, costs=costs)], [7500.0])
 
     def test_partial_meter_day_excluded_from_both_totals(self):
         daily = {self.today - timedelta(days=i): 10 for i in range(35)}
@@ -136,7 +188,7 @@ class GasPeriodTests(unittest.TestCase):
         result = gas.paired_periods(kwh, costs, False, 10, self.today, companion=m3)
         self.assertEqual(len(result), 1)
         period = result[0]
-        self.assertAlmostEqual(period.m3, 5.4)
+        self.assertAlmostEqual(period.m3, 3.2)  # the third day's record also holds the second's gas
         self.assertEqual((period.kwh, period.cost, period.exact), (57, 15, False))
         self.assertEqual((period.first, period.end), (first, third + timedelta(days=1)))
 

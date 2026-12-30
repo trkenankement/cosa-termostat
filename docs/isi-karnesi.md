@@ -14,12 +14,13 @@ Faturanızı ya da sayacınızı Home Assistant'ta **Ayarlar → Panolar → Ene
 | --- | --- |
 | Gaz verisini kullan | Kapalıysa kartlar yalnız Cosa'nın kayıtlarını kullanır |
 | Gaz kaynağı | Boşsa ve tek kaynak varsa o kullanılır |
+| Gaz kayıtları nedir? | Fatura mı sayaç mı olduğunu entegrasyon kendisi bulur; yanılırsa buradan seçin |
 | Fatura kaydının tarihi neyi gösterir? | Dönemin sonunu ya da başını; yalnız elle girilen faturalar için |
 | 1 m³ gazın enerjisi | m³ ile kWh arasında çevirmek için, başlangıçta 10,64 kWh |
 
 **Birimler:** Gaz, Enerji sayfasına hangi birimle girildiyse o birimle gösterilir ve kendi geçmişiyle karşılaştırılır. m³, L, ft³ gibi hacimler ile kWh, MWh gibi enerjiler birbirine de çevrilir. Çevrilemeyen bir birimde yalnız kendi içinde karşılaştırma yapılır; yüzdeler birime bağlı değildir. 10,64 kWh/m³ başlangıç değeridir. Faturanızdaki veya sağlayıcınızın bildirdiği dönüşüm katsayısını girin.
 
-**Dönemler:** Kayıtların arası genellikle 5 günden uzunsa bunlar fatura sayılır:
+**Dönemler:** Kayıtların arası genellikle 5 günden uzunsa ya da her gün kayıt olsa da tüketim genellikle 20 günde bir veya daha seyrek görünüyorsa (faturayı bir yardımcıya yazıyorsanız böyle olur) bunlar fatura sayılır:
 
 - Her fatura, bir önceki faturanın tarihinden kendi tarihine kadar olan günleri kapsar.
 - Bütün faturalar ayın 1'inde kayıtlıysa her biri o takvim ayının faturası sayılır.
@@ -27,7 +28,7 @@ Faturanızı ya da sayacınızı Home Assistant'ta **Ayarlar → Panolar → Ene
 - Sayaçta tüketim ve bedel yalnız tamamlanmış günlerden toplanır.
 - Tutar başka bir güne yazılmışsa en çok 10 gün uzaktaki faturaya eklenir.
 
-Günlük sayaç kayıtları takvim aylarına göre gruplanır. Tüketimin sıfır olduğu kayıtlı günler sayaç sıklığına dahildir. Kaydı olmayan günler dönemi böler.
+Günlük sayaç kayıtları takvim aylarına göre gruplanır. Tüketimin sıfır olduğu kayıtlı günler sayaç sıklığına dahildir. Birkaç gün kayıt yoksa Home Assistant o günlerin gazını sonraki ilk kayda ekler. Boşluk aynı ay içindeyse ayın toplamı doğrudur ve dönem bölünmez. Boşluk ay sonunu aşıyorsa gaz iki aya paylaştırılamaz: o günler ve sonraki ilk kayıt hesaba katılmaz.
 
 ## Isıyı tutma
 
@@ -96,7 +97,7 @@ Cihaz sayfasında **Öğrenmeyi duraklat** anahtarını açın. Ek ısı kaynağ
 - **Ölçülmüş tüketim:** Takvim ayına bütünüyle giren tamamlanmış ve çakışmayan gaz dönemlerinin toplamı doğrudan kullanılır; ay sınırından geçen fatura oransal biçimde bölünmez. Yeterli mevcut ay gazı varsa modelin kalan tahmini mevcut tüketimle kalibre edilir; %50'den büyük uyumsuzlukta model gösterilmez. Kayıtlı kısım ile modellenen gün sayısı ayrıdır.
 - **Mevsimsel alternatif:** Model kalibre edilemezse önce önceki yılın aynı ayının, sonra önceki ayın eksiksiz takvim dönemine bakılır. Mevcut hava koşullarıyla ölçülmüş karşılaştırma (en az %80 kayıt, fark en fazla 24 K·saat/gün ya da büyük değerin %25'i) yapılır. Karşılaştırılabilir bir dönem bulunmazsa sayı verilmez.
 - **Tahmin aralığı:** Model hatası ve son 7 gün içindeki ısı ihtiyacı değişiminden oluşan senaryo aralığıdır; mevsimsel alternatifte modellenen kısım için ±%30 senaryo gösterilir. İstatistiksel güven aralığı değildir. Gelecekteki hava bilinmez, son haftanın gözlenmiş koşulları varsayılır; değişen hava, kullanım, kombi ayarı ve binanın durumu sonucu etkiler.
-- **Maliyet:** En son 90 gün içinde tamamlanmış fiyat kaydı olan geçmiş dönemin toplam maliyeti/kWh oranı kullanılır. Bu, gerçekleşmiş ortalama birim maliyettir, resmi güncel tarife değildir. Tarife, sabit bedeller, vergiler ve fatura kesim günü değişirse gerçek harcama farklılaşır. Günlük sayaçta dönemin her günü için geçerli maliyet kaydı gerekir. Eksik tutarlar sıfır sayılmaz. Yakın dönem maliyet kaydı yoksa para tahmini yapılmaz.
+- **Maliyet:** En son 90 gün içinde tamamlanmış fiyat kaydı olan geçmiş dönemin toplam maliyeti/kWh oranı kullanılır. Bu, gerçekleşmiş ortalama birim maliyettir, resmi güncel tarife değildir. Tarife, sabit bedeller, vergiler ve fatura kesim günü değişirse gerçek harcama farklılaşır. Günlük sayaçta maliyet kaydının dönemin bütün günlerini kapsaması gerekir; aynı ay içindeki eksik günlerin tutarı sonraki kayıtla gelir. Eksik tutarlar sıfır sayılmaz. Yakın dönem maliyet kaydı yoksa para tahmini yapılmaz.
 
 Tüm hesaplar yereldir; yeni dış servis, hava tahmini, kayıt dosyası, sensör veya termostat komutu oluşturulmaz. Gaz tahmininin ısıtma ve sıcak su/ocak payları ayrı model tahminleridir, sayaç ölçümü değildir.
 

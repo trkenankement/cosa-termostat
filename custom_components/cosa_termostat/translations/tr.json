@@ -261,6 +261,7 @@
         "data": {
           "gas_enabled": "Gaz verisini kullan",
           "gas_statistic": "Gaz kaynağı (isteğe bağlı)",
+          "gas_kind": "Gaz kayıtları nedir?",
           "gas_dates": "Fatura kaydının tarihi neyi gösterir?",
           "gas_kwh_per_m3": "1 m³ gazın enerjisi",
           "gas_companion_statistic": "Aynı gaza ait ikinci istatistik (isteğe bağlı)",
@@ -269,6 +270,7 @@
         "data_description": {
           "gas_enabled": "Kapatırsanız ısı karnesi yalnız Cosa kayıtlarıyla hesaplanır.",
           "gas_statistic": "Enerji sayfasındaki gaz kaynakları. Tek kaynak varsa boş bıraksanız da o kullanılır. Listede yoksa önce **Ayarlar → Panolar → Enerji → Gaz tüketimi** bölümüne ekleyin.",
+          "gas_kind": "Panel faturaları sayaç, sayacı fatura sanıyorsa seçin.",
           "gas_dates": "Yalnız elle girilen faturalar için. Panelde faturaların tarihleri yanlış görünüyorsa değiştirin.",
           "gas_kwh_per_m3": "Yalnız iki ölçümden biri eksikse m³ ile kWh arasında çevirmek için. Faturanızdaki veya sağlayıcınızın bildirdiği kWh/m³ değerini girin. Varsayılan değer 10,64’tür.",
           "gas_companion_statistic": "Ana kaynak kWh ise aynı tüketimin m³ kaydını, m³ ise kWh kaydını seçin. Enerji panosuna ikinci kaynak eklemeyin. Seçilen istatistiğin aynı gaz tüketimini ve tarihleri gösterdiğinden emin olun.",
@@ -643,6 +645,13 @@
         "90": "90 gün",
         "180": "180 gün",
         "36500": "Sınırsız"
+      }
+    },
+    "gas_kind": {
+      "options": {
+        "auto": "Kendisi bulsun (önerilen)",
+        "bills": "Fatura: her fatura için bir kayıt",
+        "meter": "Sayaç: kendiliğinden ilerler"
       }
     },
     "gas_dates": {

@@ -18,6 +18,8 @@ FACTOR_LIMITS = (5.0, 35.0)  # also other gases
 BILL_GAP = 5  # days; entries further apart than this are bills, not a meter
 LONGEST_BILL = 130  # days; a longer pause is a missing bill, not one long period
 DATES = ('auto', 'end', 'start')
+KINDS = ('auto', 'bills', 'meter')
+BILL_USE_GAP = 20  # days between amounts; a meter that is read daily does not stand still that long, again and again
 
 
 class Period(NamedTuple):
@@ -39,10 +41,16 @@ def is_billed(days) -> bool:
     return not gaps or median(gaps) >= BILL_GAP
 
 
-def _billed(values, today):
+def _billed(values, today, kind='auto'):
+    if kind != 'auto':
+        return kind == 'bills'
     # Today's unfinished meter reading must not change an established cadence.
     closed = sorted(day for day in values if day < today)
-    return is_billed(closed if len(closed) >= 2 else sorted(values))
+    if is_billed(closed if len(closed) >= 2 else sorted(values)):
+        return True
+    # Bills typed into a helper: it has a record every day, but an amount only once a month.
+    used = [day for day in sorted(values) if values[day] > 0]
+    return len(used) >= 2 and median((b - a).days for a, b in zip(used, used[1:])) >= BILL_USE_GAP
 
 
 def _month_after(day: date) -> date:
@@ -73,13 +81,15 @@ def bill_spans(days, dates='auto') -> list[tuple[date, date]]:
     return spans
 
 
-def periods(daily, costs, is_volume: bool, factor: float, today: date, dates='auto') -> list[Period]:
-    """``daily``: {day: gas in m³ or kWh}, ``costs``: {day: money}; both hold what was added on that day."""
+def periods(daily, costs, is_volume: bool, factor: float, today: date, dates='auto', *, kind='auto') -> list[Period]:
+    """``daily``: {day: gas in m³ or kWh}, ``costs``: {day: money}; both hold what was added since the record before.
+
+    ``kind``: what the records are, bills or a meter; 'auto' finds out.
+    """
     daily = _valid_days(daily, today)
-    if _billed(daily, today):
+    if _billed(daily, today, kind):
         return _paired_bills(daily, {}, costs, is_volume, factor, today, dates)
-    # An unobserved day is not zero consumption. Use the same contiguous
-    # calendar-month spans as the two-unit meter path, keeping observed zeroes.
+    # The same calendar-month spans as with two units, keeping observed zeroes.
     return _paired_daily(daily, {}, costs, is_volume, factor, today)
 
 
@@ -129,8 +139,35 @@ def _paired_bills(primary, companion, costs, is_volume, factor, today, dates):
     return result
 
 
+def _settled(values, today) -> tuple[dict[date, float], set[date]]:
+    """({day: amount}, days whose amount stands in a later record) of the finished days.
+
+    Home Assistant's amounts are differences of a running total: after days without a
+    record, the next one also holds what was used on them. Within a month nothing is
+    lost, so those days count with 0. Across a month's end the amount cannot be divided:
+    neither those days nor the record after them are known.
+    """
+    days = sorted(day for day in values if day < today)
+    known, held = {day: values[day] for day in days}, set()
+    for before, after in zip(days, days[1:]):
+        missing = [before + timedelta(days=i) for i in range(1, (after - before).days)]
+        if not missing:
+            continue
+        if missing[0].replace(day=1) == after.replace(day=1):
+            known.update(dict.fromkeys(missing, 0.0))
+            held.update(missing)
+        else:
+            del known[after]
+    return known, held
+
+
 def _paired_daily(primary, companion, costs, is_volume, factor, today):
-    """Month totals of aligned recorded days; do not stretch a period over missing days."""
+    """Month totals of the recorded days; do not stretch a period over days that nobody knows."""
+    primary, held = _settled(primary, today)
+    companion, other_held = _settled(companion, today)
+    costs, _ = _settled(
+        {day: cost for day, cost in costs.items() if type(cost) in (float, int) and math.isfinite(cost)}, today
+    )
     result = []
     start = end = None
     m3 = kwh = cost = 0.0
@@ -141,8 +178,6 @@ def _paired_daily(primary, companion, costs, is_volume, factor, today):
             result.append(Period(start, end, m3, kwh, cost if cost_complete else None, exact))
 
     for day in sorted(primary.keys() | companion.keys()):
-        if day >= today:
-            break
         if start is None or day != end or day.month != start.month:
             finish()
             start = day
@@ -150,23 +185,27 @@ def _paired_daily(primary, companion, costs, is_volume, factor, today):
             exact = cost_complete = True
         end = day + timedelta(days=1)
         amount, other = primary.get(day, 0.0), companion.get(day, 0.0)
-        volume, energy, measured = _both(amount, other, is_volume, factor)
+        in_both = day in primary and day in companion
+        if in_both and (day in held or day in other_held):
+            # The missing side comes with a later record: inferring it here would count it twice.
+            (volume, energy), measured = (amount, other) if is_volume else (other, amount), True
+        else:
+            volume, energy, measured = _both(amount, other, is_volume, factor)
         m3 += volume
         kwh += energy
         # Never divide a partial cost by the full period's consumption.
-        price = costs.get(day)
-        if type(price) in (float, int) and math.isfinite(price):
-            cost += price
+        if day in costs:
+            cost += costs[day]
         else:
             cost_complete = False
         # Both zero readings are a covered day, never inferred gas.
-        exact &= measured or (amount == other == 0 and day in primary and day in companion)
+        exact &= measured or (amount == other == 0 and in_both)
     finish()
     return result
 
 
 def paired_periods(
-    daily, costs, is_volume: bool, factor: float, today: date, dates='auto', *, companion
+    daily, costs, is_volume: bool, factor: float, today: date, dates='auto', *, companion, kind='auto'
 ) -> list[Period]:
     """Opposite-unit gas statistics deliberately selected for the very same consumption.
 
@@ -176,12 +215,12 @@ def paired_periods(
     """
     primary, other = _valid_days(daily, today), _valid_days(companion, today)
     if not any(other.values()):
-        return periods(primary, costs, is_volume, factor, today, dates)
+        return periods(primary, costs, is_volume, factor, today, dates, kind=kind)
     if not any(primary.values()):
-        return periods(other, costs, not is_volume, factor, today, dates)
-    billed = _billed(primary, today)
-    if billed != _billed(other, today):
-        return periods(primary, costs, is_volume, factor, today, dates)
+        return periods(other, costs, not is_volume, factor, today, dates, kind=kind)
+    billed = _billed(primary, today, kind)
+    if billed != _billed(other, today, kind):
+        return periods(primary, costs, is_volume, factor, today, dates, kind=kind)
     if billed:
         return _paired_bills(primary, other, costs, is_volume, factor, today, dates)
     return _paired_daily(primary, other, costs, is_volume, factor, today)
