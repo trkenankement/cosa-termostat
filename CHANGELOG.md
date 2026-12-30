@@ -1,6 +1,6 @@
 # Sürüm notları
 
-## Yayımlanmamış
+## 2026.6
 
 - Home Assistant bağlantısı kopup gelince İstatistik sayfası kendiliğinden ve hemen yenilenir; önceden kayıtlar bir dakikaya, ısı karnesi 10 dakikaya kadar boş kalabiliyordu.
 - Bağlantı yokken İstatistik sayfası artık "okunuyor" göstermez, yalnızca bağlantının koptuğunu söyler.
