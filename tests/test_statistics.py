@@ -28,7 +28,21 @@ class StatisticsTests(unittest.TestCase):
         self.assertEqual(r['heat'], 60)
         self.assertEqual(r['ratio'], 0.5)
         self.assertEqual(r['comfort'], 0.5)
-        self.assertEqual(r['mae'], 0.5)
+        self.assertEqual(r['deviation'], 0.5)
+
+    def test_a_home_that_is_warm_by_itself_is_not_far_from_its_target(self):
+        s = self.stats
+        for minute in range(31):
+            s.observe(self.t + minute * 60, (21.7, 22.0, True, 'schedule', 'home', False))
+        for minute in range(31, 61):  # the night: the target falls, the room stays warm
+            s.observe(self.t + minute * 60, (22.0, 19.0, False, 'schedule', 'sleep', False))
+        r = s.summary(1, 0.5, 'UTC', now=self.t + 3600)
+        self.assertEqual((r['eligible'], r['controlled']), (3600, 1860))
+        self.assertAlmostEqual(r['deviation'], 0.3)
+        warm = LocalStatistics(now=self.t)
+        for minute in range(10):
+            warm.observe(self.t + minute * 60, (22.0, 19.0, False, 'schedule', 'sleep', False))
+        self.assertIsNone(warm.summary(1, 0.5, 'UTC', now=self.t + 600)['deviation'])
 
     def test_an_interrupted_run_counts_with_its_observed_time(self):
         s = self.stats

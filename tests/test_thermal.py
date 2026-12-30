@@ -1,3 +1,5 @@
+import pytest
+
 from custom_components.cosa_termostat.statistics import LocalStatistics
 from custom_components.cosa_termostat.thermal import Thermal
 
@@ -21,14 +23,50 @@ def test_runs_old_store_restore_cap_and_prune():
     assert not Thermal({'runs': [None, {}, {'start': 'bad'}]}, 4000).runs
 
 
-def test_restart_preserves_partial_cycle_without_inventing_observations():
+@pytest.mark.parametrize(
+    'gap, still_on, clean, reason, end',
+    [
+        (30, True, True, None, 960),  # a restart
+        (900, True, True, None, 1830),
+        (901, True, False, 'gap', 1831),
+        (90, False, True, None, 120),  # as between two ordinary readings
+        (600, False, False, 'gap', 30),  # it ended somewhere in the gap: only the part that was seen
+    ],
+)
+def test_a_run_survives_a_short_gap_when_it_heats_before_and_after(gap, still_on, clean, reason, end):
     t = Thermal({}, 0)
     t.observe(0, reading(False))
+    t.observe(10, reading(True))
     t.observe(30, reading(True))
-    t = Thermal(t.data(), 60)
-    t.observe(60, reading(True))
-    t.observe(90, reading(False))
-    assert len(t.runs) == 1 and not t.runs[0].clean
+    t.observe(40, None)
+    t = Thermal(t.data(), 30 + gap)
+    now = 30 + gap
+    t.observe(now, reading(still_on))
+    if still_on:
+        for now in range(now + 60, now + 901, 60):
+            t.observe(now, reading(True))
+        end = now + 30
+        t.observe(end, reading(False))
+    assert [(r.start, r.end, r.clean, r.reason) for r in t.runs] == [(10, end, clean, reason)]
+    assert (t.runs[0].final_age is None) is (reason == 'gap' and not still_on)
+
+
+def test_an_incomplete_run_tells_why():
+    def run(first, *rest):
+        t = Thermal({}, 0)
+        for i, sample in enumerate((first, *rest)):
+            t.observe(60 * i, sample)
+        return Thermal(t.data(), 1000).runs[0].reason
+
+    on, off = reading(True), reading(False)
+    assert run(off, on, on, off) is None
+    assert run(on, on, off) == 'start'
+    assert run(off, on, reading(True, target=23), off) == 'changed'
+    assert run(off, on, reading(True, window=True), off) == 'changed'
+    assert run(off, on, reading(False, target=17)) == 'changed'  # the program or a person ended it
+    old = {'start': 10, 'initial': 20, 'target': 22, 'end': 90, 'final': 21, 'clean': False}
+    assert Thermal({'runs': [old]}, 1000).runs[0].reason is None  # of an older version
+    assert not Thermal({'runs': [{**old, 'reason': 'x'}, {**old, 'seen': 'x'}]}, 1000).runs
 
 
 def test_short_runs_need_three_complete_consecutive_cycles():

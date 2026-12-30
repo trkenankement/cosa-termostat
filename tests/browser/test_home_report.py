@@ -61,8 +61,8 @@ fakeHass.callWS=async m=>{
     requests.push(structuredClone(m));if(report==='fails')throw {code:'unknown_error'};
     const out=structuredClone(report);
     const local=stamp=>new Date(stamp*1000).toLocaleDateString('sv-SE',{timeZone:'Europe/Istanbul'});
-    const runs=(out.thermal?.runs??[]).filter(r=>r.clean&&local(r.start)>=m.start&&local(r.end)<=m.end);
-    const thermal={...out.thermal,runs,complete:runs.length,short:runs.filter(r=>r.end-r.start<300).length};
+    const runs=(out.thermal?.runs??[]).filter(r=>local(r.start)>=m.start&&local(r.end)<=m.end);
+    const thermal={...out.thermal,runs,complete:runs.filter(r=>r.clean).length,short:runs.filter(r=>r.clean&&r.end-r.start<300).length};
     out.selected={start:m.start,end:m.end,available:true,cooling:out.cooling,warming:out.warming,loss:out.loss,thermal};
     if(out.selectedByStart?.[m.start])Object.assign(out.selected,out.selectedByStart[m.start]);
     return out;
@@ -496,7 +496,6 @@ def test_recent_cycles_and_gas_split_are_visible(open_panel):
     }
     runs = [{**run, 'start': run['start'] - i * 7200, 'end': run['end'] - i * 7200} for i in range(8)]
     runs[1].update(end=runs[1]['start'] + 1800, initial_age=301, final_age=300)
-    runs.insert(0, {**run, 'clean': False})
     page = open_report(open_panel, 'en', options=panel_page.PHONE, thermal={'runs': runs, 'complete': 8, 'short': 0})
     cycles = page.locator('#demand-runs')
     expect(cycles.locator('details')).not_to_have_attribute('open', '')
@@ -563,13 +562,35 @@ def test_recent_cycle_across_midnight_and_missing_readings_on_small_phone(open_p
     )
 
 
-def test_incomplete_or_out_of_range_cycles_are_not_counted(open_panel):
-    partial = {'clean': False, 'start': 1798203600, 'end': 1798207200, 'target': 22, 'readings': 0}
+def test_incomplete_cycles_are_listed_with_the_reason_but_not_averaged(open_panel):
+    base = {'initial': 20, 'final': 21, 'initial_age': 1, 'final_age': 1, 'target': 22, 'readings': 5}
+    end = 1798207200
+    runs = [
+        {**base, 'start': end - i * 7200 - minutes * 60, 'end': end - i * 7200, 'clean': reason == '', 'reason': reason}
+        for i, (minutes, reason) in enumerate([(100, None), (90, 'gap'), (80, 'start'), (40, 'changed'), (20, '')])
+    ]
+    page = open_report(open_panel, options=panel_page.PHONE, thermal={'runs': runs, 'complete': 1, 'short': 0})
+    cycles = expand(page, '#demand-runs')
+    expect(cycles.locator('.recentRuns li')).to_have_count(5)
+    expect(cycles.locator('.runNote')).to_have_text(
+        ['Kaydı eksik', 'Kayıt kesildi, süre yaklaşık', 'Başlangıcı görülmedi', 'Hedef ya da mod değişti']
+    )
+    expect(cycles.locator('.runSummaryMetric b').first).to_have_text('30,0 dk')  # of 40 and 20
+    expect(cycles).to_contain_text('Kaydı eksik çevrimler ortalamaya katılmaz.')
+    behavior = expand(page, '#heating-behavior')
+    expect(behavior.locator('.behaviorMetric').first).to_have_text(
+        'Kısa çevrimYok5 dakikadan kısa · 1 tam çevrim içinde'
+    )
+    assert page.evaluate('document.scrollingElement.scrollWidth') <= page.viewport_size['width']
+
+
+def test_out_of_range_cycles_are_not_counted(open_panel):
+    partial = {'clean': False, 'start': 1798203600, 'end': 1798203600, 'target': 22, 'readings': 0}
     outside = {**partial, 'clean': True, 'start': 1798203600 - 40 * 86400, 'end': 1798207200 - 40 * 86400}
     page = open_report(open_panel, 'en', thermal={'runs': [partial, outside], 'complete': 1, 'short': 0})
     cycles = expand(page, '#demand-runs')
     expect(cycles.locator('.recentRuns')).to_have_count(0)
-    expect(cycles).to_contain_text('No completed recorded cycle in selected period')
+    expect(cycles).to_contain_text('No finished cycle recorded in selected period')
 
 
 def test_gas_split_missing_baseline_is_not_reported_as_zero(open_panel):

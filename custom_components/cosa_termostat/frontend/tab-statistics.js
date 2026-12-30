@@ -355,20 +355,20 @@ function tooEarly({ t: { statistics }, stats }, answer) {
 /** Expose only existing verified diagnostic fields, with their original time scope. */
 function heatingBehavior(panel, answer) {
   const { format, t: { statistics, unit } } = panel;
-  const runs=selectedRuns(panel), count=runs.length;
+  const runs=selectedRuns(panel).filter(run=>run.clean), count=runs.length;
   const short=runs.filter(run=>run.end-run.start<300).length;
   const shortKnown=count>0;
   // Aggregate prediction accuracy has no per-event timestamp in the fixture.
   const score=panel.report.selected?.thermal?.accuracy;
   const scoreKnown=Number.isFinite(score?.count)&&score.count>=10&&Number.isFinite(score.mae);
-  const deviationKnown = isEnough(answer.eligible) && Number.isFinite(answer.mae);
+  const deviationKnown = isEnough(answer.controlled) && Number.isFinite(answer.deviation);
   const metric = (icon, label, value, note) => h('div.behaviorMetric', null, h('span.kpiLabel.small', null, glyph(icon),h('span',null,label)), h('b', { class: value === statistics.behaviorUnknown ? 'behaviorMissing' : '' }, value), note && h('span.small', null, note));
   return h('section.surface.folded', { id:'heating-behavior' },
     foldable(panel,'selectedBehavior',statistics.behaviorHeading,
     h('div.behaviorGrid.withAccuracy', null,
-      metric('refresh',statistics.shortDemandTitle, shortKnown ? format.number(short, '', 0) + ' / ' + format.number(count, '', 0) : statistics.behaviorUnknown,
-        statistics.selectedShortScope),
-      metric('signal',statistics.targetDeviationTitle, deviationKnown ? format.celsius(answer.mae, 2) : statistics.behaviorUnknown, statistics.targetDeviationScope),
+      metric('refresh',statistics.shortDemandTitle, shortKnown ? (short ? format.number(short, '', 0) : statistics.shortDemandNone) : statistics.behaviorUnknown,
+        shortKnown ? statistics.shortDemandNote(format.number(count, '', 0)) : statistics.shortDemandMissing),
+      metric('signal',statistics.targetDeviationTitle, deviationKnown ? format.celsius(answer.deviation, 2) : statistics.behaviorUnknown, statistics.targetDeviationScope),
       metric('timer',statistics.accuracyTitle, scoreKnown ? format.number(score.mae / 60, unit.minutes, 1) : statistics.behaviorUnknown, scoreKnown ? statistics.accuracyErrorNote : statistics.selectedAccuracyScope))));
 }
 
