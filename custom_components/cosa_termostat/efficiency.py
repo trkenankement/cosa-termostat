@@ -160,7 +160,7 @@ def estimate(rows, flow_cfg, curve, comfort=None, current=None, cycle=None) -> d
     heated = heated_days((r[0], r[4], r[5]) for r in rows)
     rows = [r for r in rows if r[0] in heated]
     hours = [(room, out, osec) for _d, room, out, osec, _h, _v, _t in rows]
-    days = {}
+    days: dict = {}
     for day, room, out, osec, heat, valid, _t in rows:
         acc = days.setdefault(day, [0.0, 0.0, 0.0, 0.0])
         acc[0] += (room - out) * osec
@@ -170,11 +170,11 @@ def estimate(rows, flow_cfg, curve, comfort=None, current=None, cycle=None) -> d
     points = [(a[0] / a[1], a[2] / a[3]) for a in days.values() if a[1] >= 20 * 3600 and a[3] >= 20 * 3600]
     fit = signature(points)
     measured = fit is not None and fit['r2'] >= 0.5 and -2.0 <= fit['gains'] <= 10.0
-    gains = fit['gains'] if measured else ASSUMED_GAINS
+    gains = fit['gains'] if fit is not None and measured else ASSUMED_GAINS
     loss = cycling_loss(cycle)
     result = {
         'available': True,
-        'hours': round(sum(s for *_x, s in hours) / 3600),
+        'hours': int(sum(s for *_x, s in hours) // 3600),  # whole hours: 71.8 are not yet the 72 of three days
         'preliminary': sum(s for *_x, s in hours) < PRELIMINARY_HOURS * 3600,
         'gains': round(gains, 1),
         'gains_source': 'measured' if measured else 'assumed',

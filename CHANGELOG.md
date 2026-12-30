@@ -1,5 +1,10 @@
 # Sürüm notları
 
+## Yayımlanmamış
+
+- Tasarruf tahminindeki kayıt süresi yukarı yuvarlanmaz; üç gün dolmadan "72 sa" yazabiliyordu.
+- Yeni istatistik saatleri bellekte daha az yer tutar.
+
 ## 2026.6
 
 - Home Assistant bağlantısı kopup gelince İstatistik sayfası kendiliğinden ve hemen yenilenir; önceden kayıtlar bir dakikaya, ısı karnesi 10 dakikaya kadar boş kalabiliyordu.

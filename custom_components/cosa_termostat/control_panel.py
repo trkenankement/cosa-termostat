@@ -129,8 +129,8 @@ def _pid_window(runtime):
     combi = getattr(getattr(auto, 'state', None), 'endpoint', {}).get('combiSettings') if auto else None
     if not isinstance(combi, dict):
         return None
-    out = {k: combi.get(k) for k in ('pidWindowLow', 'pidWindowHigh')}
-    out = {k: float(v) if p.number(v, 0, 5) else None for k, v in out.items()}
+    reported = {k: combi.get(k) for k in ('pidWindowLow', 'pidWindowHigh')}
+    out = {k: float(v) if p.number(v, 0, 5) else None for k, v in reported.items()}
     return out if any(v is not None for v in out.values()) else None
 
 

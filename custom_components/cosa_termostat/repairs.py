@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import probatio as vol
 
 from homeassistant.components.repairs import ConfirmRepairFlow, RepairsFlow
@@ -11,6 +13,8 @@ from homeassistant.core import HomeAssistant
 class StatisticsClockFlow(RepairsFlow):
     def __init__(self, entry_id):
         self.entry_id = entry_id
+        self._runtime: Any = None  # as shown in the form
+        self.offset = 0.0
 
     async def async_step_init(self, user_input=None):
         return await self.async_step_confirm()
@@ -21,7 +25,7 @@ class StatisticsClockFlow(RepairsFlow):
 
         entry = self.hass.config_entries.async_get_entry(self.entry_id)
         runtime = getattr(entry, 'runtime_data', None)
-        if getattr(runtime, 'statistics_shadow', None) is None:
+        if runtime is None or getattr(runtime, 'statistics_shadow', None) is None:
             return self.async_abort(reason='changed')
         if user_input is not None:
             if runtime is not self._runtime or not confirm_clock(runtime, self.offset):

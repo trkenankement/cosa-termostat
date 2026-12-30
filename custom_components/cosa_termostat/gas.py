@@ -116,7 +116,8 @@ def _both(amount, companion, is_volume, factor):
 
 def _paired_bills(primary, companion, costs, is_volume, factor, today, dates):
     """Pair bills only when both their dates match. Never count an overlapping bill twice."""
-    first, second = {}, {}
+    first: dict = {}
+    second: dict = {}
     for values, found in ((primary, first), (companion, second)):
         days = [day for day in sorted(values) if values[day] > 0]
         for span, day in zip(bill_spans(days, dates), days):
@@ -168,7 +169,7 @@ def _paired_daily(primary, companion, costs, is_volume, factor, today):
     costs, _ = _settled(
         {day: cost for day, cost in costs.items() if type(cost) in (float, int) and math.isfinite(cost)}, today
     )
-    result = []
+    result: list[Period] = []
     start = end = None
     m3 = kwh = cost = 0.0
     exact = cost_complete = True

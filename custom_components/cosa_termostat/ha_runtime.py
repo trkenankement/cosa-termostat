@@ -7,6 +7,7 @@ from datetime import datetime, time as wall_time, timedelta, timezone
 import logging
 import re
 from time import monotonic
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from .const import DEMO, PHYSICAL, PAIRING_SECONDS
@@ -47,7 +48,7 @@ class EntryRuntime(SharedState):
         self._clock_source = None
 
     @property
-    def simulation(self):
+    def simulation(self):  # type: ignore[override]
         return self.kind == DEMO
 
     def snapshot(self):
@@ -434,7 +435,7 @@ async def create_runtime(config_dir, data, executor, time_zone=None):
     path = await executor(entry_directory, config_dir, data['storage'])
     store = FilePendingStore(path)
     if data['kind'] == DEMO:
-        backend = DemoPeer(store)
+        backend: Any = DemoPeer(store)
         runtime = EntryRuntime(backend, DEMO)
         try:
             await backend.start()
@@ -451,7 +452,7 @@ async def create_runtime(config_dir, data, executor, time_zone=None):
             template['config']['endpoint']['timeZone'] = time_zone  # the weekly program runs by it
         auto = AutoStartup(template, DeviceState(_identity(template), stored_state))
         auth = DeviceStore.peer_auth(profile)
-        holder = {}
+        holder: dict = {}
         backend = LocalMQTT(
             auto.identity,
             auth,

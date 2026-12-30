@@ -43,7 +43,7 @@ SETTING_FIELDS = frozenset(
 )
 
 
-def number(v: Any, lo: float, hi: float) -> bool:
+def number(v: Any, lo: float, hi: float) -> TypeGuard[float]:
     return type(v) in (int, float) and lo <= v <= hi and math.isfinite(v)
 
 
