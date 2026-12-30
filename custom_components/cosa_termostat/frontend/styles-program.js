@@ -13,7 +13,7 @@ export const PROGRAM = `
 .timeline { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-2); align-items: center; user-select: none; }
 .timeline .day { width: 100%; padding: 0 var(--space-2); border-color: transparent; }
 .timeline .day.current { background: var(--tint); }
-.axis { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); }
+.axis { display: flex; justify-content: space-between; font-size: var(--font-tiny); color: var(--muted); }
 .dayLine { position: relative; }
 .bar { display: flex; height: 38px; touch-action: pan-y; }
 .cell {
@@ -64,7 +64,7 @@ export const PROGRAM = `
 }
 .weekDay:disabled { opacity: 1; }
 .weekDay[aria-pressed=true] { background: var(--tint); box-shadow: inset 3px 0 var(--main); }
-.weekAxis { display: flex; justify-content: space-between; padding: 0 var(--space-2) 0 calc(2.9rem + var(--space-2)); font-size: 0.75rem; color: var(--muted); }
+.weekAxis { display: flex; justify-content: space-between; padding: 0 var(--space-2) 0 calc(2.9rem + var(--space-2)); font-size: var(--font-tiny); color: var(--muted); }
 .profileBar { position: relative; display: flex; gap: 2px; height: 24px; min-width: 0; }
 .profileBar .part { flex: 1 1 0; min-width: 1px; border-radius: 3px; background: var(--fill); }
 .changedParts { position: absolute; inset: auto 0 -5px; display: flex; height: 3px; }
