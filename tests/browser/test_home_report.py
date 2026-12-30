@@ -114,6 +114,19 @@ def test_missing_reference_month_does_not_become_zero_usage(open_panel):
     expect(gas).to_contain_text('33')
 
 
+def test_gas_records_that_come_a_day_late_are_still_compared(open_panel):
+    periods = [dict(period) for period in REPORT['periods']]
+    periods[-1].update(span=['2026-12-01', '2026-12-23'], days=23, m3=46, kwh=489.44)
+    forecast = {'available': False, 'month': ['2026-12-01', '2026-12-31'], 'through': '2026-12-24', 'reason': 'weather'}
+    page = open_report(open_panel, 'en', periods=periods, gas_forecast=forecast)
+    gas = expand(page, '#gas')
+    expect(gas).to_contain_text('23 recorded days')
+    expect(gas.locator('.smartGasTile')).to_have_count(4)
+    projection = page.locator('#gas-projection')
+    expect(projection).to_contain_text('Recorded consumption this month')
+    expect(projection).to_contain_text('46.0 m³')
+
+
 def test_noncalendar_bills_are_not_allocated_to_months(open_panel):
     periods = [
         {'span': ['2026-10-15', '2026-11-13'], 'm3': 90, 'kwh': 957.6, 'cost': 1500, 'days': 30},
@@ -575,8 +588,7 @@ def test_incomplete_cycles_are_listed_with_the_reason_but_not_averaged(open_pane
     expect(cycles.locator('.runNote')).to_have_text(
         ['Kaydı eksik', 'Kayıt kesildi, süre yaklaşık', 'Başlangıcı görülmedi', 'Hedef ya da mod değişti']
     )
-    expect(cycles.locator('.runSummaryMetric b').first).to_have_text('30,0 dk')  # of 40 and 20
-    expect(cycles).to_contain_text('Kaydı eksik çevrimler ortalamaya katılmaz.')
+    expect(cycles).to_contain_text('Son 5 çevrim')
     behavior = expand(page, '#heating-behavior')
     expect(behavior.locator('.behaviorMetric').first).to_have_text(
         'Kısa çevrimYok5 dakikadan kısa · 1 tam çevrim içinde'

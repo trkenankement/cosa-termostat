@@ -3,7 +3,6 @@ export const REPORT = `
 .reportTiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:var(--space-2); }
 .reportHeading { display:flex; align-items:baseline; justify-content:space-between; gap:var(--space-2); flex-wrap:wrap; margin-bottom:var(--space-3); }
 .reportHeading h2 { margin:0; }
-.estimateBadge { color:var(--muted); border:var(--line); border-radius:20px; padding:2px 8px; }
 .forecast { margin-top: var(--space-3); padding: var(--space-3); border-radius: var(--round-small); background: var(--tint); }
 .gasCard { display:grid; gap:var(--space-2); align-content:start; }
 .gasCard h2 { margin:0; }

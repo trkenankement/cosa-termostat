@@ -26,13 +26,13 @@ export function homeReportCard(panel) {
   return h('section.surface.folded',{id:'home-report'},
     foldable(panel,'selectedHome',report.heading,
       h('div.reportTiles',null,
-        cooling?.available ? holding(panel,cooling) : tile('report-holding',report.coolingTitle,report.selectedUnavailable,report.selectedHoursMissing),
-        warmingResult?.available ? warming(panel,warmingResult) : tile('report-warming',report.warmingTitle,report.selectedUnavailable,report.selectedWarmupsMissing),
-        heatLoss?.available ? loss(panel,{loss:heatLoss,gas:answer.gas}) : tile('report-loss',report.loss,report.selectedUnavailable,report.selectedWeatherGasMissing))));
+        cooling?.available ? holding(panel,cooling) : tile('report-holding',report.coolingTitle,report.selectedUnavailable,report.selectedHoursMissing,null,true),
+        warmingResult?.available ? warming(panel,warmingResult) : tile('report-warming',report.warmingTitle,report.selectedUnavailable,report.selectedWarmupsMissing,null,true),
+        heatLoss?.available ? loss(panel,{loss:heatLoss,gas:answer.gas}) : tile('report-loss',report.loss,report.selectedUnavailable,report.selectedWeatherGasMissing,null,true))));
 }
 
-const tile = (id,name,value,note,secondary) => h('div.reportMetric',{id},
-  h('span.kpiLabel.small',null,glyph({'report-holding':'wind','report-warming':'flame','report-loss':'signal'}[id]),h('span',null,name)),value && h('b',null,value),secondary && h('span.reportSecondary',null,secondary),
+const tile = (id,name,value,note,secondary,missing) => h('div.reportMetric',{id},
+  h('span.kpiLabel.small',null,glyph({'report-holding':'wind','report-warming':'flame','report-loss':'signal'}[id]),h('span',null,name)),value && h('b',{class:missing?'behaviorMissing':''},value),secondary && h('span.reportSecondary',null,secondary),
   note && h('span.small',null,note));
 
 function holding({ t: { report,unit }, format }, { available, per_hour: perHour, outdoor, missing }) {
@@ -74,6 +74,11 @@ function recordedInterval(periods,span) {
   const sum=key=>rows.every(p=>Number.isFinite(p[key]))?rows.reduce((n,p)=>n+p[key],0):null;
   return {span,days,kwh:sum('kwh'),m3:sum('m3'),cost:sum('cost'),outdoor:rows.every(p=>Number.isFinite(p.outdoor))?rows.reduce((n,p)=>n+p.outdoor*p.days,0)/days:null};
 }
+/** This month's gas up to its last record: readings and bills can arrive some days late. */
+function monthSoFar(periods,first,through) {
+  const ends=periods.filter(p=>validAmount(p)&&p.span[0]>=first&&p.span[1]<=through).map(p=>p.span[1]).sort();
+  return ends.length?recordedInterval(periods,[first,ends.at(-1)]):null;
+}
 export function selectedRuns(panel) {
   const {start,end}=panel.stats.range;
   const zone=panel.format.zone;
@@ -91,7 +96,7 @@ export function gasCard(panel) {
   if (source.converted===false) return card(h('p.small',null,gas.projection.reason.unit));
   const today=panel.stats.today(), month=monthSpan(today);
   const through=forecast?.through??new Date(Date.parse(today)-86400000).toISOString().slice(0,10);
-  const current=recordedInterval(periods,[month[0],through]);
+  const current=monthSoFar(periods,month[0],through);
   const spans=[-1,-2,-3].map(offset=>monthSpan(today,offset));
   const previous=spans.map(span=>recordedInterval(periods,span)).filter(Boolean);
   const count=previous.length;
@@ -137,7 +142,7 @@ export function gasCard(panel) {
       tile(gas.smartCurrentGas,daily(now),gas.smartCurrentDay(current.days)),
       tile(gas.smartPreviousGas,daily(baseline),gas.smartPreviousDays(days)),
       tile(gas.smartOutdoorDifference,tempStatus,
-        outsideDiff===null?gas.smartWeatherMissing:format.celsius(currentOutside)+' / '+format.celsius(priorOutside)),
+        outsideDiff!==null&&format.celsius(currentOutside)+' / '+format.celsius(priorOutside)),
       tile(gas.smartCostDifference,costKnown?signedCost(costDifference):'\u2014',
         costKnown?format.money(nowCost,source.currency)+' / '+format.money(previousCost,source.currency)+gas.dailySuffix:gas.splitCostUnavailable,
         costDifference<-.005?'gasFavourable':costDifference>.005?'gasUnfavourable':'')),
@@ -153,7 +158,7 @@ export function gasProjection(panel) {
   const {t:{gas},format,stats}=panel,words=gas.projection;
   const today=stats.today(),monthly=monthSpan(today);
   const through=estimate?.through??new Date(Date.parse(today)-86400000).toISOString().slice(0,10);
-  const record=recordedInterval(periods,[monthly[0],through]);
+  const record=monthSoFar(periods,monthly[0],through);
   const value=(kwh,m3)=>gasVolume(format,source,kwh,m3);
   const money=cost=>format.money(cost,source.currency);
   const range=(low,high)=>low+' \u2013 '+high;
@@ -163,7 +168,8 @@ export function gasProjection(panel) {
     estimate?.available?h('div.forecastKpis',null,
       h('div.forecastKpi',null,h('span.small',null,words.monthCost),Number.isFinite(estimate.cost)?[h('div.statVal.big',null,money(estimate.cost)),h('span.small',null,range(money(estimate.low_cost),money(estimate.high_cost)))]:h('span.small',null,words.noCost)),
       h('div.forecastKpi',null,h('span.small',null,words.monthGas),h('div.statVal.big',{id:'gas-projection-value'},value(estimate.kwh)),h('span.small',null,range(value(estimate.low_kwh),value(estimate.high_kwh)))))
-    : estimate&&[h('p.small',null,words.reason[estimate.reason]??words.reason.calibration),estimate.benchmark&&row('calendar',words.benchmark,value(estimate.benchmark.kwh,estimate.benchmark.m3),words.benchmarkNote(format.span(estimate.benchmark.span,true)))],
+    : estimate&&[h('p.small',null,words.reason[estimate.reason]??words.reason.calibration),
+      record&&row('flame',words.recorded,value(record.kwh,record.m3),format.span(record.span,true)),estimate.benchmark&&row('calendar',words.benchmark,value(estimate.benchmark.kwh,estimate.benchmark.m3),words.benchmarkNote(format.span(estimate.benchmark.span,true)))],
     gasSplit(panel,answer,record));
 }
 
@@ -212,12 +218,7 @@ export function cycleHistoryCard(panel) {
   const rise = run => known(run.initial, run.initial_age) && known(run.final, run.final_age) ? run.final - run.initial : null;
   const empty = answer == null ? report.readingRuns : !answer.available ? report.unavailableRuns : report.selectedRunsMissing;
   const shown = selectedRuns(panel).slice(0,5);
-  // The duration of a run that was cut by a new target is known; one with a gap is not sure.
-  const measured = shown.filter(run => run.clean || run.reason === 'changed');
-  const rises = measured.map(rise).filter(Number.isFinite);
   const longest = Math.max(1, ...shown.map(elapsed));
-  const average = values => values.reduce((sum, value) => sum + value, 0) / values.length;
-  const stat = (name, value) => h('div.runSummaryMetric', null, h('span.small', null, name), h('b', null, value));
   const metric = (cls, title, value) => h('div.' + cls, null, h('span.small.runLabel', null, title), h('b', null, value));
   const recent = run => h('li.runItem', null,
     h('div.runWhen', null, h('span.small.runLabel', null, report.runWhen), h('b', null, interval(run)),
@@ -229,14 +230,10 @@ export function cycleHistoryCard(panel) {
     metric('runDelta', report.runDelta, change(rise(run))));
   return h('section.surface.folded', { id: 'demand-runs' },
     foldable(panel, 'selectedRuns', report.selectedCyclesHeading,
-    h('h2', null, report.selectedRecentRuns),
     shown.length ? [
-      h('div.runSummary', null,
-        stat(report.averageRun, measured.length ? duration(average(measured.map(elapsed))) : '—'),
-        stat(report.averageRise, rises.length ? change(average(rises)) : '—')),
+      h('p.small', null, report.selectedRecentRuns(shown.length)),
       h('div.runHeader', { 'aria-hidden': 'true' },
         [report.runWhen, report.runDuration, report.runRoom, report.runDelta].map(label => h('span.small', null, label))),
       h('ol.recentRuns', null, shown.map(recent)),
-      measured.length < shown.length && h('p.small', null, report.runsLeftOut),
     ] : h('p.small', null, empty)));
 }

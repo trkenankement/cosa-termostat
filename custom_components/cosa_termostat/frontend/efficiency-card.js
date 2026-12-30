@@ -7,14 +7,14 @@ const isNumber = value => typeof value === 'number' && Number.isFinite(value);
 
 export function efficiencyCard(panel, estimate) {
   const { t: { efficiency }, format } = panel;
-  const card = (...content) => h('section.surface', { id: 'stats-efficiency' }, h('div.reportHeading', null, h('h2', null, efficiency.heading), h('span.small.estimateBadge', null, efficiency.estimateBadge)), content);
+  const card = (...content) => h('section.surface', { id: 'stats-efficiency' }, h('div.reportHeading', null, h('h2', null, efficiency.heading)), content);
   const reason=estimate?.available?null:({outdoor_history:efficiency.needsOutdoor,no_heating:efficiency.noHeating}[estimate?.reason]??efficiency.none);
   estimate=estimate??{};
   const percent = value => format.percent(value, 1);
   const missing = panel.t.statistics.behaviorUnknown;
   const sign = value => isNumber(value) && Math.abs(value) >= .05 ? (value > 0 ? 'gasFavourable' : 'gasUnfavourable') : null;
   const tile = (icon, name, value, note, sign, title) => h('div.efficiencyMetric', { title },
-    h('span.kpiLabel.small', null, glyph(icon), h('span',null,name)), h('b', { class: sign ?? '' }, value), note && h('span.small', null, note));
+    h('span.kpiLabel.small', null, glyph(icon), h('span',null,name)), h('b', { class: value === missing ? 'behaviorMissing' : sign ?? '' }, value), note && h('span.small', null, note));
   const flow = estimate.flow ?? {};
   const flowValue = isNumber(flow.saving) ? (flow.saving < -.05 ? '−' : '')+percent(Math.abs(flow.saving))
     : isNumber(flow.efficiency_recommended) ? percent(flow.efficiency_recommended) : missing;

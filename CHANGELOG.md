@@ -6,6 +6,8 @@
 - "Akıllı ısıtma doğruluğu" artık "Isınma tahmininin hatası" adını taşır ve her zaman son 90 güne bakar; gün ve hafta görünümünde hiç dolamıyordu.
 - Home Assistant'ı yeniden başlatmak süren ısınma ölçümünü artık silmez.
 - İstatistik kartlarının adları ve açıklamaları sadeleşti. Anlaşılmayan °C·sa satırları, süre ölçeği ve yinelenen bilgiler kalktı.
+- Gaz kaydı bir iki gün geriden gelince "Bu ay ve önceki 3 ay" karşılaştırması artık boş kalmaz; son kayıtlı güne kadar karşılaştırır. Ay sonu tahmini yapılamıyorsa bu ayın kayıtlı tüketimi yazar.
+- Çevrim listesindeki ayrı ortalama kalktı; üstteki ortalama çevrim süresiyle çelişiyordu.
 - Panelde gösterilmeyen metinler silindi.
 
 ## 2026.8

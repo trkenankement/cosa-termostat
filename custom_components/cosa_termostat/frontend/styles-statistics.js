@@ -58,9 +58,6 @@ export const STATISTICS = `
 .gasProjection .statVal { margin-top: var(--space-3); }
 .statSummaryTile:first-child { border-inline-start:4px solid var(--heat); }
 .statSummaryTile:last-child { border-inline-end:4px solid var(--heat); }
-.runSummary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-2); margin:var(--space-3) 0; }
-.runSummaryMetric { border:var(--line); border-radius:var(--round-small); padding:var(--space-2); display:grid; gap:var(--space-1); min-width:0; overflow-wrap:anywhere; }
-.runSummaryMetric b { font-size:var(--font-title); }
 .recentRuns { list-style:none; margin:var(--space-1) 0; padding:0; }
 .runHeader { display:none; }
 .runItem { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:var(--space-3); row-gap:var(--space-2); align-items:baseline; padding:var(--space-3) 0; }
@@ -89,7 +86,6 @@ export const STATISTICS = `
 .statHero { display:grid; gap:var(--space-2); justify-items:start; align-content:start; }
 .efficiencyGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-2); }
 .behaviorGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-2); }
-.behaviorMetric b.behaviorMissing { font-size:var(--font); color:var(--muted); }
 @container page (max-width:899px) { .behaviorGrid.withAccuracy .behaviorMetric:last-child { grid-column:1/-1; } }
 @container page (min-width:900px) { .behaviorGrid.withAccuracy { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @container page (min-width:900px) { .efficiencyGrid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
@@ -127,8 +123,6 @@ tr > :first-child { text-align: left; }
 .tooltipMetric .tooltipTarget::before { background:var(--text); }
 
 .gasCard .gasSplit { margin-block:0 var(--space-3); }
-.runSummaryMetric b { font-size:clamp(1.18rem,3.2cqw,1.55rem); line-height:1.15; font-weight:650; }
-.runSummaryMetric .small { font-size:var(--font-small); color:var(--muted); }
 .runWhen b,.runRoom b,.runDelta b { font-variant-numeric:tabular-nums; }
 .runDuration b { font-weight:650; font-variant-numeric:tabular-nums; }
 .runRoom b { font-weight:550; }
@@ -139,7 +133,7 @@ tr > :first-child { text-align: left; }
 .kpiLabel { display:flex; align-items:flex-start; gap:6px; font-weight:550; color:var(--muted); line-height:1.3; }
 .kpiLabel .glyph { flex:none; width:17px; height:17px; color:var(--muted); }
 .efficiencyMetric b,.behaviorMetric b,.reportMetric b { font-size:var(--font-metric); font-weight:650; font-variant-numeric:tabular-nums; line-height:1.16; }
-.behaviorMetric b.behaviorMissing { font-size:var(--font); font-weight:600; }
+.behaviorMetric b.behaviorMissing,.reportMetric b.behaviorMissing,.efficiencyMetric b.behaviorMissing { font-size:var(--font); font-weight:600; color:var(--muted); }
 .efficiencyMetric > .small:last-child,.behaviorMetric > .small:last-child,.reportMetric > .small:last-child { line-height:1.4; }
 .reportMetric .reportSecondary { font-size:var(--font-small); color:var(--muted); font-weight:550; }
 @container page (min-width:900px) { .kpiLabel { min-height:2.5em; } }

@@ -681,7 +681,6 @@ const TABLE = {
   },
 
   efficiency: {
-    estimateBadge: ['Tahmin', 'Estimate'],
     coolerShort: ['1 °C düşürürseniz', 'If you lower it by 1 °C'],
     coolerShortNote: ['Bu kadar az gaz yanar.', 'This much less gas is used.'],
     scheduleShort: ['Programın tasarrufu', 'Saved by the program'],
@@ -733,7 +732,6 @@ const TABLE = {
     selectedHoursMissing: ['D\u00f6nem i\u00e7in saatlik so\u011fuma kayd\u0131 gerekli', 'Hourly cooling records needed for period'],
     selectedWarmupsMissing: ['D\u00f6nem i\u00e7in \u0131s\u0131nma kay\u0131tlar\u0131 gerekli', 'Warm-up records needed for period'],
     selectedWeatherGasMissing: ['D\u00f6nem i\u00e7in hava ve gaz kay\u0131tlar\u0131 gerekli', 'Weather and gas records needed for period'],
-    estimateBadge: ['Kayıtlara dayalı tahmin', 'Record-based estimate'],
     coolingTitle: ['Soğuma hızı', 'Cooling rate'],
     coolingContext: [outdoor =>  'Isıtma kapalı · dışarıda ort. ' + outdoor, outdoor => 'Heating off · outside avg. ' + outdoor],
     warmingTitle: ['Isınma hızı', 'Warming rate'],
@@ -741,7 +739,7 @@ const TABLE = {
     coldCostContext: ['Fatura kayıtlarından', 'From the billing records'],
     dayUnitShort: ['/gün', '/day'],
     selectedCyclesHeading: ['Isıtma çevrimleri', 'Heating cycles'],
-    selectedRecentRuns: ['Son 5 çevrim', 'Last 5 cycles'],
+    selectedRecentRuns: [n => `Son ${n} çevrim`, n => n === 1 ? 'Last cycle' : `Last ${n} cycles`],
     selectedRunsMissing: ['Seçili dönemde biten çevrim kaydı yok.', 'No finished cycle recorded in selected period.'],
     runReasons: {
       changed: ['Hedef ya da mod değişti', 'Target or mode changed'],
@@ -749,12 +747,9 @@ const TABLE = {
       start: ['Başlangıcı görülmedi', 'Start not seen'],
       unknown: ['Kaydı eksik', 'Incomplete record'],
     },
-    runsLeftOut: ['Kaydı eksik çevrimler ortalamaya katılmaz.', 'Cycles with incomplete records are left out of the mean.'],
     recentRuns: ['Son 5 tamamlanan ısıtma çevrimi', 'Last 5 completed heating cycles'],
     runWhen: ['Tarih ve saat', 'Date and time'],
     runDelta: ['Oda değişimi', 'Room change'],
-    averageRun: ['Ortalama süre', 'Mean duration'],
-    averageRise: ['Ort. sıcaklık artışı', 'Mean room change'],
     runDuration: ['Süre', 'Duration'],
     runRoom: ['Oda: ilk → son', 'Room: start → end'],
     readingRuns: ['Çevrim kayıtları yükleniyor…', 'Loading cycle records…'],

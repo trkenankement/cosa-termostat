@@ -602,7 +602,10 @@ def test_current_month_weather_attribution_uses_weighted_exact_calendar_referenc
     assert math.isclose(comparison['weather_money'], expected['weather'] * before * 10 * 1.5)
     assert math.isclose(comparison['own_money'], expected['own'] * before * 10 * 1.5)
     assert hr.current_month_comparison(bills, daily, today, None) is None
-    assert hr.current_month_comparison(bills, daily, date(2027, 1, 12), 5) is None
+    # The reading of the last day is late: the recorded days are compared, not nothing at all.
+    assert hr.current_month_comparison(bills, daily, date(2027, 1, 12), 5) == comparison
+    late_start = [*bills[:2], bills[2]._replace(first=date(2027, 1, 2))]
+    assert hr.current_month_comparison(late_start, daily, today, 5) is None
     # A month in the recorded gas reference must not be dropped merely because
     # its weather record is sparse.
     missing = {day: row for day, row in daily.items() if day.month != 11}
