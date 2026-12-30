@@ -1,6 +1,9 @@
 """Read-only calendar-month gas estimates; no external weather or additional storage."""
 
-from datetime import timedelta
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date, timedelta
 from math import isfinite, sqrt
 from statistics import median
 
@@ -85,6 +88,132 @@ def _comparable(a, b):
     return abs(a - b) <= max(24.0, 0.25 * max(a, b))
 
 
+@dataclass(frozen=True)
+class _Month:
+    """What is known of the current month: its gas so far, and the heat need of its days."""
+
+    start: date
+    today: date
+    remaining: int  # days that are still to come, with today
+    past: list  # earlier gas periods
+    actual: float  # kWh measured this month
+    measured_days: set
+    unobserved: list  # days so far without measured gas
+    own: dict  # day: heat need
+    recent: list  # heat need of the last days
+
+    @property
+    def elapsed(self) -> int:
+        return (self.today - self.start).days
+
+    @property
+    def modeled_days(self) -> int:
+        return self.remaining + len(self.unobserved)
+
+
+def _by_weather(daily, month: _Month) -> dict | None:
+    """From the heat need, as earlier periods relate it to gas. None: they do not cover this weather."""
+    x_now = median(month.recent)
+    rows = []
+    for p in month.past:
+        if not 14 <= p.days <= 45:
+            continue
+        known = _values(daily, p.first, p.end, 4)
+        if len(known) >= MIN_COVERAGE * p.days:
+            rows.append((sum(known.values()) / len(known), p.kwh / p.days, p.days))
+    fit = _fit(rows)
+    if not fit or not fit[4] - MIN_SPREAD <= x_now <= fit[5] + MIN_SPREAD:
+        return None
+    base, slope, rmse, r2, _lo, _hi = fit
+    own, measured, modeled_days = month.own, month.measured_days, month.modeled_days
+    calibration = 1.0
+    covered = measured & own.keys()
+    if len(measured) >= MIN_DAYS and len(covered) >= MIN_COVERAGE * len(measured):
+        expected = len(measured) * (base + slope * sum(own[d] for d in covered) / len(covered))
+        if expected <= 0 or not 0.5 <= month.actual / expected <= 1.5:
+            return {'reason': 'calibration'}
+        calibration = month.actual / expected
+    heat = sum(own.get(d, x_now) for d in month.unobserved)
+    missing_weather = sum(d not in own for d in month.unobserved)
+    spread = max(x_now - min(month.recent), max(month.recent) - x_now, 24.0)
+    kwh = month.actual + calibration * (base * modeled_days + slope * (heat + x_now * month.remaining))
+    # Two sources of uncertainty: fit residual and observed recent weather variability.
+    error = max(
+        0.1 * (kwh - month.actual),
+        calibration * (rmse * modeled_days + slope * spread * (month.remaining + missing_weather)),
+    )
+    return {
+        'estimate': (kwh, error),
+        'method': 'degree_hours',
+        'calibration_periods': len(rows),
+        'r2': round(r2, 2),
+        'base_kwh_day': round(base, 2),
+        'slope': round(slope, 4),
+        'recent_need': round(x_now, 1),
+        'calibration': round(calibration, 3),
+    }
+
+
+def _reference_rate(daily, month: _Month, ref, *, whole) -> float | None:
+    """kWh a day of an earlier month if its weather was like now. ``whole``: compare with all of it."""
+    history = _same_month(month.past, ref)
+    current = _values(daily, month.start, month.today, 5)
+    if not history or not current or len(current) < MIN_COVERAGE * month.elapsed:
+        return None
+    mean = sum(current.values()) / len(current)
+    ref_end = _month_after(ref)
+    window_end = ref_end if whole else min(ref_end, ref + timedelta(days=month.elapsed))
+    # The matching days, and also the rest of that month: its season must not differ much.
+    for first, end in ((ref, window_end), (window_end, ref_end)):
+        if first == end:
+            continue
+        weather = _values(daily, first, end, 5)
+        if len(weather) < MIN_COVERAGE * (end - first).days:
+            return None
+        if not _comparable(mean, sum(weather.values()) / len(weather)):
+            return None
+    return sum(p.kwh for p in history) / (ref_end - ref).days
+
+
+def _by_season(daily, month: _Month, prior) -> dict:
+    """From one earlier month with the same weather: last year's, else the one before this."""
+    previous = (month.start - timedelta(days=1)).replace(day=1)
+    for ref in (prior, previous):
+        rate = None if ref is None else _reference_rate(daily, month, ref, whole=ref != prior)
+        if rate is not None:
+            break
+    else:
+        return {'reason': 'calibration'}
+    # If there is sufficient measured part of the current month, it must support the reference too.
+    measured = len(month.measured_days)
+    if measured >= MIN_DAYS and abs(month.actual / measured - rate) > 0.35 * rate:
+        return {'reason': 'calibration'}
+    rest = rate * month.modeled_days
+    return {
+        'estimate': (month.actual + rest, 0.30 * rest),
+        'method': 'seasonal',
+        'reference': [ref.isoformat(), (_month_after(ref) - timedelta(days=1)).isoformat()],
+        'reference_kwh_day': round(rate, 2),
+    }
+
+
+def _costs(past, today, kwh, low, high) -> dict:
+    """Recorded recent effective spend/kWh, not an official tariff or bill."""
+    oldest = today - timedelta(days=RATE_MAX_AGE)
+    paid = [p for p in past if p.cost is not None and isfinite(p.cost) and p.cost > 0 and p.end >= oldest]
+    if not paid:
+        return {}
+    last = paid[-1]
+    rate = last.cost / last.kwh
+    return {
+        'cost': round(kwh * rate, 2),
+        'low_cost': round(low * rate, 2),
+        'high_cost': round(high * rate, 2),
+        'cost_per_kwh': round(rate, 4),
+        'cost_reference': [last.first.isoformat(), (last.end - timedelta(days=1)).isoformat()],
+    }
+
+
 def forecast(daily, periods, today):
     """Current calendar month, as of the last completed local day.
 
@@ -123,115 +252,25 @@ def forecast(daily, periods, today):
     if len(own) < MIN_COVERAGE * elapsed or len(recent) < MIN_DAYS:
         return {**result, 'reason': 'weather'}
     # Missing weather days are never taken as zero demand.
-    x_now = median(recent.values())
-    most = max(recent.values())
-    least = min(recent.values())
-    unobserved = [start + timedelta(days=n) for n in range(elapsed) if start + timedelta(days=n) not in measured_days]
-    rows = []
-    for p in past:
-        if not 14 <= p.days <= 45:
-            continue
-        known = _values(daily, p.first, p.end, 4)
-        if len(known) >= MIN_COVERAGE * p.days:
-            rows.append((sum(known.values()) / len(known), p.kwh / p.days, p.days))
-    fit = _fit(rows)
-    if fit and fit[4] - MIN_SPREAD <= x_now <= fit[5] + MIN_SPREAD:
-        base, slope, rmse, r2, _lo, _hi = fit
-        calibration = 1.0
-        covered_measured = measured_days & own.keys()
-        if len(measured_days) >= MIN_DAYS and len(covered_measured) >= MIN_COVERAGE * len(measured_days):
-            expected = len(measured_days) * (
-                base + slope * sum(own[d] for d in covered_measured) / len(covered_measured)
-            )
-            if expected <= 0 or not 0.5 <= actual / expected <= 1.5:
-                return {**result, 'reason': 'calibration'}
-            calibration = actual / expected
-        heat = sum(own.get(d, x_now) for d in unobserved)
-        modeled_days = remaining + len(unobserved)
-        missing_weather = sum(d not in own for d in unobserved)
-        spread = max(x_now - least, most - x_now, 24.0)
-        kwh = actual + calibration * (base * modeled_days + slope * (heat + x_now * remaining))
-        # Two sources of uncertainty: fit residual and observed recent weather variability.
-        error = max(
-            0.1 * (kwh - actual), calibration * (rmse * modeled_days + slope * spread * (remaining + missing_weather))
-        )
-        result.update(
-            method='degree_hours',
-            calibration_periods=len(rows),
-            r2=round(r2, 2),
-            base_kwh_day=round(base, 2),
-            slope=round(slope, 4),
-            recent_need=round(x_now, 1),
-            calibration=round(calibration, 3),
-        )
-    else:
-        previous = (start - timedelta(days=1)).replace(day=1)
-        reference = None
-        # Current weather vs matching earlier days, then the recent previous month.
-        current_fixed = _values(daily, start, today, 5)
-        current_mean = sum(current_fixed.values()) / len(current_fixed) if current_fixed else None
-        if current_mean is not None and len(current_fixed) >= MIN_COVERAGE * elapsed:
-            for ref in (prior, previous):
-                if ref is None:
-                    continue
-                history = _same_month(past, ref)
-                if not history:
-                    continue
-                ref_end = _month_after(ref)
-                window_end = min(ref_end, ref + timedelta(days=elapsed)) if ref == prior else ref_end
-                weather = _values(daily, ref, window_end, 5)
-                if len(weather) < MIN_COVERAGE * (window_end - ref).days:
-                    continue
-                if not _comparable(current_mean, sum(weather.values()) / len(weather)):
-                    continue
-                # Also reject a substantially different remaining season within that reference month.
-                rest = _values(daily, window_end, ref_end, 5)
-                if window_end < ref_end and (
-                    len(rest) < MIN_COVERAGE * (ref_end - window_end).days
-                    or not _comparable(current_mean, sum(rest.values()) / len(rest))
-                ):
-                    continue
-                reference = ref, ref_end, sum(p.kwh for p in history) / (ref_end - ref).days
-                break
-        if reference is None:
-            return {**result, 'reason': 'calibration'}
-        ref, ref_end, rate = reference
-        # If there is sufficient measured part of the current month, it must support the reference too.
-        if len(measured_days) >= MIN_DAYS and abs(actual / len(measured_days) - rate) > 0.35 * rate:
-            return {**result, 'reason': 'calibration'}
-        modeled_days = remaining + len(unobserved)
-        kwh = actual + rate * modeled_days
-        error = 0.30 * rate * modeled_days
-        result.update(
-            method='seasonal',
-            reference=[ref.isoformat(), (ref_end - timedelta(days=1)).isoformat()],
-            reference_kwh_day=round(rate, 2),
-        )
+    days = [start + timedelta(days=n) for n in range(elapsed)]
+    unobserved = [d for d in days if d not in measured_days]
+    month = _Month(start, today, remaining, past, actual, measured_days, unobserved, own, list(recent.values()))
+    found = _by_weather(daily, month) or _by_season(daily, month, prior)
+    if 'reason' in found:
+        return {**result, **found}
+    kwh, error = found.pop('estimate')
     low, high = max(actual, kwh - error), max(kwh + error, actual)
-    result.update(
-        available=True,
-        kwh=round(kwh, 2),
-        low_kwh=round(low, 2),
-        high_kwh=round(high, 2),
-        measured_kwh=round(actual, 2) if measured_days else None,
-        measured_m3=round(sum(p.m3 for p in observed), 3) if measured_days else None,
-        measured_days=len(measured_days),
-        modeled_days=modeled_days,
-        weather_days=len(own),
-    )
-    # Recorded recent effective spend/kWh, not an official tariff or bill.
-    paid = [
-        p
-        for p in past
-        if p.cost is not None and isfinite(p.cost) and p.cost > 0 and p.end >= today - timedelta(days=RATE_MAX_AGE)
-    ]
-    if paid:
-        rate = paid[-1].cost / paid[-1].kwh
-        result.update(
-            cost=round(kwh * rate, 2),
-            low_cost=round(low * rate, 2),
-            high_cost=round(high * rate, 2),
-            cost_per_kwh=round(rate, 4),
-            cost_reference=[paid[-1].first.isoformat(), (paid[-1].end - timedelta(days=1)).isoformat()],
-        )
-    return result
+    return {
+        **result,
+        **found,
+        'available': True,
+        'kwh': round(kwh, 2),
+        'low_kwh': round(low, 2),
+        'high_kwh': round(high, 2),
+        'measured_kwh': round(actual, 2) if measured_days else None,
+        'measured_m3': round(sum(p.m3 for p in observed), 3) if measured_days else None,
+        'measured_days': len(measured_days),
+        'modeled_days': month.modeled_days,
+        'weather_days': len(own),
+        **_costs(past, today, kwh, low, high),
+    }

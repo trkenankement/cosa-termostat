@@ -16,8 +16,7 @@ ignore = ["E501"]  # long texts and tables; the formatter keeps the code itself 
 "custom_components/cosa_termostat/protocol_core/__init__.py" = ["F403"]  # deliberate re-export
 
 [tool.mypy]
-# Types are checked where the thermostat protocol lives; the rest follows later.
-files = ["custom_components/cosa_termostat/protocol_core"]
+files = ["custom_components/cosa_termostat"]
 python_version = "3.13"
 explicit_package_bases = true
 follow_imports = "silent"

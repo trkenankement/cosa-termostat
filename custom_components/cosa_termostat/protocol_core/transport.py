@@ -887,7 +887,30 @@ class LocalMQTT:
             action if isinstance(action, str) and action.isalnum() else '?',
             kind,
         )
-        if _LOGGER.isEnabledFor(logging.DEBUG) and action == 'event' and isinstance(obj.get('event'), dict):
+        if _LOGGER.isEnabledFor(logging.DEBUG):
+            self._log_details(action, obj)
+        if not s.config_sent and self._must_wait(topic, obj):
+            if len(s.waiting) >= self.MAX_WAITING:
+                raise w.WireError('too many messages before startup')
+            s.waiting.append((topic, raw))
+            return
+        if action == 'OTACheckUpdateState':
+            self._update_check(s, monotonic())
+        if topic == self._node_topic:
+            await self._node_message(s, action, obj)
+            return
+        if topic == self._event_topic and action == 'WeatherInfoRequest':
+            await self._answer_weather(s)
+            return
+        if topic != self.identity.telemetry_topic:
+            # Observe nothing else from event/OTA channels, never send an OTA reply.
+            return
+        await self._live_message(s, topic, action, obj)
+
+    @staticmethod
+    def _log_details(action: Any, obj: dict) -> None:
+        """What a report was about, without identities or free text."""
+        if action == 'event' and isinstance(obj.get('event'), dict):
             ev = obj['event']
             name = ev.get('event')
             details = ev.get('details') if isinstance(ev.get('details'), dict) else {}
@@ -899,48 +922,43 @@ class LocalMQTT:
             _LOGGER.debug(
                 'COSA Termostat: event %s %s', name if isinstance(name, str) and name.isalnum() else '?', reasons
             )
-        if _LOGGER.isEnabledFor(logging.DEBUG) and action == 'telemetries' and isinstance(obj.get('telemetries'), dict):
+        if action == 'telemetries' and isinstance(obj.get('telemetries'), dict):
             t = obj['telemetries']
             safe = {k: t[k] for k in _SAFE_FIELDS if k in t and isinstance(t[k], (str, bool, int, float))}
             _LOGGER.debug('COSA Termostat: telemetry keys=%s %s', sorted(k for k in t if k.isalnum())[:40], safe)
-        if not s.config_sent and self._must_wait(topic, obj):
-            if len(s.waiting) >= self.MAX_WAITING:
-                raise w.WireError('too many messages before startup')
-            s.waiting.append((topic, raw))
-            return
-        if action == 'OTACheckUpdateState':
-            self._update_check(s, monotonic())
-        if topic == self._node_topic:
-            reply = self._auto.node_reply(obj.get('node')) if action == 'nodeSetup' else None
-            if reply is None:
-                if action != 'nodeSetup':
-                    return
-                raise w.WireError('node identity mismatch')
-            if not s.node_sent:
-                await self._send(s, w.publish_packet(self.identity.control_topic, reply))
-                s.node_sent = True
-                if getattr(self._auto, 'learned', False) and self._on_state is not None:
-                    self._auto.learned = False
-                    self._on_state()  # keep the thermostat identity learned from the first request
-            return
-        if topic == self._event_topic and action == 'WeatherInfoRequest':
-            value: Any = None
-            if callable(self.outdoor_temperature):
-                try:
-                    value = self.outdoor_temperature()
-                except Exception:  # an HA state problem must not drop the session
-                    value = None
-            if type(value) in (int, float) and -60 <= value <= 60:
-                # Same shape as the vendor cloud reply.
-                reply = {'action': 'WeatherInfoResponse', 'updates': {'temperature': round(float(value), 1)}}
-                await self._send(
-                    s, w.publish_packet(self.identity.control_topic, json.dumps(reply, separators=(',', ':')).encode())
-                )
-                _LOGGER.debug('COSA Termostat: answered WeatherInfoRequest')
-            return
-        if topic != self.identity.telemetry_topic:
-            # Observe nothing else from event/OTA channels, never send an OTA reply.
-            return
+
+    async def _node_message(self, s: _Session, action: Any, obj: dict) -> None:
+        """The thermostat asks for its settings."""
+        reply = self._auto.node_reply(obj.get('node')) if action == 'nodeSetup' else None
+        if reply is None:
+            if action != 'nodeSetup':
+                return
+            raise w.WireError('node identity mismatch')
+        if not s.node_sent:
+            await self._send(s, w.publish_packet(self.identity.control_topic, reply))
+            s.node_sent = True
+            if getattr(self._auto, 'learned', False) and self._on_state is not None:
+                self._auto.learned = False
+                self._on_state()  # keep the thermostat identity learned from the first request
+
+    async def _answer_weather(self, s: _Session) -> None:
+        """The outdoor temperature for the thermostat's display."""
+        value: Any = None
+        if callable(self.outdoor_temperature):
+            try:
+                value = self.outdoor_temperature()
+            except Exception:  # an HA state problem must not drop the session
+                value = None
+        if type(value) in (int, float) and -60 <= value <= 60:
+            # Same shape as the vendor cloud reply.
+            reply = {'action': 'WeatherInfoResponse', 'updates': {'temperature': round(float(value), 1)}}
+            await self._send(
+                s, w.publish_packet(self.identity.control_topic, json.dumps(reply, separators=(',', ':')).encode())
+            )
+            _LOGGER.debug('COSA Termostat: answered WeatherInfoRequest')
+
+    async def _live_message(self, s: _Session, topic: str, action: Any, obj: dict) -> None:
+        """State reports: remembered for the next start, then given to the controller."""
         if action in ('telemetries', 'deviceSetTemp'):
             data = obj.get('telemetries') if action == 'telemetries' else obj
             if isinstance(data, dict) and self._auto.state.update(action, data) and self._on_state is not None:

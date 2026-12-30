@@ -40,7 +40,7 @@ def export_diagnostics(status):
 
 def export_details(details):
     """Allow-listed, type- and shape-checked versions, entry kind/format and counters."""
-    out = {}
+    out: dict[str, str | int] = {}
     for key in _VERSION_FIELDS:
         value = details.get(key)
         if isinstance(value, str) and _VERSION.fullmatch(value):

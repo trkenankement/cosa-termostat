@@ -284,7 +284,7 @@ async def ws_statistics(hass, connection, msg):
         await statistics_ha.load_again(runtime)
     stats = runtime.statistics if runtime and not runtime.closed else None
     if stats is None:
-        result = {'available': False, 'simulation': bool(runtime and runtime.simulation)}
+        result: dict = {'available': False, 'simulation': bool(runtime and runtime.simulation)}
         if runtime and runtime.statistics_failed:
             result['reason'] = 'storage'
         connection.send_result(msg['id'], result)

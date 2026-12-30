@@ -164,7 +164,7 @@ async def _new_host_errors(hass, host: str, services: dict | None = None) -> dic
     if 'address_unavailable' in status.values():
         return {'host': 'address_not_on_host'}
     mqtt = {'available': None, 'in_use': 'mqtt_port_busy', 'own': 'host_in_other_entry'}.get(
-        status.get('mqtt'), 'address_check_failed'
+        str(status.get('mqtt')), 'address_check_failed'
     )
     if mqtt is not None:
         return {'host': mqtt}
@@ -211,7 +211,7 @@ def _history_options(user_input: dict) -> dict:
 # ---- setup ----------------------------------------------------------------
 
 
-class CosaTermostatConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+class CosaTermostatConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
     VERSION = 1
 
     def __init__(self) -> None:
@@ -239,7 +239,7 @@ class CosaTermostatConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     # ---- network check ----
 
     async def async_step_network_check(self, user_input=None):
-        errors = {}
+        errors: dict[str, str] = {}
         if user_input is not None:
             self._checked = user_input
             errors, status = await self._check_network(user_input)
@@ -257,7 +257,8 @@ class CosaTermostatConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
 
     async def _check_network(self, user_input) -> tuple[dict, dict]:
-        errors, addresses = {}, {}
+        errors: dict[str, str] = {}
+        addresses: dict[str, Any] = {}
         for key in ('host', 'device'):
             typed = _typed_ip(user_input, key)
             try:
@@ -289,7 +290,7 @@ class CosaTermostatConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             'device': UNKNOWN if device is None else YES if device == 'tcp_open' else NO,
         }
         verdict = {'available': 'network_ok', 'own': 'network_own', 'in_use': 'network_busy'}
-        return self._network_menu(verdict.get(status.get('mqtt'), 'network_failed'))
+        return self._network_menu(verdict.get(str(status.get('mqtt')), 'network_failed'))
 
     def _network_menu(self, step_id: str):
         return self.async_show_menu(
@@ -312,8 +313,8 @@ class CosaTermostatConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def _network_input(self, user_input):
         """Validated (host, device addresses) of a setup form, or the field errors."""
-        errors = {}
-        host = None
+        errors: dict[str, str] = {}
+        host: Any = None
         clients = []
         try:
             host = _private_ipv4(user_input['host'])
@@ -484,16 +485,16 @@ class CosaTermostatOptionsFlow(config_entries.OptionsFlow):
     PREFERENCE_STEPS = ['outdoor', 'gas', 'flow', 'control', 'history']
 
     def __init__(self) -> None:
-        self._task: asyncio.Task | None = None  # Wi-Fi setup, or waiting for the device
+        self._task: Any = None  # Wi-Fi setup, or waiting for the device
         self._wifi_result = ''
         self._wifi_error: dict[str, str] = {}  # why the last attempt failed
         self._pairing_runtime = None  # its pairing window was opened by this dialog
-        self._wifi_typed: dict[str, str] = {}
+        self._wifi_typed: dict[str, Any] = {}
         self._networks: list[wifi_scan.Network] | None = None
         self._wait_seconds = CONNECT_SECONDS
         self._connected = False
-        self._history: dict | None = None  # chosen but not yet saved statistics settings
-        self._history_cutoff: datetime | None = None
+        self._history: Any = None  # a dict: chosen but not yet saved statistics settings
+        self._history_cutoff: Any = None  # the local time before which records go
 
     def _loaded_runtime(self):
         """Runtime of a still loaded entry; None if it unloaded during the flow."""
@@ -768,7 +769,7 @@ class CosaTermostatOptionsFlow(config_entries.OptionsFlow):
         except (OSError, ValueError, KeyError):
             return self.async_abort(reason='storage_error')
         old = profile['services']
-        errors = {}
+        errors: dict[str, str] = {}
         if user_input is not None:
             clients, errors = await self._services_input(user_input, profile)
             if not errors:
@@ -932,7 +933,9 @@ class CosaTermostatOptionsFlow(config_entries.OptionsFlow):
             return await self.async_step_back()
         excluded = outdoor_choice.own_entities(self.hass, 'number')
         options = dict(self.config_entry.options)
-        errors, limits, values = {}, {}, options
+        errors: dict[str, str] = {}
+        limits: dict = {}
+        values = options
         if user_input is not None:
             values = flow_options.flatten(user_input)
             output = values.get(flow_options.OUTPUT)

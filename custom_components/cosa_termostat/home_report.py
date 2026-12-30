@@ -5,7 +5,7 @@ Pure arithmetic on ``LocalStatistics`` and the gas periods. Formulas and limits:
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone, tzinfo
 from math import ceil, isfinite
 from statistics import median
 from zoneinfo import ZoneInfo
@@ -262,8 +262,9 @@ def heat_loss(gas: list[Period], measured, base: float | None, *, with_cost=Fals
     kwh = sum(max(0.0, p.kwh - base * p.days) for p, _m in used)
     need = sum(m['need'] * p.days for p, m in used)  # K h
     result = {'available': True, 'kwh': kwh / need * 24, 'periods': len(used)}
-    if with_cost and all(p.cost is not None and isfinite(p.cost) and p.cost >= 0 for p, _m in used):
-        result['cost_per_kwh'] = sum(p.cost for p, _m in used) / sum(p.kwh for p, _m in used)
+    costs = [p.cost for p, _m in used if p.cost is not None and isfinite(p.cost) and p.cost >= 0]
+    if with_cost and len(costs) == len(used):
+        result['cost_per_kwh'] = sum(costs) / sum(p.kwh for p, _m in used)
     return result
 
 
@@ -295,10 +296,12 @@ def compare_gas(gas: list[Period], measured, base: float | None) -> dict | None:
     knows_weather = j is not None
     if j is None:
         j = _partner(spans, lambda _i: True, last)
+    if j is None:
+        return None
     a, b = gas[last], gas[j]
     before, now = b.kwh / b.days, a.kwh / a.days
-    result = {'kind': 'gas', 'first': _span(b), 'second': _span(a), 'total': now / before - 1}
-    if knows_weather and before > base:
+    result: dict = {'kind': 'gas', 'first': _span(b), 'second': _span(a), 'total': now / before - 1}
+    if knows_weather and base is not None and before > base:
         result.update(split_change(before, now, base, measured[j]['weather'], measured[last]['weather']))
         if a.cost:
             result['money'] = result['own'] * before * a.days * a.cost / a.kwh
@@ -463,6 +466,7 @@ def report(
     end: str | None = None,
 ) -> dict:
     """Everything but the forecast. ``gas``: periods of ``gas.periods``, oldest first."""
+    zone: tzinfo
     try:
         zone = ZoneInfo(zone_name)
     except (ValueError, TypeError, KeyError):
