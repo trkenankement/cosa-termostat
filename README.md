@@ -13,7 +13,7 @@ Cosa v5 termostatınızı Home Assistant üzerinden yerel ağda yönetin. Isıtm
 
 - **Sıcaklık ve profiller:** Hedef sıcaklığı değiştirin; Evde, Uyku, Dışarıda ve Özel profilleri arasında geçin.
 - **Haftalık program:** Isıtma saatlerini telefondan ya da bilgisayardan düzenleyin. Hazır programlardan başlayın, kendi programlarınızı şablon olarak saklayın.
-- **Havalandırma ve açık pencere:** Pencere açıkken ısıtma durur, sonra kaldığı yerden sürer.
+- **Havalandırma ve açık pencere:** Pencere açılınca ısıtma ayarladığınız süre kadar durur, sonra kaldığı yerden sürer.
 - **İstatistikler:** Isıtma süresi, konfor ve geçen yılla karşılaştırma.
 - **[Isı karnesi ve faturalar](docs/isi-karnesi.md):** Isınma hızı, son 5 tamamlanan ısı talebi (50 kayda kadar ayrıntı), gaz tüketiminde havanın etkisi ve yeterli veri varsa yerel ay sonu gaz/maliyet tahmini. Sabit bir saat ile öğrenilen ön ısıtma süresini programı değiştirmeden karşılaştırın.
 - **[Petek suyu önerisi](docs/petek-suyu-sicakligi.md):** Havaya ve evinize göre kombi ayarı. Kombiniz Home Assistant'a bağlıysa isterseniz [kendiliğinden yazılır](docs/otomatik-yazma.md).
@@ -73,7 +73,7 @@ Ayrıntılı adımlar ve sorun giderme: [kurulum rehberi](docs/kurulum.md). Ciha
 
 ## Bilinmesi gerekenler
 
-- Cosa v5 (`KKU1_230V`, yazılım 3.4.0) ile çalışır. Başka model ve yazılımlar denenmedi.
+- Cosa v5 (`KKU1_230V`, yazılım 3.4.0) ile çalışır. Kontrol ünitesi ile ayrı bir termostat gerekir; tek parça 230 V modeller, klima modelleri ve başka yazılımlar denenmedi.
 - Çocuk kilidi yalnız termostatın kendi menüsünden (P04) değişir; COSA Termostat durumunu gösterir.
 - İstatistikler termostatın ısı istediği süreyi gösterir. Bu, brülörün yandığı süre ya da gaz tüketimi değildir.
 - Tasarruf ve verim sayıları tahmindir.

@@ -36,7 +36,7 @@ Eski `cosa_local` kurulumu bulunan evlerde **Mevcut Cosa Local kurulumundan geç
 1. **Ayarlar → Cihazlar ve hizmetler → Entegrasyon ekle → COSA Termostat** yolunu açın ve **Yeni ya da sıfırlanmış Cosa kur** seçeneğini seçin.
 2. Home Assistant'ın IP adresini onaylayın. Cosa'nın IP adresini ve dış sıcaklık kaynağını bilmiyorsanız boş bırakın. **Gönder**'i seçince kayıt oluşur.
 3. Aynı pencerede **Cosa'ya Wi-Fi bilgilerini gönder** seçeneğini seçin.
-4. Kombinin yanındaki kontrol ünitesinde **Wi-Fi tuşuna** basın. Işık hızlı yanıp sönmeye başlayınca Cosa hazırdır; başlamazsa tuşu birkaç saniye basılı tutun ([resmî Cosa v5 kılavuzu](https://web-files.nuvia.com.tr/Cosa_v5_Kurulum_Kullanim_Kilavuzu.pdf), s. 26-27).
+4. Kombinin yanındaki kontrol ünitesinde **Wi-Fi tuşuna** basın. Işık hızlı ve sarı yanıp sönmeye başlayınca Cosa hazırdır; başlamazsa tuşu 5 saniye basılı tutun ([resmî Cosa v5 kılavuzu](https://web-files.nuvia.com.tr/Cosa_v5_Kurulum_Kullanim_Kilavuzu.pdf), s. 26-27).
 5. Wi-Fi adını, şifreyi ve modemin Wi-Fi adresini yazıp gönderin. Pencere, Cosa bağlanana kadar bekler ve bağlanınca **✓ Cosa bağlandı** yazar.
 
 Bir şey ters giderse pencere nedenini söyler ve yazdıklarınız durur; yalnız şifreyi yeniden yazarsınız. **Daha sonra yapacağım** derseniz bağlama adımı **Yapılandır** altında sizi bekler.
@@ -45,6 +45,14 @@ Termostat kendi programını ve ayarlarını korur. Cosa hesabınız ya da konum
 
 > [!IMPORTANT]
 > Cosa'nın ESPTouch kurulum yöntemi Wi-Fi şifresini kablosuz yayında şifrelemez. Kurulumu güvendiğiniz bir ortamda yapın. Ayrı bir cihaz ağı kullanıyorsanız Cosa'nın Home Assistant'a yerelden erişebildiğini doğrulayın. Entegrasyon Wi-Fi şifresini ayarlarında saklamaz. Ağ parolası değişirse Cosa'ya yeni bilgileri göndermeniz gerekir.
+
+### Wi-Fi ağınızda gerekenler
+
+- **Şifreleme:** WPA ya da WPA2 olmalı. Yalnız WPA3, WEP ya da kullanıcı adı isteyen kurumsal ağlara Cosa bağlanamaz.
+- **2,4 GHz:** Cosa yalnız bu yayını kullanır. Modem 2,4 ve 5 GHz'i aynı adla yayınlıyorsa ve kurulum tamamlanmıyorsa 5 GHz'i kurulum bitene kadar kapatın.
+- **MAC filtresi:** Açıksa Cosa'ya izin verin.
+- **Kurulum yolu:** Wi-Fi'ye kontrol ünitesini bağlayın. Termostatı P08 menüsünden kendisi bağlanacak şekilde kurmayın; COSA Termostat bu düzende çalışmaz.
+- **Yer:** Kontrol ünitesini kombinin gövdesinden ve başka metal yüzeylerden biraz uzağa koyun.
 
 ### Modemin Wi-Fi adresi (BSSID)
 
@@ -113,12 +121,14 @@ Yedeği başka bir makineye yüklerseniz ya da modem Home Assistant'a yeni bir a
 | Belirti | Çözüm |
 | --- | --- |
 | Kurulumda "8883 numaralı portu … başka bir program kullanıyor" | Aynı IP ve portu hangi hizmetin kullandığını kontrol edin. Mosquitto kullanıyorsanız durdurmadan veya portunu değiştirmeden önce ona bağlı cihazları ve otomasyonları belirleyin. COSA Termostat için ayrı bir yerel IP de kullanılabilir. |
-| "Cosa yanıt vermedi" | Işığın hızlı yanıp söndüğünü, Wi-Fi adını, şifreyi ve [modemin Wi-Fi adresini](#modemin-wi-fi-adresi-bssid) kontrol edin. Home Assistant kabloyla bağlıysa bazı modemler bu bilgiyi Wi-Fi'a iletmez; [bilgisayardan gönderebilirsiniz](#wi-fi-bilgilerini-bilgisayardan-göndermek). |
+| "Cosa yanıt vermedi" | Işığın hızlı yanıp söndüğünü, Wi-Fi adını, şifreyi ve [modemin Wi-Fi adresini](#modemin-wi-fi-adresi-bssid) kontrol edin. Modemin [Cosa'ya uygun ayarlandığından](#wi-fi-ağınızda-gerekenler) emin olun. Home Assistant kabloyla bağlıysa bazı modemler bu bilgiyi Wi-Fi'a iletmez; [bilgisayardan gönderebilirsiniz](#wi-fi-bilgilerini-bilgisayardan-göndermek). |
 | "Cosa henüz bağlanmadı" | Kontrol ünitesinin elektriğini kesip verin. Cosa ve Home Assistant aynı ev ağında olmalı; misafir ağı olmaz. |
 | Cosa'nın IP adresi değişti, artık bağlanmıyor | **Yapılandır → Yerel ad ve saat hizmeti** sayfasında adresi düzeltin ya da silin. |
 | Cosa bağlanamıyor, günlükte "device login refused" | **Yapılandır → Cosa'nın bağlanmasına izin ver** adımını yapın ve pencereyi bağlanana kadar açık bırakın. |
 | Onarımlar: "Cosa'nın yerel hizmeti çalışmıyor" | 53 (yerel ad) veya 80 (yerel saat) portu açılamıyor. **Yapılandır → Yerel ad ve saat hizmeti** sayfasında ilgili isteğe bağlı hizmeti kapatın. Home Assistant web arayüzüyle saat hizmeti aynı adres ve portu paylaşamaz. Termostat çalışır; [kendi saati veya Home Assistant programı](tamamen-yerel.md#saat) kullanılabilir. |
 | Onarımlar: Cosa'nın saati yanlış ya da yok | Termostatın saatini düzeltin ya da termostatı ve kontrol ünitesini yeniden başlatın. Kalıcı çözüm için [saat seçeneklerine](tamamen-yerel.md#saat) bakın. |
+| Cosa ısı istiyor ama petekler ısınmıyor | Kombi yaz modunda mı, su basıncı düşük mü, kombinin ekranında hata var mı bakın. Hepsi yolundaysa kontrol ünitesi ile kombi arasındaki kabloyu kombi servisine baktırın. |
+| Termostatın kablosuz bağlantısı kesildi | Termostatın pilini ve kontrol ünitesinin elektriğini kontrol edin. Araya giren metal yüzeyler sinyali zayıflatır. |
 | Petek suyu önerisi görünmüyor | **Yapılandır → Dış sıcaklık kaynağı** sayfasında "Şu anda kullanılan" satırı boşsa bir kaynak seçin. |
 | Panelde ayarın doğrulanmadığı yazıyor | Termostattan onay gelmedi; COSA Termostat komutu kendiliğinden tekrarlamaz. Önce termostatın ekranına bakın, sonra paneldeki düğmeyle termostatın durumunu yeniden okutun. |
 
