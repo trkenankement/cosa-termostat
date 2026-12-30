@@ -68,6 +68,10 @@ fakeHass.callWS=async m=>{
     return out;
   }
   if(m.type==='cosa_termostat/statistics')return structuredClone(stats);
+  if(m.type==='cosa_termostat/statistics/clear'){
+    requests.push(structuredClone(m));report.thermal={runs:[]};
+    return {cleared:true};
+  }
   return withoutReport(m);
 };"""
 
@@ -513,6 +517,19 @@ def test_recent_cycles_and_gas_split_are_visible_on_both_sizes(open_panel, optio
     expect(split).to_contain_text('Hot water and cooking')
     expect(split).to_contain_text('14.4 m\u00b3')
     expect(split).to_contain_text('33.6 m\u00b3')
+
+
+def test_deleted_records_leave_the_report_at_once(open_panel):
+    run = {'start': 1798203600, 'end': 1798207200, 'initial': 20, 'final': 22, 'target': 22, 'clean': True}
+    page = open_report(open_panel, thermal={'runs': [run], 'complete': 1, 'short': 0})
+    expand(page, '#demand-runs')
+    cycles = page.locator('#demand-runs .recentRuns li')
+    expect(cycles).to_have_count(1)
+    page.locator('summary', has_text='Kay\u0131tlar\u0131 indir ya da sil').click()
+    page.locator('#stats-clear').click()
+    page.locator('#dialog-ok').click()
+    expect(cycles).to_have_count(0)  # not after the ten minutes of a report that is still fresh
+    assert page.evaluate("sent('statistics/clear').length") == 1
 
 
 @pytest.mark.parametrize('theme', panel_page.THEME)

@@ -17,6 +17,7 @@
 - Kurulum, 8 karakterden kısa Wi-Fi şifresini baştan söyler. Kılavuza Wi-Fi koşulları ve kombi çalışmadığında bakılacaklar eklendi.
 - Açık pencere açıklamaları düzeltildi: ısıtma, seçilen havalandırma süresi dolunca sürer.
 - Petek suyu ayarlarında ileri bölüme yanlış bir sayı yazılınca uyarı artık Gönder düğmesinin üstünde görünür; önceden ekranın dışında kalıyordu.
+- İstatistik kayıtları silinince ısı karnesi ve son çevrimler de hemen yenilenir; önceden 10 dakikaya kadar eski kayıtları gösteriyordu.
 
 ## 2026.4
 

@@ -225,6 +225,8 @@ export class Statistics {
       if (panel.isCurrent(visit)) {
         this.#answer = null;
         this.#readAt = 0;
+        panel.report.forget(); // it was made from the deleted records
+        void panel.report.read();
         panel.feedback.say('ok', statistics.cleared, { slot: 'storage', tab: 'statistics' });
         await this.read();
       }
