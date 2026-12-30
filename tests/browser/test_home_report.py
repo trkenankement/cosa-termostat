@@ -298,6 +298,20 @@ def test_an_unconfirmed_target_is_not_kept_or_repeated(open_card):
         assert len(page.evaluate('services()')) == 1
 
 
+@pytest.mark.parametrize('size', ['large', 'small'])
+def test_heating_switched_off_on_the_thermostat(open_card, size):
+    page = open_card(
+        size,
+        setup="climate='off';attributes.preset_mode=null;attributes.temperature=null;day.program=false;day.profile=null;",
+    )
+    expect(page.locator('ha-card')).to_contain_text('Isıtma kapalı')
+    expect(page.locator('.step:enabled')).to_have_count(0)
+    if size == 'large':
+        expect(page.locator('[aria-pressed=true]')).to_have_count(0)
+        page.locator('#preset-home').click()
+        assert page.evaluate('services()')[0][:2] == ['climate', 'set_preset_mode']
+
+
 def test_presets_and_ventilation(open_card):
     page = open_card()
     page.locator('#preset-schedule').click()  # it runs already

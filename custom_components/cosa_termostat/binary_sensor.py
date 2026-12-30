@@ -3,6 +3,7 @@
 from homeassistant.components.binary_sensor import BinarySensorEntity, BinarySensorDeviceClass
 from homeassistant.const import EntityCategory
 from .entity import CosaEntity
+from .protocol_core import protocol as p
 
 PARALLEL_UPDATES = 0  # nothing is polled
 
@@ -17,6 +18,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
                 ('ventilation_active', 'Ventilation active', None, False),
                 ('heating', 'Heating active', None, False),
                 ('connected', 'Connected', BinarySensorDeviceClass.CONNECTIVITY, True),
+                ('thermostat_link', 'Thermostat link', BinarySensorDeviceClass.CONNECTIVITY, True),
                 ('pending', 'Last setting not confirmed', BinarySensorDeviceClass.PROBLEM, True),
             )
         ]
@@ -37,6 +39,8 @@ class CosaBinary(CosaEntity, BinarySensorEntity):
             return self.runtime.controller.session is not None and not self.runtime.closed
         if self.key == 'pending':
             return self.runtime.controller.review_required
+        if self.key == 'thermostat_link':
+            return self._link()
         s = self.snap
         if s is None:
             return None
@@ -49,6 +53,14 @@ class CosaBinary(CosaEntity, BinarySensorEntity):
         if self.key == 'heating':
             return self.runtime.controller.live.health.get('combiState') == 'on'
         return None
+
+    def _link(self):
+        """Whether the control unit hears the thermostat. Without that there is no
+        other state, so this one does not wait for it."""
+        if self.runtime.controller.session is None:
+            return None
+        state = self.runtime.controller.live.health.get('pairState')
+        return True if state in p.PAIRED else False if state in p.UNPAIRED else None
 
     @property
     def available(self):

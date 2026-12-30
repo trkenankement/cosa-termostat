@@ -395,9 +395,7 @@ def _forecast(runtime, stats):
     snap = runtime.snapshot()
     if (
         snap is None
-        or snap.open_window_state
-        or snap.rollback
-        or snap.rollback_at
+        or snap.interrupted
         or stats.thermal.paused
         or runtime.statistics_shadow is not None
         or runtime.statistics_clock_issue

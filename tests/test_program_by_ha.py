@@ -9,7 +9,7 @@ from custom_components.cosa_termostat.control_panel import control, panel_view
 from custom_components.cosa_termostat.demo import DemoPeer
 from custom_components.cosa_termostat.ha_runtime import EntryRuntime
 from custom_components.cosa_termostat.local_control import LocalControl
-from custom_components.cosa_termostat.protocol_core.protocol import WeeklyProgram
+from custom_components.cosa_termostat.protocol_core.protocol import WeeklyProgram, parse_timestamp
 from tests.test_control_panel import Store
 
 HOME_THEN_SLEEP = '2' * 92 + '3' * 4  # sleep from 23:00
@@ -80,6 +80,17 @@ class ProgramByHomeAssistantTests(unittest.IsolatedAsyncioTestCase):
         await self.c.execute('ventilation_on')  # the thermostat goes back to its program
         self.assertEqual(self.shown('next_change'), (change,))
 
+    async def test_next_change_and_ventilation_end_as_points_in_time(self):
+        self.assertEqual(self.runtime.slot_time(0, 92), datetime(2026, 12, 7, 23, 0))
+        self.assertEqual(self.runtime.slot_time(0, 36), datetime(2026, 12, 14, 9, 0))  # it has just begun
+        self.assertEqual(self.runtime.slot_time(6, 1), datetime(2026, 12, 13, 0, 15))
+        self.assertIsNone(self.runtime.ventilation_end())
+        await self.c.execute('ventilation_on')
+        estimate = parse_timestamp(self.c.live.ventilation_estimate)
+        self.assertEqual(self.runtime.ventilation_end(), estimate)
+        self.c.live.ventilation_estimate = None  # begun on the thermostat: only its own time is known
+        self.assertEqual(self.runtime.ventilation_end(), parse_timestamp(self.c.snapshot().rollback_at))
+
     async def test_without_a_change_there_is_none_to_announce(self):
         await self.save_week(['2' * 96] * 7)
         self.assertEqual(self.shown('program_by_ha', 'next_change'), (True, None))
@@ -100,6 +111,20 @@ class ProgramByHomeAssistantTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(self.state(), ('manual', 'home'))
         await self.tick(hours=14)
         self.assertEqual(self.state(), ('manual', 'sleep'))
+
+    async def test_weekly_program_switches_the_heating_on_again(self):
+        await self.tick()
+        self.peer.option = 'frozen'
+        self.peer.profiles['frozen'] = None
+        self.peer._seed()
+        await self.tick(hours=1)
+        self.assertEqual(self.state(), ('manual', 'frozen'))
+        self.assertEqual(self.shown('off', 'target', 'program_by_ha', 'program_hold'), (True, None, False, False))
+        capabilities = panel_view(self.runtime)['control']['capabilities']
+        self.assertEqual({k for k, v in capabilities.items() if v}, {'mode_change'})
+        self.assertEqual(panel_view(self.runtime)['lock_reason'], 'off')
+        await self.runtime.execute('schedule')
+        self.assertEqual(self.state(), ('manual', 'home'))
 
     async def test_weekly_program_stays_the_thermostats_own_otherwise(self):
         self.options['ha_schedule'] = False

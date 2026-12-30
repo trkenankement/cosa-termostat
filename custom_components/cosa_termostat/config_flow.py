@@ -698,7 +698,7 @@ class CosaTermostatOptionsFlow(config_entries.OptionsFlow):
         self._wifi_typed = {'ssid': name, 'bssid': bssid, 'open_network': open_network}
         if not name or len(name.encode()) > 32:
             return {'ssid': 'invalid_wifi'}
-        if len(password.encode()) > 64:
+        if password and not 8 <= len(password.encode()) <= 64:  # WPA and WPA2
             return {'password': 'invalid_wifi_password'}
         if bool(password) == open_network:
             return {'password': 'password_not_expected' if password else 'password_missing'}

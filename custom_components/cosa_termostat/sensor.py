@@ -8,6 +8,7 @@ from homeassistant.const import (
     EntityCategory,
     UnitOfTime,
 )
+from .control_panel import next_change
 from .entity import CosaEntity
 from .protocol_core import protocol as p
 
@@ -43,7 +44,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
             if entry.runtime_data.auto is not None
             else []
         )
-        + [FlowSensor(entry)]
+        + [ProgramChangeSensor(entry), VentilationEndSensor(entry), FlowSensor(entry)]
         + [SummarySensor(entry, key) for key in SUMMARY_KEYS]
     )
 
@@ -103,6 +104,41 @@ class DeviceClockSensor(CosaEntity, SensorEntity):
     @property
     def available(self):
         return self.runtime.controller.session is not None and self.native_value is not None
+
+
+class ProgramChangeSensor(CosaEntity, SensorEntity):
+    """When the running weekly program changes the profile next."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, entry):
+        super().__init__(entry, 'next_program_change', 'Next program change')
+
+    @property
+    def native_value(self):
+        change = next_change(self.runtime, self.snap) if self.snap else None
+        return None if change is None else self.runtime.slot_time(*change[:2])
+
+    @property
+    def available(self):
+        return super().available and self.native_value is not None
+
+
+class VentilationEndSensor(CosaEntity, SensorEntity):
+    """When the thermostat goes back to heating by itself."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, entry):
+        super().__init__(entry, 'ventilation_end', 'Ventilation end')
+
+    @property
+    def native_value(self):
+        return self.runtime.ventilation_end()
+
+    @property
+    def available(self):
+        return super().available and self.native_value is not None
 
 
 class SummarySensor(CosaEntity, SensorEntity):

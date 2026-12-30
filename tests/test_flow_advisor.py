@@ -36,7 +36,7 @@ def _stub_homeassistant():
 
 _stub_homeassistant()
 from custom_components.cosa_termostat import flow_ha  # noqa: E402
-from tests.fakes import FakeRuntime  # noqa: E402
+from tests.fakes import FakeRuntime, FakeSnapshot  # noqa: E402
 
 
 class State(SimpleNamespace):
@@ -70,9 +70,7 @@ def advisor(options, boiler=None, trim=6.0):
             state=str(boiler[0]), attributes={'unit_of_measurement': '°C', 'min': boiler[1], 'max': boiler[2]}
         )
     hass = Hass(states)
-    snap = SimpleNamespace(
-        operation_mode='heating', rollback=None, rollback_at=None, open_window_state=False, mode='manual', target=21.0
-    )
+    snap = FakeSnapshot(target=21.0)
     runtime = FakeRuntime(
         closed=False,
         snapshot=lambda: snap,
@@ -450,6 +448,13 @@ class FlowAdvisorTests(unittest.TestCase):
             self.tick(adv, float(t))
         self.assertEqual(runtime.flow_report['adequacy'], 'short')
         self.assertLessEqual(runtime.flow_report.get('raise_to', 0), 45)
+
+    def test_no_advice_and_no_write_while_the_heating_is_off(self):
+        adv, hass, runtime = advisor({'flow_output_entity': 'number.boiler'}, boiler=(40, 30, 80), trim=0.0)
+        runtime.snapshot().option, runtime.snapshot().target = 'frozen', None
+        self.tick(adv, 1000.0)
+        self.assertEqual(hass.calls, [])
+        self.assertIsNone(runtime.flow_report)
 
     def test_unfinished_ventilation_rollback_blocks_the_write(self):
         for field, value in (

@@ -1,4 +1,4 @@
-"""Heating-only climate control. No off/cooling command is invented."""
+"""Heating-only climate control. Off is shown when it was chosen on the thermostat; no off/cooling command is invented."""
 
 from homeassistant.components.climate import ClimateEntity, ClimateEntityFeature, HVACMode, HVACAction
 from homeassistant.const import UnitOfTemperature, ATTR_TEMPERATURE
@@ -16,7 +16,6 @@ class CosaClimate(CosaEntity, ClimateEntity):
     # native_* temperature properties (Home Assistant 2026.11+, the old names
     # stop working in 2027.11); the minimum supported release is 2026.12.
     _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
-    _attr_hvac_modes = [HVACMode.HEAT]
     _attr_min_temp = p.MIN_TEMP
     _attr_max_temp = p.MAX_TEMP
     _attr_target_temperature_step = p.TEMP_STEP
@@ -35,14 +34,27 @@ class CosaClimate(CosaEntity, ClimateEntity):
         self._attr_translation_key = 'thermostat'
 
     @property
+    def _off(self):
+        return self.snap is not None and self.snap.off
+
+    @property
+    def hvac_modes(self):
+        # Off is chosen on the thermostat itself, so it is listed only while it is the state.
+        return [HVACMode.HEAT, HVACMode.OFF] if self._off else [HVACMode.HEAT]
+
+    @property
     def hvac_mode(self):
-        return HVACMode.HEAT if self.snap else None
+        if self.snap is None:
+            return None
+        return HVACMode.OFF if self._off else HVACMode.HEAT
 
     @property
     def hvac_action(self):
         if self.snap is None:
             return None
-        return HVACAction.HEATING if self.runtime.controller.live.health.get('combiState') == 'on' else HVACAction.IDLE
+        if self.runtime.controller.live.health.get('combiState') == 'on':
+            return HVACAction.HEATING
+        return HVACAction.OFF if self._off else HVACAction.IDLE
 
     def _current(self):
         return self.runtime.sensor('temperature')
@@ -66,7 +78,7 @@ class CosaClimate(CosaEntity, ClimateEntity):
     @property
     def preset_mode(self):
         snap = self.snap
-        if snap is None:
+        if snap is None or snap.off:
             return None
         if snap.mode == 'manual':
             return snap.option
@@ -75,6 +87,8 @@ class CosaClimate(CosaEntity, ClimateEntity):
     async def async_set_hvac_mode(self, hvac_mode):
         if hvac_mode != HVACMode.HEAT or self.snap is None:
             raise invalid('heating_only')
+        if self._off:
+            raise invalid('preset_needed')  # which temperature to heat to is the user's choice
         # Already heating configuration; no actuator write.
 
     async def async_set_temperature(self, **kwargs):

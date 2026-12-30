@@ -40,6 +40,10 @@ _SAFE_FIELDS = (
     'combiState',
     'hasTime',
     'powerSource',
+    'powerState',
+    'batteryChargeRatio',
+    'batteryVoltage',
+    'schedulePresetType',
     'temperature',
     'targetTemperature',
 )

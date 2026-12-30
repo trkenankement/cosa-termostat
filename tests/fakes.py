@@ -1,5 +1,7 @@
 """What several tests share: a stand-in for EntryRuntime, and one changed quarter hour of a program."""
 
+from types import SimpleNamespace
+
 from custom_components.cosa_termostat.protocol_core import protocol as p
 from custom_components.cosa_termostat.shared_state import SharedState
 
@@ -18,6 +20,15 @@ class FakeRuntime(SharedState):
 
     def refresh(self):
         pass
+
+
+class FakeSnapshot(SimpleNamespace):
+    """A state that a test may change field by field, with the rules of the real one."""
+
+    mode, option, operation_mode = 'manual', 'home', 'heating'
+    open_window_enabled, open_window_state = True, False
+    rollback = rollback_at = program_preset = None
+    off, window_open, interrupted = p.Snapshot.off, p.Snapshot.window_open, p.Snapshot.interrupted
 
 
 def edit_slot(program, day, slot, profile):

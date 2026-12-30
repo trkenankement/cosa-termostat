@@ -177,6 +177,9 @@ class CosaTermostatCard extends HTMLElement {
     this.#render();
   }
 
+  /** Switched off on the thermostat itself. */
+  get #isOff() { return this.#state.state === 'off'; }
+
   get #target() { return this.#wanted ?? this.#state.attributes.temperature; }
 
   #send() {
@@ -262,7 +265,8 @@ class CosaTermostatCard extends HTMLElement {
     const format = new Formatter(this.#hass);
     const { attributes } = this.#state;
     const heating = attributes.hvac_action === 'heating';
-    const text = heating ? t.general.heating : attributes.preset_mode === 'ventilation' ? t.card.ventilating : t.card.idle;
+    const text = heating ? t.general.heating : attributes.preset_mode === 'ventilation' ? t.card.ventilating
+      : this.#isOff ? t.general.heatingOff : t.card.idle;
     return h('div.cardBody', null,
       h('header', null, h('b', null, this.#name), h('span.heatState', { class: heating ? 'active' : '' }, glyph('flame'), text)),
       h('div.main', null,
@@ -285,7 +289,8 @@ class CosaTermostatCard extends HTMLElement {
     const target = this.#dial.shown(this.#target);
     const heating = attributes.hvac_action === 'heating';
     const ventilating = attributes.preset_mode === 'ventilation';
-    const text = heating ? t.general.heating : ventilating ? t.general.notHeatingVentilation : t.general.idle;
+    const text = heating ? t.general.heating : ventilating ? t.general.notHeatingVentilation
+      : this.#isOff ? t.general.heatingOff : t.general.idle;
     const end = ventilating ? new Date(this.#details?.ventilation_estimate ?? NaN) : null;
     const stopsProgram = attributes.preset_mode === 'schedule' && !this.#isLocked;
     return h('div.cardBody.window', null,
@@ -294,7 +299,7 @@ class CosaTermostatCard extends HTMLElement {
           value: target, room: attributes.current_temperature, profile: this.#profile || 'custom', allowed: !this.#isLocked,
           content: [
             h('span.muted', null, t.general.targetShort),
-            h('span.target', { class: this.#wanted === null ? '' : 'waiting' }, format.degrees(target)),
+            h('span.target', { class: this.#wanted === null ? '' : 'waiting' }, this.#isOff ? t.general.off : format.degrees(target)),
             h('span.roomNow', null, t.general.roomShort, ' ', h('b', null, format.celsius(attributes.current_temperature))),
           ],
         }),
@@ -360,6 +365,8 @@ class CosaTermostatCard extends HTMLElement {
   }
 
   #planText(t, format) {
+    if (this.#isOff) return t.general.heatingOff;
+    if (this.#details.turbo) return t.mode.turbo;
     const { program, profile, program_by_ha: byHomeAssistant } = this.#details;
     if (program) return [t.general.nowIs(t.profile[profile]), this.#next(t, format)].filter(Boolean).join(' · ');
     const time = byHomeAssistant && this.#nextTime(t);
@@ -381,6 +388,7 @@ class CosaTermostatCard extends HTMLElement {
   }
 
   #presetName(t) {
+    if (this.#isOff) return t.general.heatingOff;
     const preset = this.#state.attributes.preset_mode;
     return preset === 'schedule' ? t.general.weeklyProgram : t.profile[preset] ?? t.mode[preset] ?? '';
   }
