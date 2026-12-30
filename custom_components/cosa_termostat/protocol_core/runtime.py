@@ -97,6 +97,8 @@ class _ProgramSave:
 
 def _option_follows_program(option: str, new_option: str, save: _ProgramSave) -> bool:
     """Some slot changed from ``option`` to ``new_option`` with this save."""
+    if p.OFF in (option, new_option):
+        return False
     old, new = p.PROFILE_CODES[option], p.PROFILE_CODES[new_option]
     return any(pair == (old, new) for pair in zip(save.before.encode(), save.after.encode()))
 
@@ -132,6 +134,7 @@ class LiveState:
         self.sensors: dict[str, Any] = {}
         self.profiles: dict[str, float] | None = None
         self.program: p.WeeklyProgram | None = None
+        self.program_preset: int | None = None
         self.combi: dict[str, Any] | None = None  # this session's combiSettings
         self.node_confirmed = False
         self.partial_control = False
@@ -232,6 +235,8 @@ class LiveState:
         for k in ('pairState', 'failState', 'combiState'):
             if k in d:
                 self.health[k] = d[k]
+        if self.health.get('combiState') in p.HEATING:
+            self.health['combiState'] = 'on'
         for k in ('openWindowEnable', 'openWindowDuration', 'openWindowState', 'rollback', 'rollbackAt'):
             if k in d:
                 self.settings[k] = deepcopy(d[k])
@@ -247,12 +252,14 @@ class LiveState:
                     merged.pop(k, None)
             self.combi = merged
         if 'schedule' in d or 'schedulePresetType' in d:
-            try:
-                if type(d.get('schedulePresetType')) is not int or d['schedulePresetType'] != 4:
-                    raise ValueError('schedule type')
-                self.program = p.WeeklyProgram.decode(d.get('schedule'))
-            except (ValueError, TypeError):
-                self.program = None
+            kind = d.get('schedulePresetType')
+            self.program = p.WeeklyProgram.preset(kind)
+            self.program_preset = None if self.program is None else kind
+            if type(kind) is int and kind == p.OWN_PROGRAM:
+                try:
+                    self.program = p.WeeklyProgram.decode(d.get('schedule'))
+                except (ValueError, TypeError):
+                    self.program = None
         return True
 
     def snapshot(self) -> p.Snapshot | None:
@@ -304,6 +311,7 @@ class LiveState:
                 self.sensors.get('childLock'),
                 rollback or None,
                 at or None,
+                self.program_preset,
             )
         except (ValueError, TypeError, KeyError):
             return None
@@ -319,12 +327,10 @@ def matches(s: p.Snapshot, command: p.Command, combi: Mapping[str, Any] | None =
             s.mode == e['mode']
             and (e['option'] is None or s.option == e['option'])
             and all(p.same_temp(s.profiles[k], e['profiles'][k]) for k in p.PROFILES)
-            and not s.open_window_state
-            and not s.rollback
-            and not s.rollback_at
+            and not s.interrupted
         )
     if command.kind == 'program':
-        return s.program.encode() == e['schedule']
+        return s.program_preset is None and s.program.encode() == e['schedule']
     if command.kind == 'setting':
         return all(
             {'openWindowEnable': s.open_window_enabled, 'openWindowDuration': s.open_window_duration}[k] == v
@@ -340,9 +346,7 @@ def matches(s: p.Snapshot, command: p.Command, combi: Mapping[str, Any] | None =
             and p.ventilation_return_matches(e, s.option, s.target)
             and all(p.same_temp(s.profiles[k], e['profiles'][k]) for k in p.PROFILES)
             and s.program.encode() == e['schedule']
-            and not s.open_window_state
-            and not s.rollback
-            and not s.rollback_at
+            and not s.interrupted
         )
     return False
 
@@ -751,6 +755,7 @@ class Controller:
         value = [
             self.session,
             snap.program.encode(),
+            snap.program_preset,
             snap.mode,
             snap.option,
             dict(snap.profiles),

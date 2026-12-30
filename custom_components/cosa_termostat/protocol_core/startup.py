@@ -262,6 +262,12 @@ class AutoStartup:
                 else:
                     unknown.update(('mode', 'option'))
             stored['rollback'], stored['rollbackAt'] = {}, None
+        if stored.get('option') == p.OFF:
+            unknown = set(unknown) | {'targetTemperature'}  # there is none; the stored one is from before
+        if stored.get('openWindowState') and not stored.get('rollbackAt'):
+            # An old report would stop the heating with nothing to end it; the
+            # thermostat detects a window that is still open by itself.
+            stored['openWindowState'] = False
         for key, value in stored.items():
             if key == 'combiSettings' and isinstance(endpoint.get(key), dict) and isinstance(value, dict):
                 endpoint[key] = {**endpoint[key], **value}

@@ -9,12 +9,12 @@ import pytest
 pytest.importorskip('homeassistant')
 from homeassistant.helpers.storage import Store  # noqa: E402
 from custom_components.cosa_termostat import async_remove_entry, statistics_ha, flow_ha  # noqa: E402
-from tests.fakes import FakeRuntime  # noqa: E402
+from tests.fakes import FakeRuntime, FakeSnapshot  # noqa: E402
 
 
 async def test_shutdown_flushes_last_valid_tick_without_counting_downtime(hass, monkeypatch):
     entry = SimpleNamespace(entry_id='partial', options={})
-    snap = SimpleNamespace(target=22, mode='manual', option='home', open_window_state=False)
+    snap = FakeSnapshot(target=22)
     runtime = FakeRuntime(simulation=False, closed=False, snapshot=lambda: snap, sensor=lambda _: 21)
     runtime.controller = SimpleNamespace(live=SimpleNamespace(health={'combiState': 'on'}))
     await statistics_ha.attach(hass, entry, runtime)
@@ -103,7 +103,7 @@ async def test_clear_preserves_control_and_removes_history(hass):
 
 async def test_storage_options_apply_while_running(hass, monkeypatch):
     entry = SimpleNamespace(entry_id='history', options={'history_minutes': 60, 'history_days': 30})
-    snap = SimpleNamespace(target=22, mode='manual', option='home', open_window_state=False)
+    snap = FakeSnapshot(target=22)
     runtime = FakeRuntime(simulation=False, closed=False, snapshot=lambda: snap, sensor=lambda _: 21)
     runtime.controller = SimpleNamespace(live=SimpleNamespace(health={'combiState': 'on'}))
     await statistics_ha.attach(hass, entry, runtime)
@@ -127,15 +127,7 @@ async def test_storage_options_apply_while_running(hass, monkeypatch):
 
 async def test_outdoor_toggle_keeps_disabled_samples_out_of_both_stores(hass, monkeypatch):
     entry = SimpleNamespace(entry_id='toggle', options={'history_outdoor': False})
-    snap = SimpleNamespace(
-        operation_mode='heating',
-        rollback=None,
-        rollback_at=None,
-        open_window_state=False,
-        mode='manual',
-        option='home',
-        target=21.0,
-    )
+    snap = FakeSnapshot(target=21.0)
     runtime = FakeRuntime(
         simulation=False,
         closed=False,
@@ -196,9 +188,7 @@ async def test_fixed_mode_saved_without_weather(hass, monkeypatch):
     from custom_components.cosa_termostat.select import BoilerModeSelect
 
     entry = SimpleNamespace(entry_id='outage', options={'history_outdoor': False})
-    snap = SimpleNamespace(
-        operation_mode='heating', rollback=None, rollback_at=None, open_window_state=False, mode='manual', target=21.0
-    )
+    snap = FakeSnapshot(target=21.0)
     runtime = FakeRuntime(
         simulation=False,
         closed=False,
@@ -223,7 +213,7 @@ async def test_fixed_mode_saved_without_weather(hass, monkeypatch):
 
 async def test_forward_jump_cannot_prune_or_freeze(hass, monkeypatch):
     entry = SimpleNamespace(entry_id='jumps', options={})
-    snap = SimpleNamespace(target=22, mode='manual', option='home', open_window_state=False)
+    snap = FakeSnapshot(target=22)
     runtime = FakeRuntime(
         simulation=False,
         closed=False,
@@ -252,15 +242,7 @@ async def test_own_number_cannot_be_an_actuator(hass):
 
 
 def review_runtime():
-    snap = SimpleNamespace(
-        operation_mode='heating',
-        rollback=None,
-        rollback_at=None,
-        open_window_state=False,
-        mode='manual',
-        option='home',
-        target=21.0,
-    )
+    snap = FakeSnapshot(target=21.0)
     return FakeRuntime(
         simulation=False,
         closed=False,
@@ -421,7 +403,7 @@ async def test_a_confirmed_clock_counts_the_present_run_once(hass, monkeypatch):
     for stamp in (old, old + 60):
         stats.observe(stamp, (21.0, 22.0, False, 'manual', 'home', False))
     await Store(hass, 1, 'cosa_termostat_stats.merge', private=True).async_save(stats.data())
-    snap = SimpleNamespace(target=22, mode='manual', option='home', open_window_state=False)
+    snap = FakeSnapshot(target=22)
     runtime = FakeRuntime(simulation=False, closed=False, snapshot=lambda: snap, sensor=lambda _: 21)
     runtime.controller = SimpleNamespace(live=SimpleNamespace(health={'combiState': 'on'}))
     entry = SimpleNamespace(entry_id='merge', options={})

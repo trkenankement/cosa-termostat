@@ -6,6 +6,7 @@ import { heatingBand } from './heating-band.js';
 import { noDeviceCard } from './no-device.js';
 import { DIAL_STEPS, TOLERANCES } from './prefs.js';
 import { PROFILES } from './program-model.js';
+import { isWindowOpen } from './view.js';
 
 const DURATIONS = [15, 30, 45, 60, 75, 90];
 const SIGNAL = [[-60, 'good'], [-75, 'fair'], [-Infinity, 'weak']]; // dBm
@@ -28,10 +29,11 @@ export function deviceTab(panel) {
 /** Why settings are locked; nothing when they are writable. The notice above all tabs explains an unconfirmed setting. */
 function lockNotice(panel) {
   const { view, t: { device: { banner } } } = panel;
-  const { capabilities, ventilation, window_detected: windowOpen } = view.control ?? {};
+  const { capabilities, ventilation, off } = view.control ?? {};
   if (panel.isPending() || !view.control || capabilities.normal === true) return null;
   // The mode is ventilation as well while a window is open.
-  const [icon, title, text] = windowOpen ? ['window', banner.window, banner.windowBody]
+  const [icon, title, text] = isWindowOpen(view.control) ? ['window', banner.window, banner.windowBody]
+    : off ? ['flame', banner.off, banner.offBody]
     : view.mode === 'ventilation' || ventilation === true ? ['wind', banner.ventilation, banner.ventilationBody] : ['lock', banner.locked, banner.lockedBody];
   return noticeBox('', icon, { class: 'deviceBanner' }, h('b.bannerTitle', null, title), h('p', { id: 'lockReason' }, text));
 }

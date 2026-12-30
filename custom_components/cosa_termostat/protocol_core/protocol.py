@@ -27,7 +27,11 @@ DEFAULT_DURATION = 15
 POWER_SOURCES = ('battery', 'usb', 'adapter', 'plugged', 'unplugged', 'mains', 'charging', 'discharging')
 NORMAL_MODES = ('manual', 'schedule')  # the thermostat takes settings
 ROLLBACK_MODES = (*NORMAL_MODES, 'station', 'auto')  # what the thermostat itself goes back to after ventilation
-READ_MODES = (*ROLLBACK_MODES, 'ventilation')
+READ_MODES = (*ROLLBACK_MODES, 'ventilation', 'turbo')
+OFF = 'frozen'  # the option of manual mode while the heating is switched off; read only
+HEATING = ('on', 'level1', 'level2', 'level3')  # combiState while the boiler is asked for heat
+PAIRED = ('connected', 'paired')  # pairState while the control unit hears the thermostat
+UNPAIRED = ('connectionLost', 'disconnected', 'unknown', 'unpaired')
 CONTROL_FIELDS = frozenset(('mode', 'option', 'operationMode', 'targetTemperature'))
 TEMPERATURE_FIELDS = MappingProxyType({k: k + 'Temperature' for k in PROFILES})
 BAND_FIELDS = ('pidWindowLow', 'pidWindowHigh')
@@ -141,10 +145,33 @@ class WeeklyProgram:
                 return None if profile is None else (*divmod(later, 96), profile)
         return None
 
+    @classmethod
+    def preset(cls, number: Any) -> WeeklyProgram | None:
+        """A ready-made program of the thermostat (menu P02), or None."""
+        return PRESET_PROGRAMS.get(number) if type(number) is int else None
+
     @staticmethod
     def _index(day: int, slot: int) -> None:
         if type(day) is not int or type(slot) is not int or not 0 <= day < 7 or not 0 <= slot < 96:
             raise ValueError('invalid day or 15-minute slot')
+
+
+def _day(*changes: tuple[int, str]) -> str:
+    """One row from the hours at which a profile begins; the first is 0."""
+    ends = [hour for hour, _profile in changes[1:]] + [24]
+    return ''.join(PROFILE_CODES[profile] * 4 * (end - start) for (start, profile), end in zip(changes, ends))
+
+
+_WEEKEND = _day((0, 'sleep'), (9, 'home'))
+# The device names these by number only and keeps its own program meanwhile.
+PRESET_PROGRAMS = MappingProxyType(
+    {
+        1: WeeklyProgram((_day((0, 'sleep'), (7, 'away'), (18, 'home')),) * 5 + (_WEEKEND,) * 2),
+        2: WeeklyProgram((_day((0, 'sleep'), (7, 'home'), (9, 'away'), (18, 'home')),) * 5 + (_WEEKEND,) * 2),
+        3: WeeklyProgram((_day((0, 'sleep'), (7, 'home')),) * 7),
+    }
+)
+OWN_PROGRAM = 4  # schedulePresetType of the user's own program
 
 
 @dataclass(frozen=True, repr=False)
@@ -154,7 +181,7 @@ class Snapshot:
     mode: str
     option: str
     operation_mode: str
-    target: float
+    target: float | None  # None while the heating is off, and in turbo when it reports none
     profiles: Mapping[str, float]
     program: WeeklyProgram
     open_window_enabled: bool
@@ -163,9 +190,15 @@ class Snapshot:
     child_lock: bool | None
     rollback: Mapping[str, str] | None = None
     rollback_at: str | None = None
+    program_preset: int | None = None  # the ready-made program that ``program`` is, if it is one
 
     def __post_init__(self) -> None:
-        if self.mode not in READ_MODES or self.option not in PROFILES or self.operation_mode != 'heating':
+        if (
+            self.mode not in READ_MODES
+            or self.option not in (*PROFILES, OFF)
+            or (self.option == OFF and self.mode not in ('manual', 'ventilation', 'turbo'))
+            or self.operation_mode != 'heating'
+        ):
             raise ValueError('unknown operating state')
         if set(self.profiles) != set(PROFILES) or not all(
             number(x, MIN_TEMP, MAX_TEMP) for x in self.profiles.values()
@@ -173,9 +206,11 @@ class Snapshot:
             raise ValueError('profile outside device 5-32 C range')
         # In manual/schedule the active target is the active profile value.
         # ``station``/``auto`` (seen after power-on) report their own target.
-        if self.mode in NORMAL_MODES and not same_temp(self.target, self.profiles[self.option]):
+        if self.option == OFF or (self.mode == 'turbo' and not number(self.target, MIN_TEMP, MAX_TEMP)):
+            object.__setattr__(self, 'target', None)  # there is nothing to heat to, whatever is reported
+        elif self.mode in NORMAL_MODES and not same_temp(self.target, self.profiles[self.option]):
             raise ValueError('inconsistent active target')
-        if not number(self.target, MIN_TEMP, MAX_TEMP):
+        elif not number(self.target, MIN_TEMP, MAX_TEMP):
             raise ValueError('target outside device 5-32 C range')
         if (
             type(self.open_window_enabled) is not bool
@@ -190,8 +225,34 @@ class Snapshot:
         if self.rollback is not None:
             object.__setattr__(self, 'rollback', MappingProxyType(dict(self.rollback)))
 
+    @property
+    def off(self) -> bool:
+        """The heating was switched off on the thermostat."""
+        return self.mode == 'manual' and self.option == OFF
+
+    @property
+    def window_open(self) -> bool:
+        """The heating stands still because of an open window. A report while the
+        detection is off changes nothing on the device, so it locks nothing."""
+        return self.open_window_enabled and self.open_window_state
+
+    @property
+    def interrupted(self) -> bool:
+        return bool(self.window_open or self.rollback or self.rollback_at)
+
+    @property
+    def normal(self) -> bool:
+        """The thermostat heats to a profile or its program and takes settings."""
+        return self.mode in NORMAL_MODES and not self.off and not self.interrupted
+
+    @property
+    def can_change_mode(self) -> bool:
+        """Also out of ``station`` and ``auto`` (e.g. after the Wi-Fi setup) and
+        when the heating is off; ventilation, turbo and an open window block."""
+        return self.mode in ROLLBACK_MODES and not self.interrupted
+
     def require_normal(self) -> None:
-        if self.mode not in NORMAL_MODES or self.open_window_state or self.rollback or self.rollback_at:
+        if not self.normal:
             raise ValueError('normal manual/schedule state required')
 
 
@@ -218,13 +279,8 @@ def _command(kind: str, updates: dict[str, Any], expected: dict[str, Any]) -> Co
 
 
 def mode_command(s: Snapshot, mode: str, option: str | None = None) -> Command:
-    # Leaving ``station`` or ``auto`` (e.g. after the Wi-Fi setup) is allowed;
-    # ventilation, open window and rollback still block.
-    if s.mode in ('station', 'auto'):
-        if s.open_window_state or s.rollback or s.rollback_at:
-            raise ValueError('normal manual/schedule state required')
-    else:
-        s.require_normal()
+    if not s.can_change_mode:
+        raise ValueError('normal manual/schedule state required')
     if (
         mode not in NORMAL_MODES
         or (mode == 'manual' and option not in PROFILES)
@@ -246,11 +302,7 @@ def mode_command(s: Snapshot, mode: str, option: str | None = None) -> Command:
 
 def can_adjust_manual_target(s: Snapshot) -> bool:
     """The target temperature can be changed: normal heating and a known program."""
-    return (
-        s.mode in NORMAL_MODES
-        and not (s.open_window_state or s.rollback or s.rollback_at)
-        and set(''.join(s.program.rows)) <= set(CODE_PROFILES)
-    )
+    return s.normal and set(''.join(s.program.rows)) <= set(CODE_PROFILES)
 
 
 def target_profile(s: Snapshot) -> str | None:
@@ -281,18 +333,20 @@ def temperature_command(s: Snapshot, profile: str, value: float, now: datetime) 
 def program_command(s: Snapshot, program: WeeklyProgram) -> Command:
     """The device always receives the complete 7x96 program string.
 
-    Editing is independent of the active manual/schedule mode; the payload is
-    the same one the vendor app sends (``schedule`` + ``schedulePresetType`` 4).
+    Editing is independent of the active manual/schedule mode. ``schedulePresetType``
+    makes it the user's own program, so a ready-made one is left to the thermostat.
     """
     s.require_normal()
+    if s.program_preset is not None:
+        raise ValueError('a ready-made program is selected on the thermostat')
     if set(s.program.encode().replace(',', '') + program.encode().replace(',', '')) - set(CODE_PROFILES):
         raise ValueError('unsupported program code')
     if program == s.program:
         raise ValueError('program unchanged')
     return _command(
         'program',
-        {'schedule': program.encode(), 'schedulePresetType': 4},
-        {'schedule': program.encode(), 'schedulePresetType': 4},
+        {'schedule': program.encode(), 'schedulePresetType': OWN_PROGRAM},
+        {'schedule': program.encode(), 'schedulePresetType': OWN_PROGRAM},
     )
 
 
@@ -335,7 +389,9 @@ def pid_command(
     flags = {k: combi[k] if type(combi.get(k)) is bool else fallback.get(k) for k in ('heating', 'cooling')}
     if any(type(v) is not bool for v in flags.values()):
         raise ValueError('heating/cooling unknown')
-    if not (pid_value(low) and pid_value(high)):
+    # Both values go together: 0 is only sent back when the device itself has it.
+    unchanged = low == 0 and type(low) in (int, float) and same_temp(combi.get('pidWindowLow'), 0)
+    if not ((pid_value(low) or unchanged) and pid_value(high)):
         raise ValueError('band 0.1-1.0 K in 0.1 K steps')
     low, high = float(round(low, 1)), float(round(high, 1))
     settings = {**flags, 'pidWindowLow': low, 'pidWindowHigh': high}
@@ -353,7 +409,7 @@ def combi_matches(combi: Mapping[str, Any] | None, expected: Mapping[str, Any]) 
 
 
 def can_start_ventilation(s: Snapshot) -> bool:
-    return s.mode in NORMAL_MODES and s.open_window_enabled and not (s.open_window_state or s.rollback or s.rollback_at)
+    return s.normal and s.open_window_enabled
 
 
 def ventilation_start(s: Snapshot, now: datetime, *, clock_offset: int = 0) -> Command:
@@ -391,7 +447,9 @@ def valid_rollback(back: object) -> TypeGuard[dict[str, str]]:
         return False
     if set(back) == {'mode'}:
         return back['mode'] in ('schedule', 'auto')
-    return set(back) == {'mode', 'option'} and back['mode'] in ROLLBACK_MODES and back['option'] in PROFILES
+    if set(back) != {'mode', 'option'}:
+        return False
+    return (back['mode'] in ROLLBACK_MODES and back['option'] in PROFILES) or back == {'mode': 'manual', 'option': OFF}
 
 
 def can_stop_ventilation(s: Snapshot) -> bool:
@@ -400,6 +458,8 @@ def can_stop_ventilation(s: Snapshot) -> bool:
         and s.rollback is not None
         and s.rollback.get('mode') in NORMAL_MODES
         and valid_rollback(dict(s.rollback))
+        # Switching the heating off is not a command of ours; the device returns to it by itself.
+        and s.rollback.get('option') != OFF
     )
 
 
@@ -427,6 +487,7 @@ def ventilation_stop(s: Snapshot) -> Command:
             'option': option if mode == 'manual' else None,
             'profiles': dict(s.profiles),
             'schedule': s.program.encode(),
+            'detection': s.open_window_enabled,
         },
     )
 
@@ -506,7 +567,7 @@ def sensor_projection(identity: DeviceIdentity, event: Telemetry) -> dict[str, A
     # supplied by a peer as HA sensor state/attributes.
     enums = {
         'powerSource': POWER_SOURCES,
-        'combiState': ('on', 'off'),
+        'combiState': (*HEATING, 'off'),
         'pairState': ('connected', 'disconnected', 'connectionLost', 'unknown', 'paired', 'unpaired', 'pairing'),
         'failState': ('true', 'false'),
     }
@@ -574,7 +635,7 @@ class Confirmation:
                 d.get('mode') == x['mode']
                 and ventilation_return_matches(x, d.get('option'), d.get('targetTemperature'))
                 and d.get('operationMode') == 'heating'
-                and d.get('openWindowState') is False
+                and (d.get('openWindowState') is False or x['detection'] is False)
                 and 'rollback' in d
                 and d['rollback'] in ({}, None)
                 and 'rollbackAt' in d

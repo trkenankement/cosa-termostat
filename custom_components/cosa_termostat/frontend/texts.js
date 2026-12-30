@@ -22,6 +22,7 @@ const TABLE = {
     ventilation: ['Havalandırma', 'Ventilation'],
     station: ['İstasyon', 'Station'],
     auto: ['Otomatik', 'Auto'],
+    turbo: ['Turbo', 'Turbo'],
     unknown: ['Bilinmeyen', 'Unknown'],
   },
   unit: {
@@ -263,10 +264,17 @@ const TABLE = {
     ],
     windowOpen: ['Açık pencere algılandı, ısıtma durdu', 'Open window detected, heating stopped'],
     windowOpenNote: [
-      'Pencereyi kapatınca ısıtma kaldığı yerden devam eder.',
-      'Heating continues where it left off once the window is closed.',
+      'Isıtma, Cihaz sekmesindeki havalandırma süresi dolunca kaldığı yerden devam eder.',
+      'Heating continues where it left off after the ventilation duration set in the Device tab.',
     ],
-    lockedByWindow: ['Pencere kapanınca yeniden seçebilirsiniz.', 'You can choose again once the window is closed.'],
+    lockedByWindow: ['Isıtma yeniden başlayınca seçebilirsiniz.', 'You can choose again once the heating resumes.'],
+    lockedByTurbo: ['Turbo bitince yeniden seçebilirsiniz.', 'You can choose again when turbo ends.'],
+    off: ['Kapalı', 'Off'],
+    heatingOff: ['Isıtma kapalı', 'Heating off'],
+    offNote: [
+      'Isıtma termostattan kapatılmış. Açmak için haftalık programı ya da bir profili seçin.',
+      'The heating was switched off on the thermostat. To switch it on, choose the weekly program or a preset.',
+    ],
     lockedByVentilation: ['Havalandırma bitince yeniden seçebilirsiniz.', 'You can choose again when ventilation ends.'],
     limits: ['Ayarlar bu durumda değiştirilemez.', 'The settings cannot be changed in this state.'],
     ventilation: ['Havalandırma', 'Ventilation'],
@@ -409,8 +417,16 @@ const TABLE = {
         'The program cannot be edited while ventilation is active.',
       ],
       window: [
-        'Açık pencere algılandı; program pencere kapanınca düzenlenebilir.',
-        'Open window detected; the program can be edited once the window is closed.',
+        'Açık pencere algılandı; program, ısıtma yeniden başlayınca düzenlenebilir.',
+        'Open window detected; the program can be edited once the heating resumes.',
+      ],
+      off: [
+        'Isıtma kapalıyken program düzenlenemez. Önce Genel sekmesinden bir profil ya da haftalık programı seçin.',
+        'The program cannot be edited while the heating is off. First choose a preset or the weekly program in the Overview tab.',
+      ],
+      preset: [
+        'Termostatta hazır bir program seçili. Burada düzenlemek için termostatın P02 menüsünden kendi programınızı seçin.',
+        'A ready-made program is selected on the thermostat. To edit it here, choose your own program in menu P02 of the thermostat.',
       ],
       mode: [
         'Program yalnız Manuel ve Haftalık program modlarında düzenlenebilir.',
@@ -1056,7 +1072,9 @@ const TABLE = {
       ventilation: ['Havalandırma açık', 'Ventilation is on'],
       ventilationBody: ['Bitince ayarlar yeniden açılır.', 'Settings unlock when it ends.'],
       window: ['Açık pencere algılandı', 'Open window detected'],
-      windowBody: ['Pencere kapanınca ayarlar yeniden açılır.', 'Settings unlock once the window is closed.'],
+      windowBody: ['Isıtma yeniden başlayınca ayarlar açılır.', 'Settings unlock once the heating resumes.'],
+      off: ['Isıtma kapalı', 'Heating is off'],
+      offBody: ['Bir profil ya da haftalık program seçilince ayarlar açılır.', 'Settings unlock once a preset or the weekly program is chosen.'],
       locked: ['Ayarlar kilitli', 'Settings locked'],
       lockedBody: [
         'Ayarlar yalnız Manuel ve Haftalık programda değişir.',
@@ -1065,7 +1083,7 @@ const TABLE = {
     },
     settings: ['Ayarlar', 'Settings'],
     detection: ['Açık pencere algılama', 'Open window detection'],
-    detectionNote: ['Pencere açılınca ısıtmayı durdurur', 'Stops the heating when a window is opened'],
+    detectionNote: ['Pencere açılınca ısıtmayı aşağıdaki süre kadar durdurur', 'Stops the heating for the time below when a window is opened'],
     duration: ['Havalandırma süresi', 'Ventilation duration'],
     status: ['Durum', 'Status'],
     connection: ['Bağlantı', 'Connection'],

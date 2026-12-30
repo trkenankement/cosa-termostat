@@ -29,11 +29,13 @@ def _state_reason(snap):
     """Why the thermostat takes no setting in this state, or None."""
     if snap is None:
         return None
-    if snap.open_window_state:
+    if snap.window_open:
         return 'window_open'
+    if snap.mode == 'turbo':
+        return 'turbo_running'
     if snap.mode == 'ventilation' or snap.rollback or snap.rollback_at:
         return 'ventilation_running'
-    return None if snap.mode in p.NORMAL_MODES else 'preset_needed'
+    return 'preset_needed' if snap.off or snap.mode not in p.NORMAL_MODES else None
 
 
 def invalid(key):
@@ -59,6 +61,7 @@ class CosaEntity(Entity):
             # Shown in every language, so no words to translate.
             manufacturer='COSA Termostat' if self.runtime.simulation else 'Cosa',
             model='V5 (demo)' if self.runtime.simulation else 'V5',
+            sw_version=self.runtime.thermostat_firmware(),
         )
 
     @property

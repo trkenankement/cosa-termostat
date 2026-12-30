@@ -335,7 +335,7 @@ def tick(runtime):
                 heat == 'on',
                 snap.mode,
                 snap.option,
-                snap.open_window_state,
+                snap.window_open,
             )
         )
         now = time()

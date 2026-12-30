@@ -1,6 +1,7 @@
 """HA-side control authority: manual guard and HA-run schedule (opt-in)."""
 
 import asyncio
+import dataclasses
 import unittest
 from datetime import datetime
 from types import SimpleNamespace
@@ -69,6 +70,52 @@ class ManualGuardTests(unittest.TestCase):
         s = [snap('station', 'home')]
         lc, _ = fake({}, s, [0.0])
         self.assertFalse(lc.active)
+
+
+class SwitchedOffTests(unittest.TestCase):
+    """The heating was switched off on the thermostat; only the user switches it on again."""
+
+    def test_no_transition_of_the_program_starts_the_heating(self):
+        week = program(92)
+        s, clock = [snap('manual', 'home', prog=week)], [0.0]
+        lc, calls = fake({'ha_schedule': True}, s, clock)
+        asyncio.run(lc.tick(AT_HOME))
+        s[0] = snap('manual', 'frozen', prog=week)
+        for now in (AT_HOME, AT_SLEEP, datetime(2026, 12, 8, 9, 0)):
+            clock[0] += MIN_INTERVAL + 1
+            asyncio.run(lc.tick(now))
+        self.assertEqual(calls, [])
+        self.assertIsNone(lc.running_profile())
+        # What the user then chooses stands until the next change, like every choice by hand.
+        s[0] = snap('manual', 'away', prog=week)
+        clock[0] += MIN_INTERVAL + 1
+        asyncio.run(lc.tick(datetime(2026, 12, 8, 9, 1)))
+        self.assertEqual(calls, [])
+        clock[0] += MIN_INTERVAL + 1
+        asyncio.run(lc.tick(datetime(2026, 12, 8, 23, 0)))
+        self.assertEqual(calls, [('manual', {'profile': 'sleep'})])
+
+    def test_the_profile_from_before_is_not_restored(self):
+        s = [snap('manual', 'sleep')]
+        lc, _ = fake({'manual_guard': True}, s, [0.0])
+        lc.desired(s[0], AT_HOME)
+        lc.desired(snap('manual', 'frozen'), AT_HOME)
+        self.assertIsNone(lc.desired(snap('station', 'home'), AT_HOME))
+
+    def test_turbo_and_a_ready_made_program_are_left_alone(self):
+        for state in (
+            snap('turbo', 'home', prog=program(0)),
+            dataclasses.replace(snap('manual', 'home', prog=p.PRESET_PROGRAMS[1]), program_preset=1),
+        ):
+            lc, _ = fake({'ha_schedule': True}, [state], [0.0])
+            lc._apply_slot = True
+            self.assertIsNone(lc.desired(state, AT_SLEEP))
+
+    def test_a_window_report_without_detection_does_not_stop_the_program(self):
+        state = dataclasses.replace(snap('manual', 'home', prog=program(92), window=True), open_window_enabled=False)
+        lc, _ = fake({'ha_schedule': True}, [state], [0.0])
+        lc._apply_slot = True
+        self.assertEqual(lc.desired(state, AT_SLEEP), 'sleep')
 
 
 class RestartTests(unittest.TestCase):

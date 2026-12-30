@@ -363,7 +363,7 @@
       "dns_port_unavailable": "Port 53 cannot be opened on this address. If AdGuard Home or Pi-hole already handles names, leave this service off and, if needed, use a name record restricted to the Cosa.",
       "clock_port_unavailable": "Port 80 cannot be opened on this address. Home Assistant's web interface may use it. Leave the clock service off; use the thermostat's own clock or the Weekly program and manual mode setting.",
       "invalid_wifi": "Enter the Wi-Fi name. It can have up to 32 characters; letters with accents count twice.",
-      "invalid_wifi_password": "The Wi-Fi password can have at most 64 characters. Enter it again.",
+      "invalid_wifi_password": "The Wi-Fi password must have 8 to 64 characters. Enter it again.",
       "retype_password": "Enter the password again; for safety it was not kept.",
       "password_missing": "Enter the Wi-Fi password. If your network has none, select the box below.",
       "password_not_expected": "You entered a password, but \"My network has no password\" is selected. Enter the password again and clear the box, or leave the password empty.",
@@ -431,8 +431,15 @@
           "schedule": "Weekly schedule",
           "station": "Station",
           "auto": "Automatic",
-          "ventilation": "Ventilation"
+          "ventilation": "Ventilation",
+          "turbo": "Turbo"
         }
+      },
+      "next_program_change": {
+        "name": "Next program change"
+      },
+      "ventilation_end": {
+        "name": "Ventilation end"
       },
       "time_source": {
         "name": "Device time source",
@@ -479,6 +486,9 @@
       },
       "connected": {
         "name": "Connected"
+      },
+      "thermostat_link": {
+        "name": "Thermostat radio link"
       },
       "pending": {
         "name": "Last setting not confirmed"
@@ -716,6 +726,9 @@
     },
     "window_open": {
       "message": "COSA Termostat: the thermostat noticed an open window and heating rests, so nothing was sent. Close the window and try again when heating is back."
+    },
+    "turbo_running": {
+      "message": "COSA Termostat: turbo is running on the thermostat, so nothing was sent. Try again when it ends."
     },
     "preset_needed": {
       "message": "COSA Termostat: the thermostat follows neither a profile nor its weekly program, so nothing was sent. Choose a preset first, for example Home."

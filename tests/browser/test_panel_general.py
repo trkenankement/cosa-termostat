@@ -323,6 +323,52 @@ def test_an_open_window_is_explained(open_panel, language, title, state):
     expect(page.locator('[role=radio]:enabled')).to_have_count(0)
 
 
+def test_a_window_report_without_detection_locks_nothing(open_panel):
+    page = open_panel(
+        setup="""detection=false;const read=fakeHass.callWS;fakeHass.callWS=async m=>{const a=await read(m);
+      if(a.control)a.control.window_detected=true;return a;};"""
+    )
+    expect(page.locator('.heatingLine')).to_have_text('Isıtma beklemede')
+    expect(page.locator('#windowOpen')).to_have_count(0)
+    expect(page.locator('[role=radio]:enabled')).to_have_count(5)
+    tab(page, 'device')
+    expect(page.locator('.deviceBanner')).to_have_count(0)
+
+
+OFF = """const read=fakeHass.callWS;fakeHass.callWS=async m=>{const a=await read(m);
+  if(a.control&&option==='home'&&mode==='manual'){Object.assign(a.control,{off:true,option:'frozen',target:null,target_profile:null});
+    a.editable=false;a.lock_reason='off';
+    a.control.capabilities={normal:false,mode_change:true,manual_target:false,ventilation_on:false,ventilation_off:false};}
+  return a;};"""
+
+
+@pytest.mark.parametrize(
+    ('language', 'state', 'note'),
+    [('tr', 'Isıtma kapalı', 'termostattan kapatılmış'), ('en', 'Heating off', 'switched off on the thermostat')],
+)
+def test_heating_that_is_off_is_explained_and_can_be_switched_on(open_panel, language, state, note):
+    page = open_panel(setup=OFF, language=language)
+    expect(page.locator('.heatingLine')).to_have_text(state)
+    expect(page.locator('.target')).to_have_text('Kapalı' if language == 'tr' else 'Off')
+    expect(page.locator('.modeNote')).to_contain_text(note)
+    expect(page.locator('[role=radio][aria-checked=true]')).to_have_count(0)
+    tab(page, 'device')
+    expect(page.locator('.deviceBanner .bannerTitle')).to_contain_text('kapalı' if language == 'tr' else 'off')
+    tab(page, 'general')
+    page.locator('#profile-sleep').click()
+    expect(page.locator('#profile-sleep')).to_have_attribute('aria-checked', 'true')
+    assert commands(page) == ['manual']
+
+
+def test_turbo_is_named_and_locks_the_choices(open_panel):
+    page = open_panel(
+        setup="""mode='turbo';const read=fakeHass.callWS;fakeHass.callWS=async m=>{const a=await read(m);
+      if(a.control)a.control.target=null;return a;};"""
+    )
+    expect(page.locator('.modeNote')).to_have_text('Turbo bitince yeniden seçebilirsiniz.')
+    expect(page.locator('[role=radio]:enabled')).to_have_count(0)
+
+
 # ---- without a thermostat
 
 
@@ -456,7 +502,7 @@ def test_an_open_window_is_the_reason_in_every_tab(open_panel):
         setup="""mode='ventilation';const read=fakeHass.callWS;fakeHass.callWS=async m=>{const a=await read(m);
       if(a.control)a.control.window_detected=true;return a;};"""
     )
-    expect(page.locator('.modeNote')).to_have_text('Pencere kapanınca yeniden seçebilirsiniz.')
+    expect(page.locator('.modeNote')).to_have_text('Isıtma yeniden başlayınca seçebilirsiniz.')
     tab(page, 'device')
     expect(page.locator('.deviceBanner .bannerTitle')).to_have_text('Açık pencere algılandı')
 

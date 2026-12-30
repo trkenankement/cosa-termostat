@@ -58,13 +58,15 @@ def _zone(zone):
 
 
 def _valid(sample):
+    """While the heating is off there is no target, so that time is left out on purpose:
+    it would count as a cold room and teach a wrong warm-up time."""
     return (
         isinstance(sample, tuple)
         and len(sample) == 6
         and numeric(sample[0], -30, 60)
         and numeric(sample[1], 5, 32)
         and type(sample[2]) is bool
-        and sample[3] in ('manual', 'schedule', 'ventilation', 'station', 'auto')
+        and sample[3] in ('manual', 'schedule', 'ventilation', 'station', 'auto', 'turbo')
         and sample[4] in ('home', 'sleep', 'away', 'custom')
         and type(sample[5]) is bool
     )

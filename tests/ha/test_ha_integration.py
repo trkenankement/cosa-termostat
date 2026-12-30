@@ -128,11 +128,11 @@ async def test_flow_entry_and_live_device(hass, monkeypatch, socket_enabled):
     form = await hass.config_entries.options.async_configure(menu['flow_id'], {'next_step_id': 'native'})
     assert form['step_id'] == 'native'
     bad = await hass.config_entries.options.async_configure(
-        form['flow_id'], {'ssid': 'x', 'password': 'y', 'bssid': 'zz', 'confirm': True}
+        form['flow_id'], {'ssid': 'x', 'password': 'synthetic-pw', 'bssid': 'zz', 'confirm': True}
     )
     assert bad['errors'] == {'bssid': 'invalid_bssid', 'password': 'retype_password'}
     refused = await hass.config_entries.options.async_configure(
-        form['flow_id'], {'ssid': 'x', 'password': 'y', 'bssid': '00:11:22:33:44:55', 'confirm': False}
+        form['flow_id'], {'ssid': 'x', 'password': 'synthetic-pw', 'bssid': '00:11:22:33:44:55', 'confirm': False}
     )
     assert refused['errors'] == {'base': 'wifi_mode_required', 'password': 'retype_password'}
     defaults = {str(key): key.default() for key in refused['data_schema'].schema}
@@ -152,7 +152,7 @@ async def test_flow_entry_and_live_device(hass, monkeypatch, socket_enabled):
         menu = await hass.config_entries.options.async_init(entry.entry_id)
         form = await hass.config_entries.options.async_configure(menu['flow_id'], {'next_step_id': 'native'})
         progress = await hass.config_entries.options.async_configure(
-            form['flow_id'], {'ssid': 'Home', 'password': 'pw', 'bssid': '00:11:22:33:44:55', 'confirm': True}
+            form['flow_id'], {'ssid': 'Home', 'password': 'synthetic-pw', 'bssid': '00:11:22:33:44:55', 'confirm': True}
         )
         await hass.async_block_till_done(wait_background_tasks=True)
         done = await hass.config_entries.options.async_configure(progress['flow_id'])
@@ -181,7 +181,7 @@ async def test_flow_entry_and_live_device(hass, monkeypatch, socket_enabled):
     menu = await hass.config_entries.options.async_init(entry.entry_id)
     form = await hass.config_entries.options.async_configure(menu['flow_id'], {'next_step_id': 'native'})
     progress = await hass.config_entries.options.async_configure(
-        form['flow_id'], {'ssid': 'Home', 'password': 'pw', 'bssid': '00:11:22:33:44:55', 'confirm': True}
+        form['flow_id'], {'ssid': 'Home', 'password': 'synthetic-pw', 'bssid': '00:11:22:33:44:55', 'confirm': True}
     )
     assert progress['type'] is FlowResultType.SHOW_PROGRESS
     await asyncio.sleep(0.1)

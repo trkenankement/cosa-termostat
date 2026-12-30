@@ -68,6 +68,26 @@ def unused_port():
             return port
 
 
+class TimeZoneTests(unittest.IsolatedAsyncioTestCase):
+    async def test_a_time_zone_changed_after_the_setup_reaches_the_device(self):
+        """The weekly program runs by it."""
+        from custom_components.cosa_termostat.device_store import DeviceStore
+
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / '.storage').mkdir()
+            token = create_entry_directory(folder)
+            path = entry_directory(folder, token)
+            DeviceStore(path).create(fresh_template('Europe/Istanbul'), '127.0.0.1', port=unused_port())
+            await FilePendingStore(path).provision_new()
+            data = {'kind': PHYSICAL, 'format': 3, 'storage': token}
+            for given, sent in (('Europe/Berlin', 'Europe/Berlin'), (None, 'Europe/Istanbul')):
+                runtime = await create_runtime(folder, data, asyncio.to_thread, given)
+                try:
+                    self.assertEqual(json.loads(runtime.auto.config())['endpoint']['timeZone'], sent)
+                finally:
+                    await runtime.close()
+
+
 class Home:
     """One entry on disk, its running integration and its thermostat."""
 

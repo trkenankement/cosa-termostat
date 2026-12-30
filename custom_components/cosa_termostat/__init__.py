@@ -86,7 +86,9 @@ async def _open_runtime(hass, entry):
     from .ha_runtime import create_runtime
 
     try:
-        runtime = await create_runtime(hass.config.config_dir, entry.data, hass.async_add_executor_job)
+        runtime = await create_runtime(
+            hass.config.config_dir, entry.data, hass.async_add_executor_job, hass.config.time_zone
+        )
     except (OSError, ValueError, TypeError, KeyError, RuntimeError) as err:
         # The stored HA address is no longer on this host (backup restored on
         # another machine, DHCP change): point the owner to Reconfigure.

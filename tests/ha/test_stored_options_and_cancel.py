@@ -21,7 +21,7 @@ from homeassistant.data_entry_flow import FlowResultType  # noqa: E402
 from tests.ha.test_ha_integration import free_port  # noqa: E402
 
 DOMAIN = 'cosa_termostat'
-WIFI = {'ssid': 'Home', 'password': 'pw', 'bssid': '00:11:22:33:44:55', 'confirm': True}
+WIFI = {'ssid': 'Home', 'password': 'synthetic-pw', 'bssid': '00:11:22:33:44:55', 'confirm': True}
 
 # Every option the dialogs of the boiler, the program and the statistics store.
 ALL_OPTIONS = {

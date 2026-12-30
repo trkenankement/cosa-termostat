@@ -110,6 +110,22 @@ class FinishedVentilationTests(unittest.TestCase):
             self.assertIsNone(endpoint['rollbackAt'])
             self.assertFalse(endpoint['rollback'])
 
+    def test_an_old_window_report_is_not_replayed(self):
+        """With nothing to end it, the thermostat could stay without heating."""
+        _, auto, _ = build()
+        for at, window in (('2020-01-01T00:00:00Z', False), (None, False), ('2999-01-01T00:00:00Z', True)):
+            with self.subTest(at):
+                auto.state.endpoint.update(mode='ventilation', option='home', openWindowState=True, rollbackAt=at)
+                auto.state.endpoint['rollback'] = {'mode': 'manual', 'option': 'home'}
+                self.assertIs(json.loads(auto.config())['endpoint']['openWindowState'], window)
+
+    def test_heating_switched_off_stays_off_after_a_reconnection(self):
+        _, auto, _ = build()
+        auto.state.endpoint.update(mode='manual', option='frozen', targetTemperature=22, rollback={}, rollbackAt=None)
+        endpoint = json.loads(auto.config())['endpoint']
+        self.assertEqual((endpoint['mode'], endpoint['option']), ('manual', 'frozen'))
+        self.assertNotIn('targetTemperature', endpoint)
+
     def test_running_ventilation_is_kept(self):
         endpoint = self.endpoint_after('2999-01-01T00:00:00Z')
         self.assertEqual(endpoint['mode'], 'ventilation')

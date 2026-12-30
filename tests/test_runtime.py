@@ -691,10 +691,113 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
             await self.c.apply_program_draft('0' * 64, ['9' * 96] * 7)
 
     async def test_program_of_another_kind_hides_the_state(self):
-        for schedule, kind in ((PROGRAM, 7), (PROGRAM, None), ('2' * 10, 4)):
+        for schedule, kind in ((PROGRAM, 7), (PROGRAM, None), (PROGRAM, True), ('2' * 10, 4)):
             self.seed()
             self.receiver(schedule=schedule, schedulePresetType=kind)
             self.assertIsNone(self.c.snapshot())
+
+    async def test_ready_made_program_is_shown_and_never_replaced(self):
+        """Choosing one in menu P02 made every entity unavailable."""
+        for kind, monday_10, saturday_8 in ((1, 'away', 'sleep'), (2, 'away', 'sleep'), (3, 'home', 'home')):
+            with self.subTest(kind):
+                self.receiver(schedulePresetType=kind)
+                snap = self.c.snapshot()
+                self.assertEqual(snap.program_preset, kind)
+                self.assertEqual(
+                    (snap.program.profile_at(0, 40), snap.program.profile_at(5, 32)), (monday_10, saturday_8)
+                )
+                self.assertTrue(p.can_adjust_manual_target(snap))
+                p.mode_command(snap, 'schedule')
+                with self.assertRaises(ValueError):
+                    p.program_command(snap, edit_slot(snap.program, 0, 0, 'home'))
+        self.assertEqual(p.PRESET_PROGRAMS[2].profile_at(0, 7 * 4), 'home')
+        self.assertEqual(p.PRESET_PROGRAMS[2].profile_at(0, 9 * 4), 'away')
+        self.assertEqual(p.PRESET_PROGRAMS[2].profile_at(0, 18 * 4), 'home')
+        self.receiver(schedule=PROGRAM, schedulePresetType=4)
+        self.assertIsNone(self.c.snapshot().program_preset)
+        self.assertEqual(self.transport.sent, [])
+
+    async def test_heating_switched_off_on_the_thermostat_is_a_state(self):
+        """It made every entity unavailable, and no command could switch the heating on again."""
+        for target in (22, None, 0):
+            with self.subTest(target):
+                self.seed()
+                self.control(option='frozen', targetTemperature=target)
+                snap = self.c.snapshot()
+                self.assertTrue(snap.off)
+                self.assertIsNone(snap.target)
+        self.assertFalse(p.can_adjust_manual_target(snap))
+        self.assertFalse(p.can_start_ventilation(snap))
+        for operation, parameters in (
+            ('manual_target', {'value': 21}),
+            ('temperature', {'profile': 'home', 'value': 21}),
+            ('ventilation_on', {}),
+            ('window_duration', {'minutes': 30}),
+        ):
+            with self.subTest(operation), self.assertRaises(ValueError):
+                if operation == 'manual_target':
+                    await self.c.execute_request(operation, **parameters)
+                else:
+                    await self.c.execute(operation, **parameters)
+        self.assertEqual(self.transport.sent, [])
+
+        def answer(_):
+            self.control(option='sleep', targetTemperature=19)
+            self.receive({'targetTemperatures': PROFILES}, action='deviceSetTemp')
+
+        self.transport.callback = answer
+        result = await self.c.execute('manual', profile='sleep')
+        self.assertEqual(result.result, 'confirmed')
+        updates = self.transport.sent[-1][2]['updates']
+        self.assertEqual((updates['mode'], updates['option']), ('manual', 'sleep'))
+        self.assertFalse(self.c.snapshot().off)
+
+    async def test_off_belongs_to_manual_mode_only(self):
+        for mode in ('schedule', 'station', 'auto'):
+            self.control(mode=mode, option='frozen')
+            self.assertIsNone(self.c.snapshot())
+
+    async def test_ventilation_that_ends_in_off_is_not_ended_from_here(self):
+        """Ending it early would switch the heating off, which is not a command of ours."""
+        back = {'mode': 'manual', 'option': 'frozen'}
+        self.control(mode='ventilation', rollback=back, rollbackAt='2026-12-05T22:24:00.000Z')
+        snap = self.c.snapshot()
+        self.assertEqual(dict(snap.rollback), back)
+        self.assertFalse(p.can_stop_ventilation(snap))
+        with self.assertRaises(ValueError):
+            p.ventilation_stop(snap)
+
+    async def test_turbo_is_read_only(self):
+        back = {'mode': 'manual', 'option': 'home'}
+        for target, shown in ((32, 32), (None, None), (99, None)):
+            self.control(mode='turbo', targetTemperature=target, rollback=back, rollbackAt='2026-12-05T22:24:00.000Z')
+            snap = self.c.snapshot()
+            self.assertEqual((snap.mode, snap.target), ('turbo', shown))
+        for operation, parameters in (('manual', {'profile': 'home'}), ('schedule', {}), ('ventilation_off', {})):
+            with self.subTest(operation), self.assertRaises(ValueError):
+                await self.c.execute(operation, **parameters)
+        self.assertEqual(self.transport.sent, [])
+
+    async def test_window_report_without_detection_locks_nothing(self):
+        """The thermostat goes on heating then, but profile, program and the detection itself were refused."""
+        self.receiver(openWindowState=True)
+        self.assertTrue(self.c.snapshot().window_open)
+        with self.assertRaises(ValueError):
+            p.mode_command(self.c.snapshot(), 'manual', 'sleep')
+        self.receiver(openWindowState=True, openWindowEnable=False)
+        snap = self.c.snapshot()
+        self.assertTrue(snap.open_window_state)
+        self.assertFalse(snap.window_open)
+        p.mode_command(snap, 'manual', 'sleep')
+        self.assertTrue(p.can_adjust_manual_target(snap))
+        self.transport.callback = lambda _: self.receiver(openWindowEnable=True, openWindowState=False)
+        self.assertEqual((await self.c.execute('window_detection', enabled=True)).result, 'confirmed')
+
+    async def test_heat_demand_in_steps_counts_as_on(self):
+        for state, shown in (('level1', 'on'), ('level3', 'on'), ('off', 'off')):
+            self.receiver(combiState=state)
+            self.assertIsNotNone(self.c.snapshot())
+            self.assertEqual(self.c.live.health['combiState'], shown)
 
     async def test_review_noop_does_not_write_disk(self):
         await self.c.reconcile()

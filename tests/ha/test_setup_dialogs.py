@@ -353,7 +353,7 @@ async def test_flow_value_out_of_range_names_the_range(hass, ports, field, value
 
 # ---- Wi-Fi setup ----------------------------------------------------------
 
-WIFI = {'ssid': 'Home', 'password': 'pw', 'bssid': '00:11:22:33:44:55', 'confirm': True}
+WIFI = {'ssid': 'Home', 'password': 'synthetic-pw', 'bssid': '00:11:22:33:44:55', 'confirm': True}
 
 
 async def test_second_wifi_dialog_joins_the_running_setup(hass, ports):
@@ -427,6 +427,7 @@ async def test_failed_wifi_setup_keeps_what_was_typed(hass, ports):
         ({'ssid': ''}, {'ssid': 'invalid_wifi'}),
         ({'ssid': 'ş' * 17}, {'ssid': 'invalid_wifi'}),
         ({'password': 'x' * 65}, {'password': 'invalid_wifi_password'}),
+        ({'password': 'x' * 7}, {'password': 'invalid_wifi_password'}),  # WPA asks for at least 8
         ({'bssid': '00:11:22:33:44'}, {'bssid': 'invalid_bssid'}),
         ({'confirm': False}, {'base': 'wifi_mode_required'}),
     ],

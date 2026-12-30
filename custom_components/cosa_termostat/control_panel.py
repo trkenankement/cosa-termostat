@@ -59,14 +59,7 @@ def panel_view(runtime):
     snap = runtime.snapshot()
     if snap is None or not view.get('available'):
         return view
-    normal = snap.mode in p.NORMAL_MODES and not snap.open_window_state and not snap.rollback and not snap.rollback_at
     writable = controller.writable
-    mode_change = (
-        snap.mode in (*p.NORMAL_MODES, 'station', 'auto')
-        and not snap.open_window_state
-        and not snap.rollback
-        and not snap.rollback_at
-    )
     can_cancel = p.can_stop_ventilation(snap)
     sensors = {k: runtime.sensor(k) for k in ('temperature', 'humidity', 'rssi', 'powerSource')}
     # Defense in depth: bounded fields even if the adapter changes in future.
@@ -80,6 +73,7 @@ def panel_view(runtime):
         **sensors,
         'target': snap.target,
         'option': snap.option,
+        'off': snap.off,
         'heating': controller.live.health.get('combiState') == 'on',
         'child_lock': snap.child_lock,
         'detection': snap.open_window_enabled,
@@ -92,8 +86,8 @@ def panel_view(runtime):
         'rollback_at': snap.rollback_at if snap.mode == 'ventilation' else None,
         'ventilation_estimate': controller.live.ventilation_estimate if snap.mode == 'ventilation' else None,
         'capabilities': {
-            'normal': bool(writable and normal),
-            'mode_change': bool(writable and mode_change),
+            'normal': bool(writable and snap.normal),
+            'mode_change': bool(writable and snap.can_change_mode),
             'manual_target': bool(writable and p.can_adjust_manual_target(snap)),
             'ventilation_on': bool(writable and p.can_start_ventilation(snap)),
             'ventilation_off': bool(writable and can_cancel),
@@ -102,12 +96,18 @@ def panel_view(runtime):
     return view
 
 
+def next_change(runtime, snap):
+    """(day, slot, profile) of the running program's next change, or None."""
+    by_ha = runtime.local_control is not None and runtime.local_control.running_profile() is not None
+    by_thermostat = 'schedule' in (snap.mode, (snap.rollback or {}).get('mode'))
+    return snap.program.next_change(*LocalControl.slot(runtime.local_now())) if by_ha or by_thermostat else None
+
+
 def program_state(runtime, snap):
     """Who runs the weekly program, its next change, and how long a new target lasts."""
     running = runtime.local_control.running_profile() if runtime.local_control is not None else None
     by_ha = running is not None
-    by_thermostat = 'schedule' in (snap.mode, (snap.rollback or {}).get('mode'))
-    change = snap.program.next_change(*LocalControl.slot(runtime.local_now())) if by_ha or by_thermostat else None
+    change = next_change(runtime, snap)
     if not p.can_adjust_manual_target(snap):
         lasts = None
     elif p.target_profile(snap) is not None:
