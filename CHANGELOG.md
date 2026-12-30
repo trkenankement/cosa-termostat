@@ -1,6 +1,6 @@
 # Sürüm notları
 
-## Yayımlanmamış
+## 2026.8
 
 - Isıtma çevrimi listesi artık kaydı eksik çevrimleri gizlemez, nedenini yanına yazar. Kısa bir kopma ya da yeniden başlatma (15 dakikaya kadar) çevrimi eksik saymaz.
 - "Hedefe yakınlık" odanın kendiliğinden sıcak kaldığı süreyi saymaz; gece hedef düşünce termostat hatalıymış gibi görünüyordu.
