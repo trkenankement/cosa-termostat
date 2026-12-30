@@ -501,9 +501,14 @@ class LocalStatistics:
         passed = {}  # seconds of each hour, day or month of the range that are over
         begin = first
         while begin < now:
-            # Day by day: the hours of a year would keep Home Assistant waiting even without any records.
-            following = datetime.fromtimestamp(begin, tz).date() + timedelta(days=1)
-            end = begin + 3600 if one_day else datetime.combine(following, datetime.min.time(), tzinfo=tz).timestamp()
+            # From one label to the next: the hours of a year would take long even without any records.
+            if one_day:
+                end = begin + 3600
+            else:
+                following = datetime.fromtimestamp(begin, tz).date() + timedelta(days=1)
+                if length == 7 and following.day != 1:
+                    following = (following.replace(day=1) + timedelta(days=32)).replace(day=1)
+                end = datetime.combine(following, datetime.min.time(), tzinfo=tz).timestamp()
             key = label(begin)
             passed[key] = passed.get(key, 0) + min(end, now) - begin
             begin = end
