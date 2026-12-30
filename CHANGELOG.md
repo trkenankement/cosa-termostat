@@ -1,6 +1,6 @@
 # Sürüm notları
 
-## Yayımlanmamış
+## 2026.7
 
 - Tasarruf tahminindeki kayıt süresi yukarı yuvarlanmaz; üç gün dolmadan "72 sa" yazabiliyordu.
 - Yeni istatistik saatleri bellekte daha az yer tutar.
