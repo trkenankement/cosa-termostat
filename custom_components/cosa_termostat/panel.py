@@ -371,6 +371,7 @@ async def ws_home_report(hass, connection, msg):
                 result['selected']['loss'] = {'available': False}
         result['forecast'] = _forecast(runtime, stats)
         result['thermal'] = stats.thermal.report(now)
+        result['accuracy'] = stats.thermal.accuracy(now)
     except (ValueError, TypeError, ZeroDivisionError, OverflowError, KeyError) as err:
         _LOGGER.warning('COSA Termostat home report failed (%s)', type(err).__name__)
         connection.send_result(msg['id'], {'available': False, 'reason': 'error'})

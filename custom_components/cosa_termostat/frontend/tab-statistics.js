@@ -358,8 +358,7 @@ function heatingBehavior(panel, answer) {
   const runs=selectedRuns(panel).filter(run=>run.clean), count=runs.length;
   const short=runs.filter(run=>run.end-run.start<300).length;
   const shortKnown=count>0;
-  // Aggregate prediction accuracy has no per-event timestamp in the fixture.
-  const score=panel.report.selected?.thermal?.accuracy;
+  const score=panel.report.answer?.accuracy;
   const scoreKnown=Number.isFinite(score?.count)&&score.count>=10&&Number.isFinite(score.mae);
   const deviationKnown = isEnough(answer.controlled) && Number.isFinite(answer.deviation);
   const metric = (icon, label, value, note) => h('div.behaviorMetric', null, h('span.kpiLabel.small', null, glyph(icon),h('span',null,label)), h('b', { class: value === statistics.behaviorUnknown ? 'behaviorMissing' : '' }, value), note && h('span.small', null, note));
@@ -369,15 +368,12 @@ function heatingBehavior(panel, answer) {
       metric('refresh',statistics.shortDemandTitle, shortKnown ? (short ? format.number(short, '', 0) : statistics.shortDemandNone) : statistics.behaviorUnknown,
         shortKnown ? statistics.shortDemandNote(format.number(count, '', 0)) : statistics.shortDemandMissing),
       metric('signal',statistics.targetDeviationTitle, deviationKnown ? format.celsius(answer.deviation, 2) : statistics.behaviorUnknown, statistics.targetDeviationScope),
-      metric('timer',statistics.accuracyTitle, scoreKnown ? format.number(score.mae / 60, unit.minutes, 1) : statistics.behaviorUnknown, scoreKnown ? statistics.accuracyErrorNote : statistics.selectedAccuracyScope))));
+      metric('timer',statistics.accuracyTitle, scoreKnown ? format.number(score.mae / 60, unit.minutes, 1) : statistics.behaviorUnknown, scoreKnown ? statistics.accuracyErrorNote : statistics.accuracyScope))));
 }
 
 function details(panel, answer) {
-  const { t: { statistics, common, unit }, format } = panel;
+  const { t: { statistics, common }, format } = panel;
   return h('section.surface.folded', null, foldable(panel, 'statistics', common.details, h('div', null,
-    row('flame', statistics.cycle, format.duration(answer.cycle)),
-    row('info', statistics.below, format.number(answer.cold, unit.degreeHours, 2)),
-    row('info', statistics.above, format.number(answer.hot, unit.degreeHours, 2)),
     row('timer', statistics.recorded, recordedTime(format, answer))),
   ));
 }

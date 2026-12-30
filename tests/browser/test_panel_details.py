@@ -189,10 +189,10 @@ def test_a12_saving_is_only_called_a_saving_when_it_is_one(page):
     statistics(page, DAY)
     card = page.locator('#stats-efficiency .efficiencyMetric').last
     for saving, expected, unexpected in (
-        (-0.2, 'Gaz farkı belirgin değil.', 'Ek gaz.'),
-        (2.1, 'Mevcut ayara göre gaz tasarrufu.', 'Ek gaz.'),
+        (-0.2, 'Gaz farkı belirgin değil.', 'Öneri daha çok gaz yakar.'),
+        (2.1, 'Mevcut ayara göre gaz tasarrufu.', 'Öneri daha çok gaz yakar.'),
         (0.3, 'Gaz farkı belirgin değil.', 'gaz tasarrufu.'),
-        (-3.1, 'Ek gaz.', 'Mevcut ayara göre gaz tasarrufu.'),
+        (-3.1, 'Öneri daha çok gaz yakar.', 'Mevcut ayara göre gaz tasarrufu.'),
     ):
         flow = {'saving': saving, 'efficiency_now': 87, 'efficiency_recommended': 88}
         page.evaluate(f'window.stats={json.dumps({**DAY, "efficiency": {**estimate, "flow": flow}})}')

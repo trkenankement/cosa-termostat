@@ -457,6 +457,10 @@ class CompleteSettingsTests(StartupCase):
             with self.assertRaises(Unavailable):
                 await home.runtime.execute('window_duration', minutes=30)
             await home.wait(lambda: home.controller.writable, 'the lock stays')
+            # The lock opens when the settings are sent; the device reads them a moment later.
+            await home.wait(
+                lambda: p.BAND_FIELDS[0] in home.configs()[-1]['combiSettings'], 'the complete settings do not arrive'
+            )
             configs = home.configs()
             await home.in_sync()
         self.assertEqual([p.BAND_FIELDS[0] in config['combiSettings'] for config in configs[-2:]], [False, True])

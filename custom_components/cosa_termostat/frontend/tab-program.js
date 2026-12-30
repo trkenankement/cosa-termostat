@@ -29,15 +29,9 @@ export function programTab(panel) {
       weekCard(panel, editable),
       isProgram(view.rows) && dayEditor(panel, editable),
       templates(panel, { editable, folded: writable })),
-    h('p.small.programMeta', null, `${t.program.lastRead}: ${panel.readTime()} · ${t.program.mode}: ${modeName(panel)}`),
+    isRunByHomeAssistant(view) && h('p.small.programMeta', null, t.program.runByHomeAssistant),
     saveBar(panel, editable),
   ];
-}
-
-function modeName({ view, t }) {
-  if (view.control?.off) return t.general.off;
-  const name = t.mode[view.mode] ?? t.mode.unknown;
-  return isRunByHomeAssistant(view) ? `${name} · ${t.program.runByHomeAssistant}` : name;
 }
 
 /** One message at a time, the one to act on first. An unconfirmed setting is explained above all tabs. */
@@ -80,10 +74,23 @@ function weekCard(panel, editable) {
     h('p.muted', null, next
       ? `${t.program.nextChange}${t.shortDays[next.day]} ${timeLabel(next.slot)} · ${t.profile[next.profile]}`
       : t.program.readFromDevice),
+    warmLine(panel),
     panel.isPhone
       ? [weekBars(panel, rows, editable), h('p.small.touchHint', null, t.program.phoneHint)]
       : [programGrid(panel, rows, editable), selectionTools(panel, editable), h('p.small', null, t.program.gridHint)],
     profileLegend(panel));
+}
+
+const ROUND = 300; // s; the estimate is not more exact than that
+
+/** When the home will be warm after the next rise of the program on the thermostat. */
+function warmLine({ report, draft, format, t: { program } }) {
+  const { start, warm, target } = report.forecast ?? {};
+  if (draft.isDirty() || !Number.isFinite(warm) || !(start > Date.now() / 1000) || warm - start < 2 * ROUND) return null;
+  const about = stamp => format.dayTime(Math.round(stamp / ROUND) * ROUND, start);
+  return h('p.small', { id: 'warm-forecast' },
+    program.warmAt(format.dayTime(start), about(warm), format.celsius(target)), ' ',
+    program.warmEarlier(about(2 * start - warm)));
 }
 
 function selectionTools(panel, editable) {

@@ -69,7 +69,7 @@ Ayrıntılı adımlar ve sorun giderme: [kurulum rehberi](docs/kurulum.md). Ciha
 | [Petek suyu sıcaklığı](docs/petek-suyu-sicakligi.md) | Önerinin nasıl hesaplandığı ve ayarları |
 | [Kombiye otomatik yazma](docs/otomatik-yazma.md) | Ne zaman yazar, ne zaman durur |
 | [Isı karnesi, gaz ve faturalar](docs/isi-karnesi.md) | Kartların nasıl hesaplandığı |
-| [Isıtma performansı ve tasarruf önerileri](docs/verim-ve-tasarruf.md) | Formüller ve kaynaklar |
+| [Tasarruf tahmini](docs/verim-ve-tasarruf.md) | Formüller ve kaynaklar |
 
 ## Bilinmesi gerekenler
 

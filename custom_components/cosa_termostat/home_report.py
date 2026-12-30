@@ -332,7 +332,9 @@ def current_month_comparison(periods, daily, today, base):
     if base is None:
         return None
     month = today.replace(day=1)
-    current = _complete_span(periods, month, today)
+    # Meter readings and bills can arrive some days late; daily means compare the days there are.
+    last = max((p.end for p in periods if month <= p.first < p.end <= today), default=month)
+    current = _complete_span(periods, month, last)
     if not current:
         return None
     previous = []
@@ -346,11 +348,11 @@ def current_month_comparison(periods, daily, today, base):
     if not previous:
         return None
 
-    spans = [(month, today, current), *previous]
+    spans = [(month, last, current), *previous]
     measured = [_measured(daily, first, end) for first, end, _periods in spans]
     if any(m['coverage'] < COVERED or m['weather'] < COLD_DAY for m in measured):
         return None
-    current_days = (today - month).days
+    current_days = (last - month).days
     reference_days = sum((end - first).days for first, end, _found in previous)
     now_kwh = sum(p.kwh for p in current)
     before = sum(p.kwh for _, _, found in previous for p in found) / reference_days
@@ -365,7 +367,7 @@ def current_month_comparison(periods, daily, today, base):
         months=[first.isoformat() for first, _end, _found in previous],
         reference_days=reference_days,
         current_days=current_days,
-        through=(today - timedelta(days=1)).isoformat(),
+        through=(last - timedelta(days=1)).isoformat(),
     )
     if all(p.cost is not None and isfinite(p.cost) and p.cost >= 0 for p in current):
         rate = sum(p.cost for p in current) / now_kwh
