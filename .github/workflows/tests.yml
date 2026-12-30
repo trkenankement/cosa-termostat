@@ -79,7 +79,7 @@ jobs:
             requirements_test_ha_harness.txt
       - name: Install test requirements
         # The harness release pins Home Assistant 2026.10.4: install it without
-        # its dependencies, then Home Assistant 2026.12.3 and the harness's other
+        # its dependencies, then Home Assistant 2026.12.4 and the harness's other
         # pins from requirements_test_ha.txt (see requirements_test_ha_harness.txt).
         run: |
           if [ "${{ matrix.version }}" = minimum ]; then

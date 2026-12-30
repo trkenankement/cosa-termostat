@@ -64,15 +64,15 @@ async def test_own_sensor_is_not_an_outdoor_source_in_setup(hass, ports):  # noq
     assert form['type'] is FlowResultType.FORM and form['errors'] == {'outdoor_entity': 'own_outdoor_source'}
 
 
-@pytest.mark.parametrize(('value', 'shown'), [(6.5, '7'), (4.25, '4'), (-0.4, '0'), (-6.5, '-6')])
-async def test_value_of_the_source_reads_the_same_in_every_language(hass, ports, value, shown):  # noqa: F811
+async def test_value_of_the_source_reads_the_same_in_every_language(hass, ports):  # noqa: F811
     """The dialog does not know the reader's language, so a decimal point was wrong in Turkish."""
     entry = await running_entry(hass)
-    hass.states.async_set(
-        'weather.home', 'sunny', {'friendly_name': 'Home', 'temperature': value, 'temperature_unit': '°C'}
-    )
-    form = await open_options(hass, entry, 'outdoor')
-    assert form['description_placeholders'] == {'source': f'Home ({shown} °C)'}
+    for value, shown in ((6.5, '7'), (4.25, '4'), (-0.4, '0'), (-6.5, '-6')):
+        hass.states.async_set(
+            'weather.home', 'sunny', {'friendly_name': 'Home', 'temperature': value, 'temperature_unit': '°C'}
+        )
+        form = await open_options(hass, entry, 'outdoor')
+        assert form['description_placeholders'] == {'source': f'Home ({shown} °C)'}
 
 
 # ---- Wi-Fi password -------------------------------------------------------

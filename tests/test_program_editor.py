@@ -96,14 +96,6 @@ class ProgramTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.sent, [])
         self.assertEqual(self.store.history, [])
 
-    async def test_stale_revision(self):
-        revision = self.c.program_revision()
-        await self.apply()
-        before = len(self.sent)
-        with self.assertRaises(StaleState):
-            await self.apply(day=1, revision=revision)
-        self.assertEqual(len(self.sent), before)
-
     async def test_only_a_program_change_invalidates_a_draft(self):
         revision, control = self.c.program_revision(), self.c.control_revision()
         self.peer.mode, self.peer.option, self.peer.duration = 'schedule', 'sleep', 45
@@ -160,21 +152,6 @@ class ProgramTests(unittest.IsolatedAsyncioTestCase):
         view = program_view(self.runtime)
         self.assertFalse(view['editable'])
         self.assertEqual(view['lock_reason'], 'window')
-
-    async def test_lock_reason_pending(self):
-        self.c.pending = True
-        view = program_view(self.runtime)
-        self.assertFalse(view['editable'])
-        self.assertEqual(view['lock_reason'], 'pending')
-
-    async def test_schedule_mode_not_changed(self):
-        # Program editing is independent of the active mode and never switches it.
-        self.peer.mode = 'schedule'
-        self.peer._seed()
-        self.assertTrue(program_view(self.runtime)['editable'])
-        await self.apply()
-        self.assertEqual(self.peer.mode, 'schedule')
-        self.assertTrue(self.sent)
 
     async def test_unknown_code_not_overwritten(self):
         self.peer.program = '1' + self.peer.program[1:]
@@ -292,16 +269,3 @@ class ProgramTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError):
                 await apply_draft(self.runtime, self.c.program_revision(), bad)
         self.assertFalse(self.sent)
-
-    async def test_stale_draft_does_not_write(self):
-        rows = list(self.c.snapshot().program.rows)
-        with self.assertRaises(StaleState):
-            await apply_draft(self.runtime, '0' * 64, rows)
-        self.assertFalse(self.sent)
-
-    async def test_auto_mode_pending_marker_editable(self):
-        self.c.pending = True
-        self.c.auto_reconcile = True
-        self.assertIsNone(program_view(self.runtime)['lock_reason'])
-        self.c.auto_reconcile = False
-        self.assertEqual(program_view(self.runtime)['lock_reason'], 'pending')

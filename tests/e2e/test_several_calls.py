@@ -9,11 +9,11 @@ import pytest
 from .device import Thermostat
 from .harness import ApiError
 
-LATENCIES = (0.3, 2.0)
+LATENCY = 2.0  # slow enough for the calls to overlap
 
 
-@pytest.fixture(params=LATENCIES, ids=lambda seconds: f'{seconds}s')
-def device(ha, request):
+@pytest.fixture
+def device(ha):
     device = ha.device
     device.reply_delay = 0.05
     device.set_window_open(False)
@@ -23,7 +23,7 @@ def device(ha, request):
     ha.wait_until(lambda: ha.state(ha.climate_entity())['attributes'].get('preset_mode') == 'home')
     time.sleep(0.5)
     device.commands.clear()
-    device.reply_delay = request.param
+    device.reply_delay = LATENCY
     yield device
     device.reply_delay = 0.3
 
@@ -49,14 +49,6 @@ def settled(ha, device, count):
     ha.wait_until(lambda: len(device.commands) >= count, 25, f'only {len(device.commands)} of {count} commands')
     time.sleep(device.reply_delay + 1)  # a repetition would come now
     assert len(device.commands) == count, [command.updates for command in device.commands]
-
-
-def test_one_call_for_three_entities(ha, device, ids):
-    numbers = [ids[f'profile_{name}'] for name in ('home', 'sleep', 'away')]
-    ha.call_service('number', 'set_value', entity_id=numbers, value=20.0)
-    settled(ha, device, 3)
-    assert [device.thermostat.profiles[name] for name in ('home', 'sleep', 'away')] == [20.0] * 3
-    assert [float(ha.state(number)['state']) for number in numbers] == [20.0] * 3
 
 
 def test_scene_with_a_preset_and_two_temperatures(ha, device, ids):

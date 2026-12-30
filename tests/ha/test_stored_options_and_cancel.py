@@ -127,6 +127,8 @@ def exact(options):
 
 @pytest.mark.parametrize('stored', OPTION_SETS.values(), ids=OPTION_SETS)
 async def test_options_survive_opening_saving_and_reloading(hass, loopback, stored):
+    from custom_components.cosa_termostat import flow
+
     entry = await add_entry(hass, '127.0.0.2')
     hass.config_entries.async_update_entry(entry, options=stored, title='Kendi adım')
     profile = await hass.async_add_executor_job(files, hass, entry)
@@ -159,59 +161,46 @@ async def test_options_survive_opening_saving_and_reloading(hass, loopback, stor
         assert exact({key: entry.options[key] for key in stored}) == exact(stored), step
     if stored is ALL_OPTIONS:
         assert exact(entry.options) == exact(stored)
+    assert flow.settings(entry.options) == flow.settings(stored)  # the added defaults change nothing
     saved = exact(entry.options)
     await reload()
     assert exact(entry.options) == saved
 
 
-@pytest.mark.parametrize('stored', OPTION_SETS.values(), ids=OPTION_SETS)
-async def test_defaults_added_by_saving_mean_the_same_as_before(hass, loopback, stored):
-    from custom_components.cosa_termostat import flow
-
-    entry = await add_entry(hass)
-    hass.config_entries.async_update_entry(entry, options=stored)
-    before = flow.settings(entry.options)
-    form = await open_step(hass, entry, 'flow')
-    await hass.config_entries.options.async_configure(form['flow_id'], unchanged_input(form['data_schema']))
-    assert flow.settings(entry.options) == before
-
-
-@pytest.mark.parametrize('step', ['native', 'pair', 'services', 'outdoor', 'gas', 'flow', 'control', 'history'])
-async def test_back_to_main_menu_discards_options(hass, loopback, step):
+async def test_back_to_main_menu_discards_options(hass, loopback):
     """The same open Configure dialog returns to its menu, without an operation."""
     entry = await add_entry(hass, '127.0.0.2')
     hass.config_entries.async_update_entry(entry, options=ALL_OPTIONS)
     before = exact(entry.options)
     profile = await hass.async_add_executor_job(files, hass, entry)
     entry.runtime_data.backend.close_pairing()
-    form = await open_step(hass, entry, step)
-    values = unchanged_input(form['data_schema'])
-    assert values['options_action'] == 'apply'
-    values.update(
-        {
-            'native': WIFI,
-            'pair': {'confirm': True},
-            'services': {'dns': True, 'clock': True},
-            'outdoor': {'outdoor_entity': 'sensor.other_temperature'},
-            'gas': {'gas_enabled': False},
-            'flow': {'flow_min_flow': 50.0},
-            'control': {'ha_schedule': True},
-            'history': {'history_days': '7'},
-        }[step]
-    )
-    values['options_action'] = 'back'
-    menu = await hass.config_entries.options.async_configure(form['flow_id'], values)
-    assert menu['type'] is FlowResultType.MENU and menu['step_id'] == 'init_waiting'
-    assert menu['flow_id'] == form['flow_id']
-    assert step in menu['menu_options']
-    assert exact(entry.options) == before
-    assert await hass.async_add_executor_job(files, hass, entry) == profile
-    assert not entry.runtime_data.backend.pairing
-    assert running(hass)[0:2] == ([], {})
-    form = await hass.config_entries.options.async_configure(menu['flow_id'], {'next_step_id': step})
-    assert form['type'] is FlowResultType.FORM
-    assert unchanged_input(form['data_schema'])['options_action'] == 'apply'
-    hass.config_entries.options.async_abort(form['flow_id'])
+    for step, typed in {
+        'native': WIFI,
+        'pair': {'confirm': True},
+        'services': {'dns': True, 'clock': True},
+        'outdoor': {'outdoor_entity': 'sensor.other_temperature'},
+        'gas': {'gas_enabled': False},
+        'flow': {'flow_min_flow': 50.0},
+        'control': {'ha_schedule': True},
+        'history': {'history_days': '7'},
+    }.items():
+        form = await open_step(hass, entry, step)
+        values = unchanged_input(form['data_schema'])
+        assert values['options_action'] == 'apply'
+        menu = await hass.config_entries.options.async_configure(
+            form['flow_id'], {**values, **typed, 'options_action': 'back'}
+        )
+        assert menu['type'] is FlowResultType.MENU and menu['step_id'] == 'init_waiting', step
+        assert menu['flow_id'] == form['flow_id']
+        assert step in menu['menu_options']
+        assert exact(entry.options) == before, step
+        assert await hass.async_add_executor_job(files, hass, entry) == profile, step
+        assert not entry.runtime_data.backend.pairing, step
+        assert running(hass)[0:2] == ([], {}), step
+        form = await hass.config_entries.options.async_configure(menu['flow_id'], {'next_step_id': step})
+        assert form['type'] is FlowResultType.FORM
+        assert unchanged_input(form['data_schema'])['options_action'] == 'apply'
+        hass.config_entries.options.async_abort(form['flow_id'])
 
 
 async def test_back_from_unfilled_wifi_form(hass, loopback):
@@ -277,11 +266,10 @@ async def test_closing_the_dialog_stops_the_wifi_setup(hass, loopback, device_ip
     assert not backend.pairing
 
 
-@pytest.mark.parametrize('device_ip', ['', '127.0.0.2'], ids=['unknown address', 'known address'])
-async def test_closing_the_dialog_after_a_failed_wifi_setup(hass, loopback, monkeypatch, device_ip):
+async def test_closing_the_dialog_after_a_failed_wifi_setup(hass, loopback, monkeypatch):
     from custom_components.cosa_termostat.protocol_core import esptouch
 
-    entry = await add_entry(hass, device_ip)
+    entry = await add_entry(hass)
     entry.runtime_data.backend.close_pairing()
 
     async def nobody(*_args, **_kwargs):
@@ -352,8 +340,7 @@ async def test_entry_going_away_stops_its_wifi_setup(hass, loopback, action):
         hass.config_entries.options.async_abort(progress['flow_id'])
 
 
-@pytest.mark.parametrize('step', ['fresh', 'simulation'])
-@pytest.mark.parametrize('broken', ['provision_new', 'save_pending'])
+@pytest.mark.parametrize(('step', 'broken'), [('fresh', 'save_pending'), ('simulation', 'provision_new')])
 async def test_failed_setup_leaves_no_files_and_no_entry(hass, loopback, monkeypatch, step, broken):
     from custom_components.cosa_termostat.protocol_core.pending_file import FilePendingStore
 

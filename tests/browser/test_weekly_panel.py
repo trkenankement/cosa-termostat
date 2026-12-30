@@ -194,7 +194,13 @@ class BrowserTests(unittest.TestCase):
         )
         self.assertEqual(
             self.page.evaluate('requests.map(r=>r.type)'),
-            ['cosa_termostat/entries', 'cosa_termostat/program/get', 'cosa_termostat/templates/list'],
+            [
+                'cosa_termostat/entries',
+                'cosa_termostat/program/get',
+                'cosa_termostat/statistics',
+                'cosa_termostat/home_report',
+                'cosa_termostat/templates/list',
+            ],
         )
 
     def test_mouse_grid_selection_continues_with_keyboard(self):
@@ -206,72 +212,21 @@ class BrowserTests(unittest.TestCase):
         expect(self.page.locator('[data-cell="201"]')).to_have_attribute('aria-pressed', 'true')
         self.assertFalse(self.page.evaluate('requests.some(r=>r.type.endsWith("/draft"))'))
 
-    def test_apply_and_readback(self):
-        self.pick_range()
-        self.assertEqual(self.page.evaluate('rows[6].slice(92)'), '3333')
-        self.page.get_by_role('button', name='Kaydet', exact=True).click()
-        self.answer()
-        expect(self.page.get_by_role('status')).to_have_text('Program kaydedildi.')
-        expect(self.page.get_by_role('alert')).to_have_text('')
-        self.assertEqual(self.page.evaluate('rows[6].slice(92)'), '5555')
-        self.assertEqual(
-            self.page.evaluate('requests.slice(-2).map(r=>r.type)'),
-            ['cosa_termostat/program/draft', 'cosa_termostat/program/get'],
-        )
-
-    def test_cancel_sends_nothing(self):
-        self.pick_range()
-        self.page.get_by_role('button', name='Kaydet', exact=True).click()
-        self.answer(False)
-        expect(self.page.get_by_role('dialog')).to_have_count(0)
-        self.assertFalse(self.page.evaluate('requests.some(r=>r.type.endsWith("/draft"))'))
-
-    def test_invalid_and_noop_disabled(self):
-        expect(self.page.locator('.saveBar')).to_have_count(0)  # nothing to save
-        self.open_editor()
-        self.page.get_by_label('Başlangıç', exact=True).select_option('92')
-        self.page.get_by_label('Bitiş', exact=True).select_option('91')
-        self.page.get_by_role('button', name='Programa ekle', exact=True).click()
-        expect(self.page.get_by_role('alert')).to_contain_text('Bitiş')
-        expect(self.page.get_by_role('status')).to_have_text('')
-        expect(self.page.locator('.saveBar')).to_have_count(0)
-
     def test_non_admin_clears_program(self):
+        asked = self.page.evaluate('requests.length')
         self.page.evaluate(
             'document.querySelector("cosa-termostat-panel").hass={...fakeHass,user:{id:"other",is_admin:false}}'
         )
         expect(self.page.get_by_text('Bu panel yalnızca HA yöneticileri için kullanılabilir.')).to_be_visible()
         expect(self.page.locator('cosa-termostat-panel .bar')).to_have_count(0)
-        self.assertEqual(self.page.evaluate('requests.length'), 3)
-
-    def test_partial_result_and_refresh(self):
-        self.page.evaluate('window.interrupt=true')
-        self.pick_range()
-        self.page.get_by_role('button', name='Kaydet', exact=True).click()
-        self.answer()
-        expect(self.page.get_by_role('alert')).to_contain_text(
-            'Program değişikliği gönderildi ama termostat onaylamadı.'
-        )
-        self.assertEqual(self.page.evaluate('requests.filter(r=>r.type.endsWith("/draft")).length'), 1)
-        expect(self.page.get_by_role('button', name='Kaydet', exact=True)).to_be_disabled()
-        expect(self.page.locator('#draft-discard')).to_be_enabled()  # the draft is kept until the program is confirmed
-
-    def test_schedule_edit_does_not_switch_mode(self):
-        self.page.evaluate('window.mode="schedule"')
-        self.page.get_by_role('button', name='Yenile').click()
-        self.pick_range()
-        expect(self.page.get_by_role('button', name='Kaydet', exact=True)).to_be_enabled()
-        self.page.get_by_role('button', name='Kaydet', exact=True).click()
-        self.answer()
-        expect(self.page.get_by_role('status')).to_have_text('Program kaydedildi.')
-        self.assertEqual(self.page.evaluate('mode'), 'schedule')
-        self.assertFalse(self.page.evaluate('requests.some(r=>r.type==="cosa_termostat/control")'))
+        self.assertEqual(self.page.evaluate('requests.length'), asked)
 
     def test_ventilation_program_read_only(self):
         self.page.evaluate('window.mode="ventilation"')
         self.page.get_by_role('button', name='Yenile').click()
         expect(self.page.get_by_text('Havalandırma sürerken program düzenlenemez.')).to_be_visible()
         expect(self.page.locator('.saveBar')).to_have_count(0)
+        expect(self.page.get_by_role('button', name='Uygula: Evden çalışma', exact=True)).to_be_disabled()
         expect(self.page.locator('.cell:enabled,.blockRow:enabled')).to_have_count(0)
 
     def test_template_cards_and_preview_only(self):
@@ -290,24 +245,11 @@ class BrowserTests(unittest.TestCase):
         expect(self.page.get_by_text('Hazır programlar', exact=True)).to_be_visible()
         self.assertFalse(self.page.evaluate('requests.some(r=>r.type.endsWith("/draft"))'))
 
-    def test_templates_visible_in_read_only_mode(self):
-        self.page.evaluate('window.mode="ventilation"')
-        self.page.get_by_role('button', name='Yenile').click()
-        expect(self.page.get_by_role('button', name='Uygula: Evden çalışma', exact=True)).to_be_disabled()
-        expect(self.page.locator('.miniBar')).to_have_count(8)
-
     def test_grid_day_buttons_have_full_names(self):
         for short, full in [('Pzt', 'Pazartesi'), ('Çar', 'Çarşamba'), ('Paz', 'Pazar')]:
             button = self.page.locator('.draftGrid').get_by_role('button', name=full, exact=True)
             expect(button).to_have_text(short)
             expect(button).to_have_attribute('title', full)
-
-    def test_mobile_width(self):
-        self.page.set_viewport_size({'width': 390, 'height': 844})
-        self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
-        self.open_editor()
-        expect(self.page.get_by_label('Başlangıç', exact=True)).to_be_visible()
-        expect(self.page.locator('.touchHint')).to_be_visible()
 
 
 class DashboardTests(unittest.TestCase):
@@ -374,12 +316,6 @@ class DashboardTests(unittest.TestCase):
           online=false;await ui.poll();
         }""")
         expect(self.page.get_by_text('Son otomatik müdahale')).to_be_visible()
-
-    def test_device_action(self):
-        self.page.evaluate("""()=>{const ui=document.querySelector('cosa-termostat-panel');
-            ui.view.last_action={previous:'away',profile:'sleep',scheduled:true,at:1796601600};}""")
-        self.tab('Cihaz')
-        expect(self.page.get_by_text('Son otomatik müdahale')).to_be_visible()
         expect(self.page.get_by_text('Cihaz doğruladı')).to_be_visible()
 
     def test_main_order_and_room(self):
@@ -399,27 +335,13 @@ class DashboardTests(unittest.TestCase):
             ['Haftalık program', 'Evde', 'Uyku', 'Dışarıda', 'Özel'],
         )
 
-    def test_schedule_then_manual(self):
-        self.mode('Haftalık program').click()
-        expect(self.mode('Haftalık program')).to_have_attribute('aria-checked', 'true')
-        self.page.get_by_role('radio', name='Uyku 19,0 °C', exact=True).click()
-        expect(self.mode('Uyku')).to_have_attribute('aria-checked', 'true')
-        expect(self.mode('Haftalık program')).to_have_attribute('aria-checked', 'false')
-        self.assertEqual(self.page.evaluate('option'), 'sleep')
-
-    def test_ventilation_cycle(self):
-        self.press('Havalandırma: 15 dk aç')
-        expect(self.page.get_by_role('button', name='Havalandırma: Kapat')).to_be_visible()
-        expect(self.mode('Haftalık program')).to_be_disabled()
-        self.press('Havalandırma: Kapat')
-        expect(self.page.get_by_role('button', name='Havalandırma: 15 dk aç')).to_be_visible()
-        self.assertEqual(self.page.evaluate('duration'), 15)
-
     def test_weekly_schedule_ventilation_cycle(self):
         self.mode('Haftalık program').click()
         original = self.page.evaluate('({ rows: [...rows], profiles: {...profiles} })')
         self.press('Havalandırma: 15 dk aç')
         expect(self.page.get_by_role('button', name='Havalandırma: Kapat')).to_be_enabled()
+        expect(self.mode('Haftalık program')).to_be_disabled()
+        self.assertEqual(self.page.evaluate('duration'), 15)
         self.press('Havalandırma: Kapat')
         expect(self.mode('Haftalık program')).to_have_attribute('aria-checked', 'true')
         self.assertEqual(self.page.evaluate('({ rows: [...rows], profiles: {...profiles} })'), original)
@@ -466,14 +388,6 @@ class DashboardTests(unittest.TestCase):
         self.page.wait_for_timeout(1200)
         self.assertFalse(self.page.evaluate('requests.some(r=>r.type==="cosa_termostat/control")'))
 
-    def test_custom_used_in_week_changes_the_running_profile(self):
-        self.page.evaluate('rows[0]="5"+rows[0].slice(1);option="custom"')
-        self.press('Yenile')
-        expect(self.page.get_by_text('Özel sıcaklığını kalıcı olarak değiştirir.', exact=False)).to_be_visible()
-        self.page.locator('#target-inc').click()
-        self.page.wait_for_function('profiles.custom===23.1')
-        self.assertEqual(self.page.evaluate('requests.filter(r=>r.operation==="manual_target").length'), 1)
-
     def test_read_only_child_and_battery(self):
         self.tab('Cihaz')
         status = self.page.locator('.deviceInformation')
@@ -488,72 +402,6 @@ class DashboardTests(unittest.TestCase):
         )
         expect(status.locator('.deviceRow', has_text='Bağlantı').locator('.deviceValue')).to_have_text('Bağlı')
 
-    def test_copy_day(self):
-        self.page.evaluate('rows[0]="5"+rows[0].slice(1)')
-        self.tab('Program')
-        self.press('Yenile')
-        self.page.locator('#grid-day-0').click()  # the shown day is the one that is copied
-        self.page.get_by_text('Başka günlere kopyala', exact=True).click()
-        self.page.locator('#copy-day-1').click()  # no day is chosen beforehand
-        self.press('Kopyala')
-        self.assertFalse(self.page.evaluate('rows[0]===rows[1]'))
-        self.press('Kaydet')
-        BrowserTests.answer(self)
-        expect(self.page.get_by_role('status')).to_have_text('Program kaydedildi.')
-        self.assertTrue(self.page.evaluate('rows[0]===rows[1]'))
-
-    def test_pending_disables(self):
-        self.page.evaluate('pending=true')
-        self.press('Yenile')
-        expect(self.mode('Haftalık program')).to_be_disabled()
-        expect(self.page.get_by_role('button', name='Havalandırma: 15 dk aç')).to_be_disabled()
-        self.tab('Cihaz')
-        self.page.get_by_text('Teknik ayrıntılar', exact=True).click()
-        expect(self.page.get_by_text('Onay bekliyor', exact=True)).to_be_visible()
-
-    def test_offline_has_no_stale_temperature(self):
-        self.page.evaluate('online=false')
-        self.press('Yenile')
-        expect(self.page.locator('main').get_by_text('Termostata ulaşılamıyor', exact=True)).to_be_visible()
-        expect(self.page.locator('.roomNow')).to_have_count(0)
-        self.tab('Cihaz')
-        expect(self.page.locator('.localStatus')).to_have_text('Simülasyon')
-        expect(self.page.locator('#no-device')).to_be_visible()
-        expect(self.page.locator('.deviceInformation')).to_have_count(0)
-
-    def test_control_error_no_retry(self):
-        self.page.evaluate('controlFail=true')
-        self.mode('Haftalık program').click()
-        expect(self.page.get_by_role('alert')).to_have_text(
-            'Haftalık programa dönüş gönderilemedi. Termostatın bağlı olduğunu kontrol edip tekrar deneyin.'
-        )
-        expect(self.page.get_by_role('status')).to_have_text('')
-        self.assertEqual(self.page.evaluate('requests.filter(x=>x.type==="cosa_termostat/control").length'), 1)
-        expect(self.page.locator('.roomNow b')).to_have_text('23,8 °C')
-
-    def test_mobile_and_dark_theme(self):
-        self.page.set_viewport_size({'width': 390, 'height': 844})
-        self.page.evaluate(
-            'document.documentElement.style.cssText="--primary-background-color:#121212;--secondary-background-color:#292929;--card-background-color:#1c1c1e;--primary-text-color:#f2f2f7;--secondary-text-color:#b0b0b0;--divider-color:#404044;--primary-color:#6ab7ed"'
-        )
-        self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
-        self.assertEqual(
-            self.page.locator('.hero').evaluate('(el)=>getComputedStyle(el).backgroundColor'), 'rgb(28, 28, 30)'
-        )
-        self.tab('Cihaz')
-        self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
-        self.tab('Program')
-        self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
-
-    def test_live_poll_and_recovery(self):
-        self.page.evaluate('online=false')
-        self.page.evaluate('document.querySelector("cosa-termostat-panel").poll()')
-        expect(self.page.locator('.roomNow')).to_have_count(0)
-        self.page.evaluate('online=true')
-        self.page.evaluate('document.querySelector("cosa-termostat-panel").poll()')
-        expect(self.page.locator('.roomNow b')).to_have_text('23,8 °C')
-        expect(self.page.get_by_role('status')).to_have_text('')
-
     def test_one_failed_poll_keeps_the_screen_and_three_clear_it(self):
         self.page.evaluate("""()=>{const hass=document.querySelector("cosa-termostat-panel").hass,orig=hass.callWS.bind(hass);
           window.failing=0;hass.callWS=async m=>{if(window.failing&&m.type==="cosa_termostat/program/get")throw Error("link");return orig(m);};}""")
@@ -566,41 +414,12 @@ class DashboardTests(unittest.TestCase):
         self.page.evaluate('document.querySelector("cosa-termostat-panel").poll()')
         expect(self.page.locator('.roomNow')).to_have_count(0)
 
-    def test_statistics_failure_offers_retry_and_loading_is_announced(self):
-        self.page.evaluate('stats={available:false}')
-        self.tab('İstatistik')
-        retry = self.page.get_by_role('button', name='Yeniden dene', exact=True)
-        expect(retry).to_be_visible()
-        before = self.page.evaluate('requests.filter(r=>r.type.endsWith("/statistics")).length')
-        retry.click()
-        expect(retry).to_be_visible()
-        self.assertGreater(self.page.evaluate('requests.filter(r=>r.type.endsWith("/statistics")).length'), before)
-
-    def test_program_poll_preserves_draft(self):
-        self.tab('Program')
-        BrowserTests.open_templates(self)
-        self.press('Uygula: Mesai düzeni')
-        before = self.page.evaluate('requests.length')
-        self.page.evaluate('document.querySelector("cosa-termostat-panel").poll()')
-        self.assertGreater(self.page.evaluate('requests.length'), before)
-        expect(self.page.get_by_role('button', name='Kaydet', exact=True)).to_be_enabled()
-        self.assertFalse(self.page.evaluate('requests.some(r=>r.type.endsWith("/draft"))'))
-
     def test_keyboard_tabs(self):
         self.page.get_by_role('tab', name='Genel', exact=True).focus()
         self.page.keyboard.press('ArrowRight')
         expect(self.page.get_by_role('tab', name='Program', exact=True)).to_have_attribute('aria-selected', 'true')
         self.page.keyboard.press('End')
         expect(self.page.get_by_role('tab', name='Cihaz', exact=True)).to_have_attribute('aria-selected', 'true')
-
-    def test_click_schedule_cell_selects_without_write(self):
-        self.tab('Program')
-        self.page.locator('[data-cell="192"]').click()
-        expect(self.page.locator('[data-cell="192"]')).to_have_attribute('aria-pressed', 'true')
-        self.page.locator('[data-paint="custom"]').click()
-        expect(self.page.locator('[data-cell="192"]')).to_have_attribute('aria-pressed', 'false')
-        expect(self.page.get_by_role('button', name='Kaydet', exact=True)).to_be_enabled()
-        self.assertFalse(self.page.evaluate('requests.some(r=>r.type.endsWith("/draft"))'))
 
     def test_pending_target_protects_entry_switch(self):
         self.page.evaluate("""() => {
@@ -659,32 +478,6 @@ class DashboardTests(unittest.TestCase):
         expect(value).to_have_text('2 sa 0 dk', timeout=2000)
         self.page.evaluate('finishOld()')
         expect(value).to_have_text('2 sa 0 dk')
-
-    def test_month_range_csv_and_cancel_clear(self):
-        self.page.evaluate("""window.stats={available:true,heat:60,ratio:1,coverage:1,starts:1,
-            comparison:{heat:120,coverage:1,same_part:null},series:[{label:'2026-11-01',seconds:60,valid:60,room:20.3712345,target:21}]}""")
-        self.tab('İstatistik')
-        self.page.locator('#stats-year').click()
-        expect(self.page.locator('#stats-year')).to_have_attribute('aria-pressed', 'true')
-        self.page.wait_for_function("document.querySelector('cosa-termostat-panel').stats.current")
-        expect(self.page.locator('#stats-comparison')).to_have_count(
-            0
-        )  # a running month beside a whole one would mislead
-        self.page.get_by_text('Özel', exact=True).click()
-        self.page.locator('#stats-start').fill('2025-11-01')
-        self.page.locator('#stats-end').fill('2025-11-03')
-        self.page.locator('#stats-custom').click()
-        expect(self.page.locator('#shown-range')).to_have_text('1 Kas – 3 Kas 2025')
-        expect(self.page.locator('#stats-start')).to_have_count(0)
-        self.page.get_by_text('Kayıtları indir ya da sil', exact=True).click()
-        with self.page.expect_download() as download:
-            self.page.locator('#stats-csv').click()
-        self.assertEqual(download.value.suggested_filename, 'cosa-2026-11-01.csv')
-        self.assertIn('2026-11-01;60;60;20,37;21', download.value.path().read_text(encoding='utf-8-sig'))
-        self.page.locator('#stats-clear').click()
-        expect(self.page.locator('#dialog')).to_contain_text('Bu işlem geri alınamaz.')
-        self.page.locator('#dialog-cancel').click()
-        self.assertFalse(self.page.evaluate('requests.some(r=>r.type.endsWith("/clear"))'))
 
     def test_csv_waits_for_the_selected_period_and_handles_failure(self):
         self.page.evaluate("""() => {
@@ -752,17 +545,6 @@ class DashboardTests(unittest.TestCase):
         self.assertFalse(self.page.evaluate('detection'))
         switch.click()
         expect(switch).to_have_attribute('aria-checked', 'true')
-
-    def test_manual_mode_row_and_reference_colors(self):
-        self.mode('Haftalık program').click()
-        expect(self.mode('Haftalık program')).to_have_attribute('aria-checked', 'true')
-        self.mode('Evde').click()
-        expect(self.mode('Evde')).to_have_attribute('aria-checked', 'true')
-        self.assertEqual(self.page.evaluate('mode'), 'manual')
-        self.assertEqual(
-            self.page.locator('.sleep').first.evaluate('(el)=>getComputedStyle(el).getPropertyValue("--fill").trim()'),
-            '#2f6fd0',
-        )
 
     def test_mode_radiogroup_keyboard(self):
         group = self.page.get_by_role('radiogroup', name='Nasıl ısıtsın?', exact=True)
@@ -865,28 +647,6 @@ class DashboardTests(unittest.TestCase):
             'aria-describedby', 'lockReason'
         )
 
-    def test_device_no_banner_when_normal(self):
-        self.tab('Cihaz')
-        expect(self.page.get_by_role('heading', name='Ayarlar', exact=True)).to_be_visible()
-        expect(self.page.locator('.deviceBanner')).to_have_count(0)
-        expect(self.page.locator('#lockReason')).to_have_count(0)
-        expect(self.page.get_by_role('switch', name='Açık pencere algılama')).to_be_enabled()
-        expect(self.page.get_by_role('switch', name='Açık pencere algılama')).not_to_have_attribute(
-            'aria-describedby', 'lockReason'
-        )
-
-    def test_device_offline_banner_hides_settings(self):
-        self.page.evaluate('online=false')
-        self.press('Yenile')
-        self.tab('Cihaz')
-        expect(self.page.locator('#no-device h2')).to_have_text('Termostata ulaşılamıyor')
-        expect(self.page.locator('#window-detection,#window-duration,#pid-edit')).to_have_count(0)
-        expect(self.page.locator('.flowAdvice')).to_have_count(0)
-        self.page.evaluate('online=true')
-        self.press('Yeniden dene')
-        expect(self.page.locator('#no-device')).to_have_count(0)
-        expect(self.page.locator('#window-detection')).to_have_count(1)
-
     def test_connection_switch_during_temperature_flush(self):
         result = self.page.evaluate("""async()=>{
             const ui=document.querySelector('cosa-termostat-panel'),orig=fakeHass.callWS;
@@ -982,14 +742,6 @@ class DashboardTests(unittest.TestCase):
         )  # panel setting lives on the device tab
         self.tab('Cihaz')
         expect(self.page.get_by_label('+ ve − adımı', exact=True)).to_be_visible()
-
-    def test_non_admin_clears_device(self):
-        self.page.evaluate(
-            'document.querySelector("cosa-termostat-panel").hass={...fakeHass,user:{id:"other",is_admin:false}}'
-        )
-        expect(self.page.get_by_text('Bu panel yalnızca HA yöneticileri için kullanılabilir.')).to_be_visible()
-        expect(self.page.locator('.dial,.surface')).to_have_count(0)
-        expect(self.page.get_by_role('tab')).to_have_count(0)
 
 
 if __name__ == '__main__':

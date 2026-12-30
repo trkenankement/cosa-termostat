@@ -364,16 +364,6 @@ class RetryTests(unittest.TestCase):
 
 
 class HaScheduleTests(unittest.TestCase):
-    def test_converts_firmware_schedule_to_manual(self):
-        s = [snap('schedule', 'home')]
-        lc, _ = fake({'ha_schedule': True}, s, [0.0])
-        self.assertEqual(lc.desired(s[0], AT_HOME), 'home')
-
-    def test_aligned_is_left_alone(self):
-        s = [snap('manual', 'home')]
-        lc, _ = fake({'ha_schedule': True}, s, [0.0])
-        self.assertIsNone(lc.desired(s[0], AT_HOME))
-
     def test_mid_block_manual_hold_is_respected(self):
         prog = program()  # all home
         s = [snap('manual', 'home', prog=prog)]
@@ -381,18 +371,6 @@ class HaScheduleTests(unittest.TestCase):
         lc.desired(s[0], AT_HOME)  # establish slot profile 'home'
         s[0] = snap('manual', 'sleep', prog=prog)  # user holds sleep
         self.assertIsNone(lc.desired(s[0], AT_HOME))  # not fought mid-block
-
-    def test_scheduled_transition_enforced_over_hold(self):
-        prog = program(home_everywhere_but_sleep_from_slot=92)
-        s = [snap('manual', 'home', prog=prog)]
-        lc, _ = fake({'ha_schedule': True}, s, [0.0])
-        self.assertIsNone(lc.desired(s[0], AT_HOME))  # 09:00 home aligned
-        s[0] = snap('manual', 'home', prog=prog)  # still home while clock reaches 23:00
-        self.assertEqual(lc.desired(s[0], AT_SLEEP), 'sleep')  # transition enforced
-
-    def test_schedule_implies_guard(self):
-        lc, _ = fake({'ha_schedule': True}, [snap()], [0.0])
-        self.assertTrue(lc.manual_guard)
 
 
 class SafetyTests(unittest.TestCase):

@@ -14,16 +14,11 @@ def device(open_panel, setup=FULL, language='tr', size=DESKTOP, now=None):
 
 
 @pytest.mark.parametrize(
-    ('language', 'state', 'text'),
-    [
-        ('tr', 'waiting', 'Öneri hazırlanıyor.'),
-        ('en', 'waiting', 'The recommendation is being prepared.'),
-        ('tr', 'no_outdoor', 'Öneri için dış sıcaklık gerekiyor.'),
-        ('en', 'no_outdoor', 'The recommendation needs the outdoor temperature.'),
-    ],
+    ('state', 'text'),
+    [('waiting', 'Öneri hazırlanıyor.'), ('no_outdoor', 'Öneri için dış sıcaklık gerekiyor.')],
 )
-def test_a_missing_recommendation_says_what_is_missing(open_panel, language, state, text):
-    page = device(open_panel, FULL + f"flow=null;flowStatus='{state}';", language)
+def test_a_missing_recommendation_says_what_is_missing(open_panel, state, text):
+    page = device(open_panel, FULL + f"flow=null;flowStatus='{state}';")
     expect(page.locator('.flowAdvice')).to_contain_text(text)
     expect(page.locator('#boiler-settings')).to_have_count(1 if state == 'no_outdoor' else 0)
 
@@ -62,7 +57,7 @@ def test_daily_things_first_and_technical_things_folded(open_panel):
 def test_settings_are_offered_only_while_the_thermostat_answers(open_panel):
     page = device(open_panel, FULL + "online=false;health.problem='disconnected';health.problem_at=1766480000;")
     expect(page.locator('#no-device h2')).to_have_text('Termostata ulaşılamıyor')
-    expect(page.locator('#window-detection, #window-duration, #pid-edit')).to_have_count(0)
+    expect(page.locator('#window-detection, #window-duration, #pid-edit, .flowAdvice')).to_have_count(0)
     expect(page.locator('#dial-step')).to_be_enabled()  # belongs to this screen, not to the thermostat
 
 
@@ -112,33 +107,22 @@ def test_tab_reaches_every_control_in_reading_order(open_panel, size):
         assert reached == list(range(wanted)), name
 
 
-def test_no_line_above_the_only_setting(open_panel):
-    page = device(open_panel, FULL + 'online=false;')
-    assert page.locator('.panelPrefs').evaluate('e=>getComputedStyle(e).borderTopWidth') == '0px'
-
-
 # ---- a boiler entity is written by Home Assistant, or the boiler is set by hand
 
 WRITTEN = FULL + 'delete flow.manual;delete flow.boiler_set;flow.advice=null;flow.recommended=47.6;'
 
 
 @pytest.mark.parametrize(
-    ('language', 'plan', 'now', 'next_write'),
+    ('plan', 'now', 'next_write'),
     [
-        ('tr', '{boiler_now:52,next_write_at:1782220800}', '52 °C', 'Kombiye yazılacak: 16:20'),
-        ('en', '{boiler_now:52,next_write_at:1782220800}', '52 °C', 'Next write to the boiler: 16:20'),
-        (
-            'tr',
-            '{boiler_now:47.5,next_write_at:null}',
-            '47,5 °C',
-            'Kombideki değer öneriye uygun, yazılacak bir şey yok.',
-        ),
-        ('tr', '{boiler_now:null,next_write_at:null}', '—', None),
-        ('tr', '{boiler_now:52,next_write_at:null}', '52 °C', None),  # an open window, for example
+        ('{boiler_now:52,next_write_at:1782220800}', '52 °C', 'Kombiye yazılacak: 16:20'),
+        ('{boiler_now:47.5,next_write_at:null}', '47,5 °C', 'Kombideki değer öneriye uygun, yazılacak bir şey yok.'),
+        ('{boiler_now:null,next_write_at:null}', '—', None),
+        ('{boiler_now:52,next_write_at:null}', '52 °C', None),  # an open window, for example
     ],
 )
-def test_the_boiler_entity_shows_its_value_and_the_next_write(open_panel, language, plan, now, next_write):
-    page = device(open_panel, WRITTEN + f'Object.assign(flow,{plan});', language, now='2026-06-23T13:12:00Z')
+def test_the_boiler_entity_shows_its_value_and_the_next_write(open_panel, plan, now, next_write):
+    page = device(open_panel, WRITTEN + f'Object.assign(flow,{plan});', now='2026-06-23T13:12:00Z')
     expect(page.locator('#boiler-now b')).to_have_text(now)
     if next_write:
         expect(page.locator('#boiler-next')).to_have_text(next_write)

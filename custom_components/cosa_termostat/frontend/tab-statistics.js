@@ -107,8 +107,9 @@ function dateRange(panel, closeDates) {
 
 // ---- without results
 
-function noResults({ t: { statistics, common, shell }, stats }, answer) {
+function noResults({ t: { statistics, common, shell }, stats, message }, answer) {
   if (answer?.simulation) return h('p.notice', null, statistics.simulation);
+  if (message === 'lost' && (!answer || answer.failure === 'lost')) return null; // the box above says it; nothing is being read
   if (!answer) {
     return h('div', { role: 'status', 'aria-busy': 'true' },
       [1, 2, 3].map(() => h('div.skeleton', null)), h('p.small', null, statistics.reading));

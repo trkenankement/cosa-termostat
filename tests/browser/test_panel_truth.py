@@ -187,37 +187,36 @@ def texts(page):
     return page.locator('main').inner_text()
 
 
-@pytest.mark.parametrize('name', TABS)
-@pytest.mark.parametrize(
-    ('state', 'more', 'title', 'body'),
-    [
+def test_one_card_says_why_the_device_is_not_loaded(open_panel):
+    page = open_panel(
+        setup="""fakeHass.loadBackendTranslation=async(kind,domain)=>(key)=>
+      kind==='exceptions'&&key==='component.'+domain+'.exceptions.port_in_use.message'?'8883 dolu':'';"""
+    )
+    card = page.locator('#no-device')
+    for state, more, title, body in (
         ('not_loaded', {}, 'Cihaz yükleniyor', 'kendiliğinden açılır'),
         ('setup_in_progress', {}, 'Cihaz yükleniyor', 'kendiliğinden açılır'),
         ('not_loaded', {'disabled': True}, 'Bu cihaz devre dışı bırakılmış', 'Etkinleştir'),
         ('setup_retry', {'reason_key': 'port_in_use'}, 'Cihaz başlatılamadı, yeniden deneniyor', '8883 dolu'),
         ('setup_error', {'reason': 'Broken file'}, 'Cihaz başlatılamadı', 'Broken file'),
         ('failed_unload', {}, 'Cihaz başlatılamadı', 'Home Assistant’ı yeniden başlatın'),
-    ],
-)
-def test_one_card_says_why_the_device_is_not_loaded(open_panel, name, state, more, title, body):
-    page = open_panel(
-        setup="""fakeHass.loadBackendTranslation=async(kind,domain)=>(key)=>
-      kind==='exceptions'&&key==='component.'+domain+'.exceptions.port_in_use.message'?'8883 dolu':'';"""
-    )
-    tab(page, name)
-    entry_is(page, state, **more)
-    poll(page)
-    card = page.locator('#no-device')
-    expect(card.locator('h2')).to_have_text(title)
-    expect(card).to_contain_text(body)
-    expect(page.locator('#open-settings')).to_have_attribute('href', '/config/integrations/integration/cosa_termostat')
-    expect(page.locator('main').locator('.notice, .status, .surface')).to_have_count(1)
-    expect(page.locator('.localStatus')).to_have_text('Veri yok')
-    expect(page.get_by_role('alert')).to_contain_text(title)
-    entry_is(page, 'loaded')
-    poll(page)
-    expect(card).to_have_count(0)
-    expect(page.locator('.localStatus')).to_have_text('Bağlı')
+    ):
+        entry_is(page, state, **more)
+        poll(page)
+        expect(page.get_by_role('alert')).to_contain_text(title)
+        for name in TABS:
+            tab(page, name)
+            expect(card.locator('h2')).to_have_text(title)
+            expect(card).to_contain_text(body)
+            expect(page.locator('#open-settings')).to_have_attribute(
+                'href', '/config/integrations/integration/cosa_termostat'
+            )
+            expect(page.locator('main').locator('.notice, .status, .surface')).to_have_count(1)
+            expect(page.locator('.localStatus')).to_have_text('Veri yok')
+        entry_is(page, 'loaded')
+        poll(page)
+        expect(card).to_have_count(0)
+        expect(page.locator('.localStatus')).to_have_text('Bağlı')
 
 
 def test_a_short_reload_is_not_worth_a_card_and_keeps_the_draft(page):
@@ -274,13 +273,6 @@ def test_the_open_panel_follows_a_new_name_and_a_removed_device(open_panel):
 # ---- one explanation at a time
 
 
-@pytest.mark.parametrize('mode', ['station', 'auto'])
-def test_the_locked_ventilation_says_why_in_another_mode(open_panel, mode):
-    page = open_panel(setup=f"mode='{mode}';")
-    expect(page.locator('#ventilation')).to_be_disabled()
-    expect(page.locator('#ventilationNote')).to_contain_text('haftalık programı ya da bir profili seçin')
-
-
 @pytest.mark.parametrize(
     ('next_change', 'text'),
     [
@@ -296,20 +288,21 @@ def test_ventilation_says_what_follows(open_panel, next_change, text):
     expect(page.locator('#ventilationNote')).to_contain_text(text)
 
 
-@pytest.mark.parametrize('end', ['2099-12-25T12:40:23Z', None, 'bad', '2000-01-01T00:00:00Z'])
-def test_ventilation_shows_only_a_current_ha_estimate(open_panel, end):
+def test_ventilation_shows_only_a_current_ha_estimate(open_panel):
     page = open_panel(
-        setup=f"""mode='ventilation';const plain=fakeHass.callWS;fakeHass.callWS=async m=>{{const a=await plain(m);
-        if(a.control)Object.assign(a.control,{{ventilation:true,rollback_at:'2099-12-25T12:41:36Z',
-        ventilation_estimate:{repr(end) if end else 'null'}}});return a;}};"""
+        setup="""mode='ventilation';window.end=null;const plain=fakeHass.callWS;fakeHass.callWS=async m=>{const a=await plain(m);
+        if(a.control)Object.assign(a.control,{ventilation:true,rollback_at:'2099-12-25T12:41:36Z',ventilation_estimate:end});return a;};"""
     )
     note = page.locator('#ventilationNote')
-    expect(note).to_contain_text('Açık')
-    expect(note).not_to_contain_text('15:41')
-    if end and end.startswith('2099'):
-        expect(note).to_contain_text('tahmini bitiş 15:40:23')
-    else:
-        expect(note).not_to_contain_text('tahmini bitiş')
+    for end in (None, '2099-12-25T12:40:23Z', 'bad', '2000-01-01T00:00:00Z'):
+        page.evaluate('value=>{end=value}', end)
+        poll(page)
+        expect(note).to_contain_text('Açık')
+        expect(note).not_to_contain_text('15:41')
+        if end and end.startswith('2099'):
+            expect(note).to_contain_text('tahmini bitiş 15:40:23')
+        else:
+            expect(note).not_to_contain_text('tahmini bitiş')
 
 
 def test_an_open_window_has_one_end(open_panel):
@@ -328,6 +321,20 @@ def test_a_lost_home_assistant_is_not_shown_as_connected(page):
     expect(page.locator('.localStatus')).to_have_class('localStatus offline')
     page.evaluate('ui().hass=fakeHass')
     expect(page.locator('.localStatus')).to_have_text('Bağlı')
+
+
+def test_statistics_come_by_themselves_when_the_link_is_back(open_panel):
+    page = open_panel(setup=FULL)
+    page.evaluate(CUT_LINK, False)
+    page.evaluate('ui().hass={...fakeHass,connected:false}')
+    for _ in range(3):  # single missed polls keep the last screen
+        poll(page)
+    tab(page, 'statistics')
+    expect(page.locator('main')).to_contain_text('Home Assistant bağlantısı koptu')
+    expect(page.locator('.skeleton, #stats-retry')).to_have_count(0)  # one message, and nothing seems to be loading
+    page.evaluate('linkIsUp=true;ui().hass={...fakeHass,connected:true}')
+    page.wait_for_function('ui().stats.current?.available&&ui().report.answer?.failure!=="lost"', timeout=2000)
+    expect(page.locator('main')).not_to_contain_text('Home Assistant bağlantısı koptu')
 
 
 def test_trying_again_names_the_value(page):

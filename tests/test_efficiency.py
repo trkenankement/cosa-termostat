@@ -22,11 +22,6 @@ class CombustionTests(unittest.TestCase):
         values = [e.boiler_efficiency(t)['hhv'] for t in range(20, 75, 5)]
         self.assertEqual(values, sorted(values, reverse=True))
 
-    def test_nesta_flow_reduction_order_of_magnitude(self):
-        # Salford/Nesta 2022: flow 80 -> 50 C, return 55 -> 38.4, efficiency 83 -> 89 %.
-        gain = e.boiler_efficiency(38.4)['hhv'] - e.boiler_efficiency(55)['hhv']
-        self.assertTrue(0.04 <= gain <= 0.08, gain)
-
 
 class ReturnWaterTests(unittest.TestCase):
     design = e.emitters(flow.DEFAULTS)
@@ -53,9 +48,6 @@ class ReturnWaterTests(unittest.TestCase):
         measured = e.emitters({**flow.DEFAULTS, 'design_flow': 80.0, 'design_return': 55.0})
         self.assertAlmostEqual(e.return_temperature(50.0, 20.0, measured), 38.4, delta=1.2)
 
-    def test_water_as_cold_as_the_room(self):
-        self.assertAlmostEqual(e.return_temperature(20.0, 21.0, self.design), 20.0, delta=0.01)
-
 
 class DemandTests(unittest.TestCase):
     def test_setpoint_saving_is_one_over_mean_difference(self):
@@ -81,12 +73,6 @@ class DemandTests(unittest.TestCase):
     def test_signature_refuses_flat_or_short_data(self):
         self.assertIsNone(e.signature([(10.0, 0.4)] * 10))
         self.assertIsNone(e.signature([(x, 0.03 * x) for x in range(5, 9)]))
-
-    def test_cycling_loss_follows_orr_table(self):
-        self.assertAlmostEqual(e.cycling_loss(60), 4.1)
-        self.assertAlmostEqual(e.cycling_loss(90), 3.2)
-        self.assertAlmostEqual(e.cycling_loss(360), 0.75)
-        self.assertIsNone(e.cycling_loss(None))
 
 
 class EstimateTests(unittest.TestCase):

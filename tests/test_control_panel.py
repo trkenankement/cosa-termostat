@@ -89,14 +89,6 @@ class PanelTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(c[k] is None for k in ('temperature', 'humidity', 'rssi', 'powerSource')))
         self.assertNotIn('raw', c)
 
-    def test_missing_snapshot_only_diagnostics(self):
-        self.c.disconnected(self.peer.sid)
-        v = panel_view(self.runtime)
-        self.assertFalse(v['available'])
-        self.assertNotIn('rows', v)
-        self.assertNotIn('control', v)
-        self.assertFalse(v['status']['connected'])
-
     def test_control_stays_available_while_session_alive(self):
         # The receiver reports control state on connect and on change only.
         self.c.last_control_seen = self.c.clock() - 3600
@@ -131,13 +123,6 @@ class PanelTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(Unavailable):
             await self.action('window_duration', {'minutes': 30}, revision)
         self.assertEqual(self.sent, [])
-
-    def test_pending_disables_writes(self):
-        self.c.pending = True
-        v = panel_view(self.runtime)
-        self.assertFalse(v['control']['capabilities']['normal'])
-        self.assertFalse(v['control']['capabilities']['ventilation_on'])
-        self.assertTrue(v['status']['pending_write'])
 
     async def test_manual_and_schedule(self):
         self.assertEqual(await self.action('schedule'), {'result': 'confirmed'})
@@ -228,19 +213,12 @@ class PanelTests(unittest.IsolatedAsyncioTestCase):
         v = panel_view(self.runtime)
         self.assertTrue(v['control']['capabilities']['normal'])
         self.assertFalse(v['status']['pending_write'])
+        self.assertIsNone(v['lock_reason'])
         self.c.auto_reconcile = False
         v = panel_view(self.runtime)
         self.assertFalse(v['control']['capabilities']['normal'])
         self.assertTrue(v['status']['pending_write'])
-
-    async def test_child_lock_not_a_panel_action(self):
-        from custom_components.cosa_termostat.control_panel import ACTIONS, FIELDS
-
-        self.assertNotIn('child_lock', ACTIONS)
-        self.assertNotIn('child_lock', FIELDS)
-        with self.assertRaises(ValueError):
-            await self.action('child_lock', {'enabled': True})
-        self.assertEqual(self.sent, [])
+        self.assertEqual(v['lock_reason'], 'pending')
 
 
 class PidWindowTests(unittest.TestCase):

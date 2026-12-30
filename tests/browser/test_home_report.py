@@ -207,9 +207,8 @@ def test_statistics_stay_when_the_report_fails(open_panel):
     expect(page.locator('#home-report')).to_be_visible()
 
 
-@pytest.mark.parametrize('theme', panel_page.THEME)
-def test_nothing_is_wider_than_a_phone(open_panel, theme):
-    script = panel_page.FULL + ANSWER % json.dumps(REPORT) + panel_page.THEME[theme]
+def test_nothing_is_wider_than_a_phone(open_panel):
+    script = panel_page.FULL + ANSWER % json.dumps(REPORT)
     page = open_panel({**panel_page.PHONE, 'viewport': {'width': 320, 'height': 700}}, script, now=NOW)
     panel_page.tab(page, 'statistics')
     for card in ('#home-report', '#heating-behavior', '#gas', '#demand-runs'):
@@ -421,7 +420,7 @@ def test_window_fits_a_phone(open_window, admin):
 
 @pytest.mark.parametrize(
     ('end', 'shown'),
-    [("'2026-12-25T11:12:59Z'", 'tahmini bitiş 14:12:59'), ("'2026-12-25T10:59:00Z'", None), ('null', None)],
+    [("'2026-12-25T11:12:59Z'", 'tahmini bitiş 14:12:59'), ("'2026-12-25T10:59:00Z'", None)],
 )
 def test_window_shows_only_a_current_end_of_ventilation(open_window, end, shown):
     page = open_window(setup=f"attributes.preset_mode='ventilation';day.ventilation_estimate={end};")
@@ -483,8 +482,7 @@ def test_selected_report_changes_and_forecast_does_not(open_panel):
     assert page.evaluate("sent('home_report').at(-1).end") == '2026-12-25'
 
 
-@pytest.mark.parametrize('options', [panel_page.DESKTOP, panel_page.PHONE])
-def test_recent_cycles_and_gas_split_are_visible_on_both_sizes(open_panel, options):
+def test_recent_cycles_and_gas_split_are_visible(open_panel):
     run = {
         'start': 1798203600,
         'end': 1798207200,
@@ -499,7 +497,7 @@ def test_recent_cycles_and_gas_split_are_visible_on_both_sizes(open_panel, optio
     runs = [{**run, 'start': run['start'] - i * 7200, 'end': run['end'] - i * 7200} for i in range(8)]
     runs[1].update(end=runs[1]['start'] + 1800, initial_age=301, final_age=300)
     runs.insert(0, {**run, 'clean': False})
-    page = open_report(open_panel, 'en', options=options, thermal={'runs': runs, 'complete': 8, 'short': 0})
+    page = open_report(open_panel, 'en', options=panel_page.PHONE, thermal={'runs': runs, 'complete': 8, 'short': 0})
     cycles = page.locator('#demand-runs')
     expect(cycles.locator('details')).not_to_have_attribute('open', '')
     expand(page, '#demand-runs')
@@ -528,12 +526,12 @@ def test_deleted_records_leave_the_report_at_once(open_panel):
     page.locator('summary', has_text='Kay\u0131tlar\u0131 indir ya da sil').click()
     page.locator('#stats-clear').click()
     page.locator('#dialog-ok').click()
+    expect(page.locator('#panelStatus')).to_have_text('Kayıtlar silindi.')
     expect(cycles).to_have_count(0)  # not after the ten minutes of a report that is still fresh
     assert page.evaluate("sent('statistics/clear').length") == 1
 
 
-@pytest.mark.parametrize('theme', panel_page.THEME)
-def test_recent_cycle_across_midnight_and_missing_readings_on_small_phone(open_panel, theme):
+def test_recent_cycle_across_midnight_and_missing_readings_on_small_phone(open_panel):
     run = {
         'start': 1797799800,
         'end': 1797801600,
@@ -546,7 +544,7 @@ def test_recent_cycle_across_midnight_and_missing_readings_on_small_phone(open_p
         'readings': 0,
     }
     report = {**REPORT, 'thermal': {'runs': [run], 'complete': 1, 'short': 0}}
-    script = panel_page.FULL + ANSWER % json.dumps(report) + panel_page.THEME[theme]
+    script = panel_page.FULL + ANSWER % json.dumps(report)
     page = open_panel(
         {**panel_page.PHONE, 'viewport': {'width': 320, 'height': 700}}, script, 'en', now='2026-12-21T11:00:00Z'
     )

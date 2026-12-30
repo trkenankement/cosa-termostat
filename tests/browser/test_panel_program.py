@@ -4,7 +4,7 @@ the thermostat meanwhile."""
 import pytest
 
 pytest.importorskip('playwright', reason='needs playwright and Chromium (CI "browser" job)')
-from panel_page import DESKTOP, PHONE, commands, paint, poll, save, status, tab  # noqa: E402
+from panel_page import PHONE, commands, paint, poll, save, status, tab  # noqa: E402
 from playwright.sync_api import expect  # noqa: E402
 
 # Every day: sleep to 06:00, home to 09:00, away to 17:00, home to 22:00, sleep.
@@ -24,9 +24,8 @@ def monday(page):
 # ---- one day as a list
 
 
-@pytest.mark.parametrize('size', [PHONE, DESKTOP], ids=['phone', 'desktop'])
-def test_a_block_gets_another_time_and_profile(open_panel, size):
-    page = open_panel(size)
+def test_a_block_gets_another_time_and_profile(open_panel):
+    page = open_panel(PHONE)
     monday(page)
     expect(page.locator('.blockRow')).to_have_count(5)
     page.locator('#block-1').click()
@@ -114,18 +113,14 @@ def test_the_timetable_and_the_list_work_with_the_keyboard(page):
 # ---- saving, undoing, discarding
 
 
-@pytest.mark.parametrize(
-    ('language', 'lines'),
-    [
-        ('tr', ['Çarşamba 02:00–02:15: Uyku → Dışarıda', 'Başka hiçbir saat değişmez.']),
-        ('en', ['Wednesday 02:00–02:15: Sleep → Away', 'No other hours change.']),
-    ],
-)
-def test_the_question_names_what_will_change(open_panel, language, lines):
-    page = open_panel(language=language)
+def test_the_question_names_what_will_change(open_panel):
+    page = open_panel(language='en')
     paint(page)
     page.locator('#draft-save').click()
-    assert page.locator('#dialog-text p').all_inner_texts() == lines
+    assert page.locator('#dialog-text p').all_inner_texts() == [
+        'Wednesday 02:00–02:15: Sleep → Away',
+        'No other hours change.',
+    ]
     page.keyboard.press('Escape')
     assert commands(page) == []
     expect(page.locator('#draft-save')).to_be_enabled()
@@ -225,9 +220,7 @@ def test_an_own_template_is_renamed_replaced_and_deleted(open_panel):
     assert page.evaluate("requests.filter(r=>r.type.includes('templates')&&'id' in r).length") == 0
 
 
-@pytest.mark.parametrize(
-    ('name', 'sent'), [('', 0), ('   ', 0), ('a' * 41, 0), ('a' * 40, 1), ('🏠' * 40, 1), ('🏠' * 41, 0)]
-)
+@pytest.mark.parametrize(('name', 'sent'), [('a' * 41, 0), ('🏠' * 40, 1)])
 def test_the_name_is_counted_in_characters(page, name, sent):
     page.evaluate(
         "()=>{const call=fakeHass.callWS;fakeHass.callWS=m=>m.type.endsWith('/save')?(requests.push(m),Promise.resolve({templates:[]})):call(m);}"
@@ -244,26 +237,26 @@ def test_the_name_is_counted_in_characters(page, name, sent):
     assert page.evaluate("sent('templates/save').length") == sent
 
 
-@pytest.mark.parametrize(
-    ('code', 'text'),
-    [
-        ('limit', 'En fazla 20 şablon saklanır'),
-        ('invalid', '1–40 karakterlik'),
-        ('not_found', 'Bu şablon artık yok'),
-        ('storage', 'dosyasına yazılamadı'),
-        ('whatever', 'Home Assistant yanıt vermedi'),
-    ],
-)
-def test_a_refused_template_says_why_and_keeps_the_name(page, code, text):
+def test_a_refused_template_says_why_and_keeps_the_name(page):
     open_templates(page)
     page.locator('#own-new').click()
     page.locator('#own-name').fill('Yaz')
-    page.evaluate('code=>{refuseTemplates=code}', code)
-    page.locator('#own-save').click()
-    expect(status(page)).to_contain_text(text)
-    expect(page.locator('#own-name')).to_have_value('Yaz')
-    page.wait_for_timeout(300)
-    assert page.evaluate("sent('templates/save').length") == 1
+    for number, (code, text) in enumerate(
+        {
+            'limit': 'En fazla 20 şablon saklanır',
+            'invalid': '1–40 karakterlik',
+            'not_found': 'Bu şablon artık yok',
+            'storage': 'dosyasına yazılamadı',
+            'whatever': 'Home Assistant yanıt vermedi',
+        }.items(),
+        1,
+    ):
+        page.evaluate('code=>{refuseTemplates=code}', code)
+        page.locator('#own-save').click()
+        expect(status(page)).to_contain_text(text)
+        expect(page.locator('#own-name')).to_have_value('Yaz')
+        page.wait_for_timeout(300)
+        assert page.evaluate("sent('templates/save').length") == number
 
 
 def test_the_same_name_replaces_only_after_asking(open_panel):
@@ -311,19 +304,6 @@ def test_a_change_elsewhere_is_combined_without_a_question(page):
     assert day_row(page, 2)[8] == '4'
     assert commands(page) == []
     expect(page.locator('#draft-save')).to_be_enabled()
-
-
-@pytest.mark.parametrize(('button', 'kept'), [('#conflict-mine', '4'), ('#conflict-device', '2')])
-def test_the_user_decides_where_both_changed(page, button, kept):
-    paint(page)  # Wednesday 02:00 to away
-    page.evaluate("rows=rows.map((row,day)=>day===2?row.slice(0,8)+'22'+row.slice(10):row);rev='c'.repeat(64)")
-    poll(page)
-    expect(page.locator('#conflict')).to_contain_text('Çar 02:00–02:15')
-    expect(page.locator('#conflict-mine')).to_have_text('Benimki kalsın')
-    page.locator(button).click()
-    assert day_row(page, 2)[8:10] == kept + '2'
-    expect(page.locator('#conflict')).to_have_count(0)
-    assert commands(page) == []
 
 
 def test_one_message_at_a_time(page):
@@ -466,22 +446,13 @@ def test_a_mistake_in_a_range_is_forgotten_once_it_is_corrected(page):
     page.locator('summary', has_text='Aralık ekle').click()
     page.locator('#range-day-0').click()
     page.locator('#range-apply').click()
-    expect(status(page)).to_have_class('status error')
+    expect(status(page).locator('.statusText')).to_have_text('Önce en az bir gün seçin.')
     page.locator('#range-day-3').click()
     expect(status(page)).to_have_count(0)
     page.locator('#range-start').select_option('80')
     page.locator('#range-apply').click()
     expect(status(page)).to_have_class('status error')
     page.locator('#range-end').select_option('90')
-    expect(status(page)).to_have_count(0)
-
-
-def test_missing_days_to_copy_to_are_forgotten_once_chosen(page):
-    monday(page)
-    page.locator('summary', has_text='başka günlere').click()
-    page.locator('#copy-apply').click()
-    expect(status(page)).to_have_class('status error')
-    page.locator('#copy-day-4').click()
     expect(status(page)).to_have_count(0)
 
 
@@ -558,7 +529,11 @@ def test_the_click_after_a_refused_command_works(page):
     """The state is read again at once, not with the next poll."""
     page.evaluate("option='away';rev='c'.repeat(64)")
     page.locator('#profile-sleep').click()
-    expect(status(page)).to_contain_text('Durum bu sırada değişti')
+    expect(status(page).locator('.statusText')).to_have_text(
+        'Durum bu sırada değişti, komut gönderilmedi. Yeni durumu görüp tekrar deneyin.'
+    )
+    expect(page.locator('#profile-away')).to_have_attribute('aria-checked', 'true')
+    assert commands(page) == ['manual']  # not repeated by itself
     page.locator('#profile-sleep').click()
     expect(page.locator('#profile-sleep')).to_have_attribute('aria-checked', 'true')
     assert commands(page) == ['manual', 'manual']

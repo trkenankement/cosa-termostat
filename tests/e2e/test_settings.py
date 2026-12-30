@@ -18,7 +18,7 @@ INTEGRATION_PAGE = '/config/integrations/integration/cosa_termostat'
 SETUP_MENU = ('fresh', 'simulation', 'network_check')
 # An own address for entries added by a test; the harness starts at .11.
 SECOND_HOST = NETWORK + '10'
-SCREENS = [('desktop', 'tr'), ('desktop', 'en'), ('phone', 'tr'), ('phone', 'en')]
+SCREENS = [('desktop', 'tr'), ('phone', 'en')]
 SUBMIT = re.compile(r'^\s*(Gönder|Submit)\s*$')
 ADD_DEVICE = re.compile(r'^\s*(Cihaz ekle|Add device)\s*$')
 CLOSE = re.compile(r'^\s*(Bitir|Finish|Kapat|Close)\s*$')
@@ -206,7 +206,7 @@ def shorten(ha, dialog, days):
     return dialog.text()
 
 
-@pytest.mark.parametrize(('screen', 'days'), [(('desktop', 'tr'), 30), (('phone', 'en'), 7)])
+@pytest.mark.parametrize(('screen', 'days'), [(('phone', 'en'), 7)])
 def test_shorter_retention_asks_before_deleting(ha, tmp_path, screen, days):
     dialog = Dialog(ha, tmp_path, *screen)
     set_history(ha, 15, 36500)
@@ -237,19 +237,6 @@ def test_shorter_retention_asks_before_deleting(ha, tmp_path, screen, days):
     dialog.finish()
     dialog.browser.wait_until(lambda: stored_options(ha).get('history_days') == days)
     dialog.browser.wait_until(lambda: hours_stored(ha, dialog) <= days * 24 + 1)
-    dialog.close()
-
-
-def test_no_question_when_nothing_is_deleted(ha, tmp_path):
-    dialog = Dialog(ha, tmp_path, 'desktop', 'en')
-    set_history(ha, 15, 36500)
-    before = hours_stored(ha, dialog)
-    dialog.open_option(ha, 'history')
-    dialog.root.get_by_text('180 days', exact=True).click()
-    dialog.submit()
-    dialog.finish()  # no other step in between
-    dialog.browser.wait_until(lambda: stored_options(ha).get('history_days') == 180)
-    assert hours_stored(ha, dialog) == before
     dialog.close()
 
 

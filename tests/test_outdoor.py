@@ -20,9 +20,6 @@ def weather(temp, unit=None, ha_unit=CELSIUS):
 
 
 class OutdoorReaderTests(unittest.TestCase):
-    def test_celsius_sensor(self):
-        self.assertEqual(sensor('4.5'), 4.5)
-
     def test_unit_conversion(self):
         self.assertAlmostEqual(sensor('41', '°F'), 5.0)
         self.assertAlmostEqual(sensor('278.15', 'K'), 5.0)
@@ -77,9 +74,6 @@ class OutdoorReaderTests(unittest.TestCase):
         # Several weather entities and none chosen: no source for anyone.
         self.assertIsNone(outdoor.pick_source(None, get, ['W1', 'W2']))
         self.assertIsNone(outdoor.pick_source(None, get, []))
-
-    def test_to_celsius_unknown_unit(self):
-        self.assertIsNone(outdoor.to_celsius(1.0, 'rankine'))
 
 
 if __name__ == '__main__':

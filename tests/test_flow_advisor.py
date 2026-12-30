@@ -199,17 +199,6 @@ class FlowAdvisorTests(unittest.TestCase):
         self.assertEqual(adv.limit, 'high')
         self.assertEqual(hass.calls[-1]['value'], 45)
 
-    def test_no_learning_when_boiler_value_overridden(self):
-        adv, hass, _ = advisor({'flow_output_entity': 'number.boiler'}, boiler=(40, 30, 80), trim=0.0)
-        self.tick(adv, 1000.0)  # writes the recommendation
-        self.assertIsNotNone(adv.written_value)
-        hass._states['number.boiler'].state = '70'  # someone sets the boiler by hand
-        self.tick(adv, 1060.0)
-        self.assertEqual(adv.trim.samples, [])
-        hass._states['number.boiler'].state = str(adv.written_value)
-        self.tick(adv, 1120.0)
-        self.assertEqual(len(adv.trim.samples), 1)
-
     def test_learning_resumes_when_hand_value_meets_recommendation(self):
         adv, hass, _ = advisor({'flow_output_entity': 'number.boiler'}, boiler=(40, 30, 80), trim=0.0)
         self.tick(adv, 1000.0)

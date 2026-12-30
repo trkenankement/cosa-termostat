@@ -13,6 +13,9 @@ export function reasonOf(error) {
   return error?.code === 'not_found' ? 'notLoaded' : 'unavailable';
 }
 
+/** The link was the reason, not the request: worth asking again as soon as the device answers. */
+export const isPassing = reason => reason === 'lost' || reason === 'timeout';
+
 const isPlainCode = code => typeof code === 'number' || /^[a-z_]{1,40}$/.test(code ?? '');
 
 /** ``what`` is a short English phrase such as "reading the device". Returns the reason. */

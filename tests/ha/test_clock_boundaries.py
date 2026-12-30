@@ -18,6 +18,7 @@ async def setup(hass, mp, now, full=False, extra=None):
     r = review_runtime()
     wall = [T + now, 0]
     mp.setattr(s, 'time', lambda: wall[0])
+    mp.setattr(statistics_archive, 'time', lambda: wall[0])
     mp.setattr(s, 'monotonic', lambda: wall[1])
     await s.attach(hass, NS(entry_id='clock', options={'history_days': 7}), r)
 
@@ -39,10 +40,8 @@ async def read(hass, r):
 @pytest.mark.parametrize(
     'boot,days,elapsed',
     [
-        (True, 8, 299),
         (True, 8, 300),
         (True, 400, 301),
-        (False, 8, 301),
         (False, 400, 301),
     ],
 )

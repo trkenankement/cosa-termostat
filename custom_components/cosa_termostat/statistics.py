@@ -459,11 +459,11 @@ class LocalStatistics:
         tz = _zone(zone)
         first, now = self.bounds(days, zone, now, start, end)
         out = []
-        for hour, r in sorted(self.hours.items()):
-            if first <= hour < now and r[0] > 0 and r[OUTDOOR + 1] > 0:
+        for hour, r in sorted((h, r) for h, r in self.hours.items() if first <= h < now):
+            if r[0] > 0 and r[OUTDOOR + 1] > 0:
                 out.append(
                     (
-                        datetime.fromtimestamp(hour, tz).strftime('%Y-%m-%d'),
+                        datetime.fromtimestamp(hour, tz).isoformat()[:10],
                         r[4] / r[0],
                         r[OUTDOOR] / r[OUTDOOR + 1],
                         r[OUTDOOR + 1],
@@ -482,7 +482,7 @@ class LocalStatistics:
         present = now
         first, now = self.bounds(days, zone, now, start, end)
         # Exclude a partially preceding UTC bucket in fractional-offset zones.
-        hours = [(h, r) for h, r in sorted(self.hours.items()) if first <= h < now]
+        hours = sorted((h, r) for h, r in self.hours.items() if first <= h < now)
         total = [sum(r[i] for _, r in hours) for i in range(SIZE)]
         valid, heat, eligible, error, room, target, starts, cycles, cycle_seconds = total[:BASE]
         cycle = mean_run([r for _, r in hours], self.run if self.heating and now == present else 0)
@@ -490,16 +490,28 @@ class LocalStatistics:
         # A heating thermostat cannot cool: a home that is warm by itself is not a loss of comfort.
         above = sum(_time_above(r, offset) for _, r in hours)
         one_day = days in (1, 'yesterday') or (days == 'custom' and start == end)
-        form = '%H:00' if one_day else '%Y-%m' if days in (365, 'year', 'last_year', 'calendar_year') else '%Y-%m-%d'
+        length = 7 if days in (365, 'year', 'last_year', 'calendar_year') else 10
 
         def label(hour):
-            return datetime.fromtimestamp(hour, tz).strftime(form)
+            local = datetime.fromtimestamp(hour, tz)
+            return f'{local.hour:02}:00' if one_day else local.isoformat()[:length]
 
         first_record = min((h for h, r in self.hours.items() if r[0] > 0), default=None)
         calendar = days in ('calendar_week', 'calendar_month', 'calendar_year', 'year')
         passed = {}  # seconds of each hour, day or month of the range that are over
-        for hour in range(int(first), math.ceil(now), 3600):
-            passed[label(hour)] = passed.get(label(hour), 0) + min(3600, now - hour)
+        begin = first
+        while begin < now:
+            # From one label to the next: the hours of a year would take long even without any records.
+            if one_day:
+                end = begin + 3600
+            else:
+                following = datetime.fromtimestamp(begin, tz).date() + timedelta(days=1)
+                if length == 7 and following.day != 1:
+                    following = (following.replace(day=1) + timedelta(days=32)).replace(day=1)
+                end = datetime.combine(following, datetime.min.time(), tzinfo=tz).timestamp()
+            key = label(begin)
+            passed[key] = passed.get(key, 0) + min(end, now) - begin
+            begin = end
         groups = {}
         for hour, row in hours:
             key = label(hour)

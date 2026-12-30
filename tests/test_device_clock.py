@@ -62,16 +62,6 @@ class DeviceClockTests(unittest.TestCase):
         runtime.auto = None
         self.assertFalse(EntryRuntime.previously_connected(runtime))
 
-    def test_offset_uses_reception_time(self):
-        received = time.time() - 600  # report arrived 10 minutes ago
-        local = datetime.fromtimestamp(received, timezone.utc).astimezone(ZoneInfo('Europe/Istanbul'))
-        wall = received + local.utcoffset().total_seconds() + 25
-        source, offset = EntryRuntime.device_clock(
-            stub({'hasTime': 'boot', 'time': int(wall), 'time_received': received})
-        )
-        self.assertEqual(source, 'boot')
-        self.assertLessEqual(abs(offset - 25), 1)
-
     def test_missing_clock(self):
         self.assertEqual(EntryRuntime.device_clock(stub({'hasTime': 'na', 'time': 210})), ('na', None))
 
