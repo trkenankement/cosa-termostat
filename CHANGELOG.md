@@ -9,7 +9,7 @@
 - Yarıda kalan bir adres değişikliğinden sonra bağlantı sertifikası kendiliğinden yenilenir.
 - Bağlantının kesik olduğu süre artık "cihaz saati eksik" uyarısına sayılmaz.
 - Havalandırma bitince cihazın kendi seçtiği profile dönmesi ve USB ile beslenen termostat tanınır.
-- Isıtma termostattan kapatılınca Home Assistant artık **Kapalı** gösterir ve ısıtmayı kendiliğinden açmaz. Önceden bütün varlıklar kullanılamıyordu.
+- Isıtma termostattan kapatılınca Home Assistant artık **Kapalı** gösterir ve ısıtmayı kendiliğinden açmaz; elektrik kesintisinden sonra da bekler. **Isıt** düğmesi haftalık programa döner. Önceden bütün varlıklar kullanılamıyordu.
 - Termostatın hazır haftalık programları (P02) ve Turbo tanınır; bu durumlarda da sıcaklık ve sensörler görünür.
 - Açık pencere algılama kapalıyken gelen pencere bildirimi artık ayarları kilitlemez. Eski bir bildirim, bağlantı yenilenince cihaza geri gönderilmez.
 - Üç yeni varlık: sıradaki program değişimi, havalandırma bitişi ve termostatın kontrol ünitesiyle kablosuz bağlantısı. Cihaz sayfasında termostatın yazılım sürümü de yazar.

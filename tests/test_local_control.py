@@ -95,6 +95,39 @@ class SwitchedOffTests(unittest.TestCase):
         asyncio.run(lc.tick(datetime(2026, 12, 8, 23, 0)))
         self.assertEqual(calls, [('manual', {'profile': 'sleep'})])
 
+    def test_a_power_cut_does_not_let_the_program_start_the_heating(self):
+        """The control unit then comes up in station mode by itself; Home Assistant may have restarted as well."""
+        week, clock, saved = program(92), [0.0], []
+
+        class Store:
+            async def async_load(self):
+                return saved[-1] if saved else None
+
+            async def async_save(self, data):
+                saved.append(data)
+
+        def start(state):
+            lc, calls = fake({'ha_schedule': True}, state, clock)
+            asyncio.run(lc.attach(Store()))
+            return lc, calls
+
+        s = [snap('manual', 'home', prog=week)]
+        lc, calls = start(s)
+        for state in (s[0], snap('manual', 'frozen', prog=week), snap('station', 'home', prog=week)):
+            s[0] = state
+            clock[0] += MIN_INTERVAL + 1
+            asyncio.run(lc.tick(AT_HOME))
+        lc, later = start(s)
+        for now in (AT_HOME, AT_SLEEP):
+            clock[0] += MIN_INTERVAL + 1
+            asyncio.run(lc.tick(now))
+        self.assertEqual((calls, later), ([], []))
+        s[0] = snap('schedule', 'home', prog=week)  # chosen on the thermostat: heat again
+        clock[0] += MIN_INTERVAL + 1
+        asyncio.run(lc.tick(AT_SLEEP))
+        self.assertEqual(later, [('manual', {'profile': 'sleep'})])
+        self.assertNotIn('off', saved[-1])
+
     def test_the_profile_from_before_is_not_restored(self):
         s = [snap('manual', 'sleep')]
         lc, _ = fake({'manual_guard': True}, s, [0.0])

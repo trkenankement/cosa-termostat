@@ -50,6 +50,7 @@ class LocalControl:
         self._mark: int | None = None  # what is stored of it: changes only when the program does something
         self._was_scheduled = self.ha_schedule  # a restart is not a switch-on
         self._apply_slot = False  # just switched on: the running slot is still to be applied
+        self._off = False  # the heating was switched off on the thermostat and nobody switched it on since
         self.last_action = None
         self.store = None
         self._saved: object = {'profile': None}
@@ -105,11 +106,12 @@ class LocalControl:
         if not isinstance(data, dict):
             return
         profile, slot = data.get('profile'), data.get('slot')
+        self._off = self.active and data.get('off') is True
         if not isinstance(profile, str) or profile not in p.PROFILES:
             profile = None
         if type(slot) is not int:
             slot = None
-        if profile is None and slot is None:
+        if profile is None and slot is None and not self._off:
             return
         self._saved = data
         if self.ha_schedule:
@@ -125,12 +127,14 @@ class LocalControl:
         await self.tick(dt_util.now())
 
     async def _persist(self):
-        data: dict[str, str | int | None] = {'profile': None}
+        data: dict[str, str | int | bool | None] = {'profile': None}
         if self.ha_schedule:
             if self._mark is not None:
                 data['slot'] = self._mark
         elif self.active:
             data['profile'] = self._intent
+        if self.active and self._off:
+            data['off'] = True
         if self.store is None or self._saved == data:
             return
         try:
@@ -186,6 +190,9 @@ class LocalControl:
         if snap.off:
             self._stay_off(snap, local_dt)
             return None
+        if self._off and snap.mode in ('station', 'auto'):
+            return None  # it came up like this after a power cut; that is not a choice to heat
+        self._off = False
         if not self.ha_schedule and snap.mode == 'manual' and snap.option in p.PROFILES:
             self._intent = snap.option
         if self.ha_schedule:
@@ -224,6 +231,7 @@ class LocalControl:
         """Switched off on the thermostat: only the user switches the heating on again.
         What they choose then stands until the program's next change."""
         self._intent = None
+        self._off = True
         if self.ha_schedule and local_dt is not None and not self._apply_slot:
             self._see(self._absolute(local_dt), True)
             self._applied = snap.program.profile_at(*self.slot(local_dt))
@@ -252,6 +260,7 @@ class LocalControl:
         try:
             if not self.active:
                 self._intent = self._applied = self._slot_seen = self._mark = None
+                self._off = False
             else:
                 await self._correct(local_dt)
             await self._persist()

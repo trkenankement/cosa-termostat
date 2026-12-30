@@ -69,7 +69,7 @@ Termostat kartı, pencere ve otomasyonlar da aynı kurala uyar.
 
 ## Isıtma termostattan kapatılırsa
 
-Isıtmayı termostatın üzerinden kapattığınızda panel, kart ve termostat varlığı **Kapalı** gösterir. Home Assistant ısıtmayı kendiliğinden açmaz; haftalık programı Home Assistant yürütüyor olsa da bekler. Açmak için haftalık programı ya da bir profili seçin. Elle seçtiğiniz profil, programın sıradaki saatine kadar kalır.
+Isıtmayı termostatın üzerinden kapattığınızda panel, kart ve termostat varlığı **Kapalı** gösterir. Home Assistant ısıtmayı kendiliğinden açmaz; haftalık programı Home Assistant yürütüyor olsa da bekler. Elektrik kesilip gelse de program ısıtmayı başlatmaz. Açmak için haftalık programı ya da bir profili seçin; Home Assistant'ın kendi **Isıt** düğmesi haftalık programa döner.
 
 - Home Assistant'tan kapatma düğmesi yoktur. Daha az ısıtmak için **Dışarıda**'yı seçin.
 - Kapalı geçen süre istatistiklere eklenmez.

@@ -88,7 +88,7 @@ class CosaClimate(CosaEntity, ClimateEntity):
         if hvac_mode != HVACMode.HEAT or self.snap is None:
             raise invalid('heating_only')
         if self._off:
-            raise invalid('preset_needed')  # which temperature to heat to is the user's choice
+            await self.command('schedule')
         # Already heating configuration; no actuator write.
 
     async def async_set_temperature(self, **kwargs):
@@ -96,6 +96,8 @@ class CosaClimate(CosaEntity, ClimateEntity):
         mode = kwargs.get('hvac_mode')
         if ATTR_TEMPERATURE not in kwargs or self.snap is None or (mode is not None and mode != HVACMode.HEAT):
             raise invalid('target_needed')
+        if mode is not None:
+            await self.async_set_hvac_mode(mode)
         await self.command('manual_target', value=kwargs[ATTR_TEMPERATURE])
 
     async def async_set_preset_mode(self, preset_mode):

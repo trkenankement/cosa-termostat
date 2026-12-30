@@ -135,6 +135,7 @@ class LiveState:
         self.profiles: dict[str, float] | None = None
         self.program: p.WeeklyProgram | None = None
         self.program_preset: int | None = None
+        self.own_program: p.WeeklyProgram | None = None  # as reported in this session, also while a preset runs
         self.combi: dict[str, Any] | None = None  # this session's combiSettings
         self.node_confirmed = False
         self.partial_control = False
@@ -255,11 +256,17 @@ class LiveState:
             kind = d.get('schedulePresetType')
             self.program = p.WeeklyProgram.preset(kind)
             self.program_preset = None if self.program is None else kind
-            if type(kind) is int and kind == p.OWN_PROGRAM:
+            own = type(kind) is int and kind == p.OWN_PROGRAM
+            if 'schedule' in d and (own or self.program_preset is not None):
                 try:
-                    self.program = p.WeeklyProgram.decode(d.get('schedule'))
+                    reported = p.WeeklyProgram.decode(d['schedule'])
                 except (ValueError, TypeError):
-                    self.program = None
+                    reported = None
+                # Beside a preset the rows can be those of the preset itself.
+                if own or reported not in (None, self.program):
+                    self.own_program = reported
+            if own:
+                self.program = self.own_program
         return True
 
     def snapshot(self) -> p.Snapshot | None:

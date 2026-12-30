@@ -717,6 +717,25 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.c.snapshot().program_preset)
         self.assertEqual(self.transport.sent, [])
 
+    async def test_own_program_returns_when_only_its_number_is_reported(self):
+        self.receiver(schedulePresetType=3)
+        self.receiver(schedulePresetType=4)
+        snap = self.c.snapshot()
+        self.assertEqual((snap.program.encode(), snap.program_preset), (PROGRAM, None))
+        self.receiver(schedule='2' * 10, schedulePresetType=4)
+        self.receiver(schedulePresetType=4)
+        self.assertIsNone(self.c.snapshot())  # what it runs is not known
+        self.session = self.c.connected()
+        self.receiver(schedulePresetType=4)
+        self.assertIsNone(self.c.live.program)  # never carried over from another connection
+        self.receiver(schedule=p.PRESET_PROGRAMS[3].encode(), schedulePresetType=3)
+        self.receiver(schedulePresetType=4)
+        self.assertIsNone(self.c.live.program)  # those rows were the preset's
+        self.receiver(schedule=PROGRAM, schedulePresetType=3)
+        self.assertEqual(self.c.live.program, p.PRESET_PROGRAMS[3])
+        self.receiver(schedulePresetType=4)
+        self.assertEqual(self.c.live.program.encode(), PROGRAM)
+
     async def test_heating_switched_off_on_the_thermostat_is_a_state(self):
         """It made every entity unavailable, and no command could switch the heating on again."""
         for target in (22, None, 0):

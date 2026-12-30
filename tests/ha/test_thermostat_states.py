@@ -7,7 +7,6 @@ import pytest
 pytest.importorskip(
     'homeassistant', reason='needs homeassistant and pytest-homeassistant-custom-component (CI "ha" job)'
 )
-from homeassistant.exceptions import ServiceValidationError  # noqa: E402
 from homeassistant.helpers import device_registry as dr  # noqa: E402
 from homeassistant.util import dt as dt_util  # noqa: E402
 from tests.ha.test_ha_errors import (  # noqa: E402,F401
@@ -36,12 +35,30 @@ async def test_heating_switched_off_on_the_thermostat(hass, simulation, state): 
     assert climate.attributes['hvac_action'] == 'off'
     assert float(shown(hass, simulation, 'sensor', 'temperature').state)
     assert [key async for key in refusals(hass, simulation, CALLS[1:])] == ['preset_needed'] * 4
-    # Which temperature to heat to is the user's choice, so "heat" alone starts nothing.
-    with pytest.raises(ServiceValidationError) as err:
-        await hass.services.async_call(
-            'climate', 'set_hvac_mode', {'entity_id': climate.entity_id, 'hvac_mode': 'heat'}, blocking=True
-        )
-    assert err.value.translation_key == 'preset_needed'
+
+
+async def test_heat_leads_from_off_back_to_the_weekly_program(hass, simulation, state, monkeypatch):  # noqa: F811
+    """A scene asks for "heat" before its preset; a refusal there kept the heating off."""
+    state(mode='manual', option='frozen', target=None)
+    asked = []
+
+    async def execute(operation, **parameters):
+        asked.append((operation, parameters))
+
+    monkeypatch.setattr(simulation.runtime_data, 'execute', execute)
+    climate = entity_id(hass, 'climate', simulation, 'climate')
+    await hass.services.async_call(
+        'climate', 'set_hvac_mode', {'entity_id': climate, 'hvac_mode': 'heat'}, blocking=True
+    )
+    await hass.services.async_call(
+        'climate', 'set_temperature', {'entity_id': climate, 'hvac_mode': 'heat', 'temperature': 21}, blocking=True
+    )
+    assert asked == [('schedule', {}), ('schedule', {}), ('manual_target', {'value': 21})]
+    state(mode='manual', option='home', target=22.0)
+    await hass.services.async_call(
+        'climate', 'set_hvac_mode', {'entity_id': climate, 'hvac_mode': 'heat'}, blocking=True
+    )
+    assert len(asked) == 3  # it heats already
 
 
 async def test_off_is_not_offered_while_heating(hass, simulation):  # noqa: F811
