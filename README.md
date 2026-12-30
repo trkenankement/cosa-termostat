@@ -20,6 +20,10 @@ Cosa v5 termostatınızı Home Assistant üzerinden yerel ağda yönetin. Isıtm
 - **Ana ekran kartı ve termostat penceresi:** Aynı işler, Home Assistant'ın her yerinden.
 - **[Otomasyonlar](docs/ornekler.md):** Termostat Home Assistant'ta olağan bir `climate` varlığıdır.
 
+### İstatistik ekranı
+
+Seçili dönemdeki ısı talebi, oda/hedef sıcaklığı, konfor, model tasarrufları ve yeterli kayıt varsa ısıtma karnesi ile çevrimler birlikte gösterilir. Ay sonu gaz/maliyet tahmini ve bu ayın önceki üç takvim ayıyla karşılaştırması her zaman güncel aya aittir; tarih filtresinden bağımsızdır. Eksik kayıtlarda değer uydurulmaz. [Hesaplama ve kapsam](docs/isi-karnesi.md).
+
 ## Nasıl çalışır?
 
 ```mermaid
@@ -87,7 +91,3 @@ Isıtma sisteminizde yaptığınız değişiklikler sizin sorumluluğunuzdadır 
 ## Lisans
 
 [MIT](LICENSE)
-
-## İstatistik ekranı
-
-Seçili dönemdeki ısı talebi, oda/hedef sıcaklığı, konfor, model tasarrufları ve yeterli kayıt varsa ısıtma karnesi ile çevrimler birlikte gösterilir. Ay sonu gaz/maliyet tahmini ve bu ayın önceki üç takvim ayıyla karşılaştırması her zaman güncel aya aittir; tarih filtresinden bağımsızdır. Eksik kayıtlarda değer uydurulmaz. [Hesaplama ve kapsam](docs/isi-karnesi.md).

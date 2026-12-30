@@ -1,5 +1,15 @@
 # Sürüm notları
 
+## Yayımlanmamış
+
+- İstatistik sayfasında bu ayın gaz ve maliyet tahmini görünür. Bu ay, önceki üç ayla havanın etkisi ayrılarak karşılaştırılır.
+- Isı karnesi ve son çevrimler seçilen tarih aralığını izler. Sayfa telefonda ve geniş ekranda yeniden düzenlendi.
+- Gaz sayacı birkaç gün kayıt vermezse ayın toplamı doğru kalır. Ay sonunu aşan boşluklar iki ayın hesabını bozmaz.
+- Her gün kayıt üreten bir yardımcıya yazılan faturalar artık sayaç sanılmaz. Gaz ayarlarından kayıtların fatura mı sayaç mı olduğu da seçilebilir.
+- Yarıda kalan bir adres değişikliğinden sonra bağlantı sertifikası kendiliğinden yenilenir.
+- Bağlantının kesik olduğu süre artık "cihaz saati eksik" uyarısına sayılmaz.
+- Havalandırma bitince cihazın kendi seçtiği profile dönmesi ve USB ile beslenen termostat tanınır.
+
 ## 2026.4
 
 - Haftalık program için sabit bir saatlik ön ısıtma ile öğrenilen süre karşılaştırılabilir. Panel, seçilen hazır olma saatine göre başlangıç önerisi ve gecikme uyarısı gösterir.
