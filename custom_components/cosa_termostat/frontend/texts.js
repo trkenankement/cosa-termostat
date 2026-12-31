@@ -819,10 +819,6 @@ const TABLE = {
       noCost: ['Son 90 günde tam maliyet kaydı bulunamadı. Yalnızca tüketim tahmini gösteriliyor.', 'No complete cost records in the last 90 days. Only consumption is estimated.'],
       method: ['Tahmin nasıl hesaplandı?', 'How was the estimate calculated?'],
       seasonal: [(span, value) => `Mevsimsel alternatif: benzer hava koşullarındaki tam kayıtlı ${span} dönemi; günlük tüketim ${value}.`, (span, value) => `Seasonal fallback: fully recorded ${span} in comparable weather, daily consumption ${value}.`],
-      limit: [
-        'Takvim ayı için geçmiş gözlemlere dayalı yerel tahmin. Gelecek hava tahmini kullanılmaz; kalan günlerde son haftanın koşulları sürerse geçerlidir. Aralık, model hatası ve hava değişimine ilişkin senaryodur; istatistiksel güven aralığı değildir. Fatura kesim tarihi, değişen tarifeler ve sabit bedeller sonucu değiştirebilir.',
-        'Local calendar-month estimate from historical observations. No future weather forecast; assumes recent conditions continue. The range is a scenario envelope for model error and weather variation, not a statistical confidence interval. Billing dates, changing tariffs and fixed fees can alter the bill.',
-      ],
       reason: {
         unit: ['Enerji gaz birimi kWh veya hacim olarak tanınmadı.', 'Energy gas unit is not recognised as energy or volume.'],
         early: ['Ayın en az 7 tam günü gerekli.', 'At least 7 completed days of this month are required.'],
