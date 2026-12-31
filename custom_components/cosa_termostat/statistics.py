@@ -9,6 +9,7 @@ from typing import Any, TypeGuard
 from zoneinfo import ZoneInfo
 
 from .thermal import BRIDGED, Thermal
+from .warm_up import warm_up_seconds
 
 TOLERANCES = (0.3, 0.5, 0.7, 1.0)
 BASE = 9
@@ -326,8 +327,6 @@ class LocalStatistics:
         }
         # Score a scheduled increase only at its observed onset, before training on it.
         if rise:
-            from .home_report import warm_up_seconds
-
             estimate = warm_up_seconds(self.warmups, now, target - WARM_AT - room, outdoor)
             if numeric(estimate, 0, WARM_LONGEST):
                 self.warming['estimate'] = estimate

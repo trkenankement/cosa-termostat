@@ -52,6 +52,44 @@ REPORT = {
         {'span': ['2026-12-01', '2026-12-24'], 'm3': 48, 'kwh': 510.72, 'cost': 840, 'days': 24, 'outdoor': 8},
     ],
     'gas_forecast': FORECAST,
+    'month_comparison': {
+        'available': True,
+        'now': {
+            'span': ['2026-12-01', '2026-12-24'],
+            'days': 24,
+            'm3': 4.6,
+            'kwh': 48.9,
+            'cost': 64.4,
+            'outdoor': 5.1,
+            'room': 21.2,
+        },
+        'last_year': {
+            'span': ['2025-12-01', '2025-12-31'],
+            'days': 31,
+            'm3': 5.0,
+            'kwh': 53.2,
+            'cost': 50,
+            'outdoor': 6.9,
+            'room': 22.4,
+            'total': -0.08,
+            'weather': 0.14,
+            'own': -0.22,
+            'own_money': -370,
+        },
+        'last_month': {
+            'span': ['2026-11-01', '2026-11-30'],
+            'days': 30,
+            'm3': 3.33,
+            'kwh': 35.4,
+            'cost': 46.6,
+            'outdoor': 9.8,
+            'room': 21.3,
+            'total': 0.38,
+            'weather': 0.36,
+            'own': 0.02,
+            'own_money': 22,
+        },
+    },
 }
 ANSWER = """window.report=%s;
 const withoutReport=fakeHass.callWS;
@@ -91,59 +129,86 @@ def expand(page, card):
     return section
 
 
-def test_three_completed_calendar_months_compare_daily_usage_and_cost(open_panel):
-    page = open_report(open_panel, language='en')
+def compared(**changes):
+    """The month comparison with some of its parts changed; None leaves a part out."""
+    found = {**REPORT['month_comparison'], **changes}
+    return {key: value for key, value in found.items() if value is not None}
+
+
+@pytest.mark.parametrize('size', [panel_page.PHONE, panel_page.DESKTOP])
+def test_this_month_is_compared_with_the_same_month_last_year(open_panel, size):
+    page = open_report(open_panel, options=size)
     gas = expand(page, '#gas')
-    expect(gas).to_contain_text('This month vs previous 3 months')
-    expect(gas).to_contain_text('3/3 months (91 days)')
-    expect(gas).to_contain_text('33')
-    expect(gas).to_contain_text('2.00 m\u00b3/day')
-    expect(gas).to_contain_text('3.00 m\u00b3/day')
-    expect(gas).to_contain_text('2.0 \u00b0C colder')
-    expect(gas).to_contain_text('Insufficient data to isolate weather impact')
+    for text in (
+        'Bu ayın gazı',
+        '%8 daha az gaz',
+        'Geçen yılın aralık ayına göre',
+        '24 gün',
+        '4,60 m³/gün',
+        'geçen yıl 5,00 m³/gün',
+        'geçen yıl ₺50/gün · gaz fiyatı +%40',
+        'geçen yıl 6,9 °C',
+        'geçen yıl 22,4 °C',
+        'Havanın etkisi +%14',
+        'Hava dışı fark −%22 (bu ay yaklaşık ₺370 daha az)',
+        'Önceki aya göre: %38 daha çok gaz · Havanın etkisi +%36 · Hava dışı fark +%2',
+    ):
+        expect(gas).to_contain_text(text)
     expect(gas.locator('.smartGasTile')).to_have_count(4)
+    expect(gas.locator('.smartWeatherCaveat .gasFavourable')).to_have_text('−%22')
+    # 2 % is within the error of the estimate: neither good nor bad, and no amount.
+    expect(gas.locator('#gas-last-month')).not_to_contain_text('₺')
+    expect(gas.locator('#gas-last-month .gasFavourable, #gas-last-month .gasUnfavourable')).to_have_count(0)
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
 
 
-def test_missing_reference_month_does_not_become_zero_usage(open_panel):
-    periods = [dict(period) for period in REPORT['periods']]
-    periods[0].update(span=['2026-09-02', '2026-09-30'], days=29, m3=0, kwh=0, cost=0)
-    page = open_report(open_panel, 'en', periods=periods)
+def test_a_comparison_says_what_it_does_not_know(open_panel):
+    year = REPORT['month_comparison']['last_year']
+    bare = {key: value for key, value in year.items() if key not in ('weather', 'own', 'own_money')}
+    bare.update(outdoor=None, room=None, cost=None, total=0.001)
+    page = open_report(open_panel, 'en', month_comparison=compared(last_year=bare, last_month=None))
     gas = expand(page, '#gas')
-    expect(gas).to_contain_text('2/3 months (61 days)')
-    expect(gas).to_contain_text('3.00 m\u00b3/day')
-    expect(gas).to_contain_text('33')
+    expect(gas).to_contain_text('About the same gas use')
+    expect(gas).to_contain_text('Compared with December last year')
+    expect(gas).to_contain_text('The weather’s part is not known')
+    expect(gas).not_to_contain_text('NaN')
+    expect(gas.locator('#gas-last-month')).to_have_count(0)
 
 
-def test_gas_records_that_come_a_day_late_are_still_compared(open_panel):
+def test_the_first_year_shows_only_the_month_before(open_panel):
+    month = {**REPORT['month_comparison']['last_month'], 'weather': 0.28, 'own': 0.1, 'own_money': 110}
+    page = open_report(open_panel, 'en', month_comparison=compared(last_year=None, last_month=month))
+    gas = expand(page, '#gas')
+    expect(gas).to_contain_text('The gas of the same month last year is not recorded.')
+    expect(gas.locator('#gas-last-month')).to_contain_text('38% more gas')
+    expect(gas.locator('#gas-last-month')).to_contain_text('110 more this month')
+    expect(gas.locator('#gas-last-month .gasUnfavourable')).to_have_text('+10%')
+    expect(gas.locator('.smartGasTile')).to_have_count(0)
+
+
+@pytest.mark.parametrize(
+    'reason, text',
+    [
+        ({'reason': 'early', 'days': 6, 'needed': 7}, 'Bu ayın 6 günü kayıtlı; 7 gün dolunca karşılaştırılır.'),
+        ({'reason': 'missing'}, 'Karşılaştırma için yeterli kayıt yok.'),
+        ({'reason': 'last_year'}, 'Geçen yılın aynı ayının gazı kayıtlı değil.'),
+    ],
+)
+def test_a_month_without_a_comparison_says_why(open_panel, reason, text):
+    page = open_report(open_panel, month_comparison={'available': False, **reason})
+    gas = expand(page, '#gas')
+    expect(gas).to_contain_text(text)
+    expect(gas.locator('.smartGasTile')).to_have_count(0)
+
+
+def test_gas_records_that_come_a_day_late_are_still_shown(open_panel):
     periods = [dict(period) for period in REPORT['periods']]
     periods[-1].update(span=['2026-12-01', '2026-12-23'], days=23, m3=46, kwh=489.44)
     forecast = {'available': False, 'month': ['2026-12-01', '2026-12-31'], 'through': '2026-12-24', 'reason': 'weather'}
     page = open_report(open_panel, 'en', periods=periods, gas_forecast=forecast)
-    gas = expand(page, '#gas')
-    expect(gas).to_contain_text('23 recorded days')
-    expect(gas.locator('.smartGasTile')).to_have_count(4)
     projection = page.locator('#gas-projection')
     expect(projection).to_contain_text('Recorded consumption this month')
     expect(projection).to_contain_text('46.0 m³')
-
-
-# The gas records of the last days can still be missing: (day of the month, days with gas).
-@pytest.mark.parametrize('today, days', [(1, 0), (4, 0), (2, 1), (10, 6), (8, 7)])
-def test_the_first_week_of_a_month_is_not_compared(open_panel, today, days):
-    periods = [dict(period) for period in REPORT['periods'][:3]]
-    if days:
-        periods.append({'span': ['2026-12-01', f'2026-12-{days:02}'], 'm3': 9 * days, 'kwh': 96 * days, 'days': days})
-    now = f'2026-12-{today:02}T09:00:00Z'
-    forecast = {'available': False, 'month': ['2026-12-01', '2026-12-31'], 'reason': 'early'}
-    script = panel_page.FULL + ANSWER % json.dumps({**REPORT, 'periods': periods, 'gas_forecast': forecast})
-    page = open_panel(panel_page.PHONE, script, now=now)
-    panel_page.tab(page, 'statistics')
-    gas = expand(page, '#gas')
-    if days == 7:
-        expect(gas.locator('.smartGasTile')).to_have_count(4)
-    else:
-        expect(gas).to_contain_text(f'Bu ayın {days} günü kayıtlı; 7 gün dolunca karşılaştırılır.')
-        expect(gas.locator('.smartGasTile')).to_have_count(0)
 
 
 def test_noncalendar_bills_are_not_allocated_to_months(open_panel):
@@ -152,9 +217,6 @@ def test_noncalendar_bills_are_not_allocated_to_months(open_panel):
         {'span': ['2026-11-14', '2026-12-24'], 'm3': 79.2, 'kwh': 842.7, 'cost': 1320, 'days': 41},
     ]
     page = open_report(open_panel, 'en', periods=periods)
-    gas = expand(page, '#gas')
-    expect(gas).to_contain_text('Insufficient records for comparison')
-    expect(gas.locator('.smartGasTile')).to_have_count(0)
     expect(page.locator('#gas-split')).to_contain_text('Insufficient records')
 
 
@@ -188,10 +250,9 @@ def test_paired_source_shows_real_volume_instead_of_factor(open_panel):
     }
     periods = [{**period, 'exact': True} for period in REPORT['periods']]
     periods[-1].update(m3=72, kwh=510.72)
-    page = open_report(open_panel, 'en', gas=supply, periods=periods)
-    gas = expand(page, '#gas')
-    expect(gas).to_contain_text('3.00 m\u00b3/day')
-    expect(gas).to_contain_text('About the same gas use')
+    forecast = {**FORECAST, 'available': False, 'reason': 'weather'}
+    page = open_report(open_panel, 'en', gas=supply, periods=periods, gas_forecast=forecast)
+    expect(page.locator('#gas-projection')).to_contain_text('72.0 m\u00b3')
 
 
 def test_other_units_do_not_imply_a_known_conversion(open_panel):
@@ -200,6 +261,7 @@ def test_other_units_do_not_imply_a_known_conversion(open_panel):
         'en',
         gas={**REPORT['gas'], 'unit': 'unknown-unit', 'per_kwh': 1, 'converted': False},
         gas_forecast={'available': False, 'month': FORECAST['month'], 'reason': 'unit'},
+        month_comparison={'available': False, 'reason': 'unit'},
     )
     gas = expand(page, '#gas')
     expect(gas.locator('.smartGasTile')).to_have_count(0)

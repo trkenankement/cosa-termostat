@@ -34,7 +34,7 @@ Entegrasyon `custom_components/cosa_termostat/` klasöründedir.
 | `local_control.py` | Programı Home Assistant'ın yürütmesi |
 | `flow.py`, `flow_ha.py` | Petek suyu önerisi ve kombiye yazma |
 | `statistics*.py` | İstatistiklerin toplanması ve saklanması |
-| `efficiency.py`, `combustion.py`, `home_report.py`, `gas*.py` | Verim, ısı karnesi ve faturalar |
+| `efficiency.py`, `combustion.py`, `home_report.py`, `warm_up.py`, `gas*.py` | Verim, ısı karnesi ve faturalar |
 | `panel.py`, `control_panel.py` | Panelin sunucu tarafı |
 | `frontend/` | Panel, termostat penceresi ve kart. Derleme adımı yoktur; dosyalar olduğu gibi yüklenir |
 
@@ -64,6 +64,14 @@ python3 -m pytest -q tests/browser
 - Tarayıcı testleri kurulu başka bir Chromium ile de çalışır: `COSA_TEST_CHROMIUM=/yol/chrome`.
 - Gerçek bir Home Assistant, yapay bir termostat ve tarayıcıyla çalışan uçtan uca testler: [tests/e2e](tests/e2e/README.md).
 - Çekme isteklerinde aynı testleri GitHub da çalıştırır; Home Assistant testleri hem en düşük desteklenen hem de güncel sürümle yapılır.
+
+### Yirmi yıllık benzetim
+
+`tests/long_history.py` uydurma bir evin yirmi yılını üretir: farklı kışlar, kayıtsız günler, bir ay eksik dış sıcaklık, ağustos tatilleri, yedinci yılda yalıtım, dokuzuncu yılda 1 °C yüksek hedef. Evin gerçek değerleri bilindiği için panelin söylediği her sayı doğrusuyla karşılaştırılır (`tests/test_long_history.py`).
+
+1. Bir istatistik ya da gaz formülünü değiştirmeden önce `python3 -m tests.long_history` çıktısını saklayın.
+2. Değişiklikten sonra yeniden çalıştırıp yılları karşılaştırın.
+3. `python3 -m pytest -q tests/test_long_history.py` geçmelidir. Bir sınırı gevşetmeniz gerekiyorsa nedenini çekme isteğine yazın.
 
 ## Kod kuralları
 

@@ -29,7 +29,7 @@ Günlük veride ısı isteği oranı `d` ile ortalama `(Ti − To)` arasına en 
 d = eğim × ((Ti − To) − g)          →   g = −kesişim / eğim
 ```
 
-Yalnız ısıtma olan (`%2 < d < %98`) ve en az 20 saatlik kaydı olan günler kullanılır. En az 7 gün, en az yaklaşık 2 K'lik sıcaklık farkı yayılımı ve R² ≥ 0,5 gerekir; `g` −2…10 K aralığında olmalıdır. Bunlar sağlanmazsa `g = 2,8 K` alınır (ASHRAE'nin tipik ev değeri). Kart hangisinin kullanıldığını yazar: "bu evden ölçüldü" ya da "varsayılan".
+Yalnız ısıtma olan (`%2 < d < %98`) ve en az 20 saatlik kaydı olan günler kullanılır. En az 7 gün, en az yaklaşık 2 K'lik sıcaklık farkı yayılımı ve R² ≥ 0,5 gerekir; `g` −2…10 K aralığında olmalıdır. Bunlar sağlanmazsa `g = 2,8 K` alınır (ASHRAE'nin tipik ev değeri).
 
 ### Isıtma süresi
 

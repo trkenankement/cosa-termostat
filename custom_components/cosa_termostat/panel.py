@@ -18,7 +18,7 @@ from homeassistant.core import CoreState, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from . import card, demo, efficiency, flow_ha, gas, gas_ha, home_report, statistics_ha
+from . import card, demo, efficiency, flow_ha, gas, gas_ha, home_report, statistics_ha, weather_ahead
 from .const import DEMO, DOMAIN
 from .program_editor import apply_draft
 from .statistics import PREVIOUS
@@ -348,6 +348,7 @@ async def ws_home_report(hass, connection, msg):
     except Exception as err:  # the Energy page or the recorder: the rest of the report does not need them
         _LOGGER.warning('COSA Termostat could not read the gas source (%s)', type(err).__name__)
         source = {'status': 'error', 'factor': gas.KWH_PER_M3, 'periods': []}
+    ahead = await weather_ahead.coming_days(hass, runtime)
     if runtime.closed or runtime.statistics is not stats:
         connection.send_error(msg['id'], 'history_changed', 'History changed during read')
         return
@@ -360,13 +361,14 @@ async def ws_home_report(hass, connection, msg):
             source.pop('periods'),
             (12, 1, 2, 3) if south else (6, 7, 8, 9),
             simulated_base_kwh=demo.HOT_WATER * gas.KWH_PER_M3 if runtime.simulation else None,
+            ahead=ahead,
             **dates,
         )
         # An unrecognised Energy unit has no defensible conversion to kWh.
         if source.get('converted') is False:
             projection = result['gas_forecast']
             result['gas_forecast'] = {'available': False, 'reason': 'unit', 'month': projection['month']}
-            result.pop('current_comparison', None)
+            result['month_comparison'] = {'available': False, 'reason': 'unit'}
             if 'selected' in result:
                 result['selected']['loss'] = {'available': False}
         result['forecast'] = _forecast(runtime, stats)

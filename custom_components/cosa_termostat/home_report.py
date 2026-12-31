@@ -7,22 +7,27 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone, tzinfo
 from math import isfinite
-from statistics import median
 from zoneinfo import ZoneInfo
 
 from .efficiency import ASSUMED_GAINS, heated_days
 from .gas import Period
-from .gas_forecast import forecast as gas_forecast, valid_periods
+from .gas_forecast import COLD_DAY, MIN_R2, at_home, forecast as gas_forecast, valid_periods
 from .statistics import OUTDOOR, LocalStatistics, WARM_AT, numeric
+from .warm_up import RECENT, WARMUPS_NEEDED, pace_of, warm_up_seconds
 
-RECENT = 90 * 86400  # s; a home changes: new windows, another radiator
 COMPARED = 520 * 86400  # s: a bill and the one a year before it; an older home may have been another one
 FULL_HOUR = 3500  # s of records in an hour that is used for cooling
 COOLING_HOURS = 12  # needed with the heating off
-WARMUPS_NEEDED = 3
 COVERED = 0.8  # share of a gas period that must be recorded
-COLD_DAY = 24.0  # K h a day: with less the home hardly needs heating
+UNHEATED = 60  # s of demand a day, on average; a single short demand does not make a summer month a heated one
 SHOWN = 13  # periods: a year and the same month before
+COMPARED_DAYS = (
+    7  # of this month: one cold day against a whole month says nothing; the month-end estimate waits as long
+)
+# The weather can be told apart when most of the gas heats and neither month is far colder than the other.
+# Twenty simulated years: 1.5 % off on average, 3 % without these limits last year and 7 % against the month before.
+HEATING_SHARE = 0.6
+SIMILAR_COLD = 2.0
 
 
 # --- Holding and gaining heat --------------------------------------------------
@@ -66,26 +71,6 @@ def cooling(hours: dict, now: float, gains: float = ASSUMED_GAINS, *, excluded=(
     }
 
 
-def _pace(warmups) -> tuple[float, float, float]:
-    """Hours for 1 C as ``base + slope * (outdoor - mean)``: (base, slope, mean outdoor).
-
-    Without enough different weather the slope is 0 and the middle one counts.
-    """
-    paces = [(row[5], row[1] / 3600 / (row[3] - row[2])) for row in warmups]
-    middle = median(pace for _out, pace in paces)
-    known = [(out, pace) for out, pace in paces if out is not None]
-    if not known:
-        return middle, 0.0, 0.0
-    mean = sum(out for out, _pace in known) / len(known)
-    spread = sum((out - mean) ** 2 for out, _pace in known)
-    if len(known) < 8 or spread < 4.0 * len(known):
-        return middle, 0.0, mean
-    level = sum(pace for _out, pace in known) / len(known)
-    slope = sum((out - mean) * (pace - level) for out, pace in known) / spread
-    # Warmer weather cannot slow a warm-up; such a slope is noise.
-    return (level, slope, mean) if slope < 0 else (middle, 0.0, mean)
-
-
 def warming(warmups, now: float, *, since=None) -> dict:
     """Minutes for 1 C more, from the timed warm-ups."""
     if since is None:
@@ -94,18 +79,8 @@ def warming(warmups, now: float, *, since=None) -> dict:
         rows = [row for row in warmups if since <= row[0] and row[0] + row[1] <= now]
     if len(rows) < WARMUPS_NEEDED:
         return {'available': False, 'missing': WARMUPS_NEEDED - len(rows)}
-    base, _slope, mean = _pace(rows)
+    base, _slope, mean = pace_of(rows)
     return {'available': True, 'minutes_per_degree': base * 60, 'outdoor': mean, 'count': len(rows)}
-
-
-def warm_up_seconds(warmups, now: float, rise: float, outdoor: float | None) -> float | None:
-    """Expected time for ``rise`` C more at this outdoor temperature."""
-    rows = [row for row in warmups if now - RECENT <= row[0] <= now]
-    if len(rows) < WARMUPS_NEEDED or rise <= 0:
-        return None
-    base, slope, mean = _pace(rows)
-    pace = base if outdoor is None else base + slope * (outdoor - mean)
-    return max(pace, base / 3) * rise * 3600
 
 
 def _scheduled(program, profiles, at: datetime):
@@ -178,7 +153,7 @@ def _daily(
     stats: LocalStatistics, zone, gains: float, now: float, *, since=None
 ) -> tuple[dict[date, list[float]], float]:
     """Per local day: recorded s, heating s, outdoor C s, its s, K h of this home, K h at one fixed room
-    temperature. The fixed one tells the weather apart from what the owner changed: the mean of the days with
+    temperature, C s of the room. The fixed one tells the weather apart from what the owner changed: the mean of the days with
     heating, for a warm summer says nothing about it. A day without heating needed no heat."""
     # The clock may be behind the last persisted observation. Do not use a
     # future bucket, or a current bucket that already contains future samples.
@@ -194,9 +169,10 @@ def _daily(
     room = sum(row[3] for row in known if row[0] in heated) / seconds if seconds else 20.0
     days: dict[date, list[float]] = {}
     for date_, valid, heat, warmth, outdoor, covered in known:
-        day = days.setdefault(date_, [0.0] * 6)
+        day = days.setdefault(date_, [0.0] * 7)
         day[0] += valid
         day[1] += heat
+        day[6] += warmth
         if covered:
             out = outdoor / covered
             day[2] += outdoor
@@ -209,11 +185,11 @@ def _daily(
 
 def _measured(daily, first: date, end: date) -> dict:
     """The records of a span: means for a full day, so that gaps do not count as mild weather."""
-    total = [0.0] * 6
+    total = [0.0] * 7
     for day, row in daily.items():
         if first <= day < end:
             total = [a + b for a, b in zip(total, row)]
-    valid, heat, outdoor, covered, own, fixed = total
+    valid, heat, outdoor, covered, own, fixed, warmth = total
     length = (end - first).days * 86400
     return {
         'recorded': valid,
@@ -221,6 +197,7 @@ def _measured(daily, first: date, end: date) -> dict:
         'coverage': min(1.0, covered / length) if length else 0.0,
         'heat_per_day': heat / valid * 86400 if valid else None,
         'outdoor': outdoor / covered if covered else None,
+        'room': warmth / valid if valid else None,
         'need': own / covered * 86400 if covered else None,  # K h a day
         'weather': fixed / covered * 86400 if covered else None,  # K h a day
     }
@@ -234,13 +211,14 @@ def hot_water(gas: list[Period], measured, summer) -> tuple[float | None, str | 
     """
     warm = []
     for period, data in zip(gas, measured):
-        if data['recorded'] < COVERED * period.days * 86400 or data['heat_per_day'] != 0:
+        if data['recorded'] < COVERED * period.days * 86400 or data['heat_per_day'] > UNHEATED:
             continue
         days = [period.first + timedelta(days=i) for i in range(period.days)]
         if period.days >= 14 and sum(day.month in summer for day in days) >= 0.9 * len(days):
             warm.append(period.kwh / period.days)
     if warm:
-        return median(warm), 'summer'
+        usual = at_home(warm)
+        return sum(usual) / len(usual), 'summer'
     points = [(m['need'], p.kwh / p.days) for p, m in zip(gas, measured) if m['coverage'] >= COVERED]
     if len(points) < 4:
         return None, None
@@ -250,7 +228,11 @@ def hot_water(gas: list[Period], measured, summer) -> tuple[float | None, str | 
         return None, None
     slope = sum((x - mean_x) * (y - mean_y) for x, y in points) / spread
     rest = mean_y - slope * mean_x
-    return (rest, 'fit') if slope > 0 and 0 <= rest < min(y for _x, y in points) else (None, None)
+    left = sum((y - rest - slope * x) ** 2 for x, y in points)
+    total = sum((y - mean_y) ** 2 for _x, y in points)
+    if slope <= 0 or rest < 0 or left > (1 - MIN_R2) * total:
+        return None, None
+    return rest, 'fit'
 
 
 def heat_loss(gas: list[Period], measured, base: float | None, *, with_cost=False) -> dict:
@@ -287,58 +269,69 @@ def _complete_span(periods, first, end):
     return inside if cursor == end else []
 
 
-def current_month_comparison(periods, daily, today, base):
-    """Weather attribution for the same current and prior-month records shown in the panel.
-
-    Compare daily means across available complete preceding months, weighted
-    by their actual calendar days. A missing month is not estimated, and a
-    month included in the gas reference with missing weather invalidates
-    attribution rather than changing the reference to different gas records.
-    """
-    if base is None:
+def _month_use(periods, daily, first: date, end: date) -> dict | None:
+    """A day's gas, cost, weather and room of a month whose gas is recorded without a gap."""
+    found = _complete_span(periods, first, end)
+    if not found:
         return None
+    days = (end - first).days
+    measured = _measured(daily, first, end)
+    known = measured['coverage'] >= COVERED
+    paid = all(p.cost is not None and isfinite(p.cost) and p.cost >= 0 for p in found)
+    return {
+        'span': [first.isoformat(), (end - timedelta(days=1)).isoformat()],
+        'days': days,
+        'm3': sum(p.m3 for p in found) / days,
+        'kwh': sum(p.kwh for p in found) / days,
+        'cost': sum(p.cost for p in found) / days if paid else None,
+        **{key: measured[key] if known else None for key in ('outdoor', 'room', 'weather')},
+    }
+
+
+def _against(now: dict, before: dict, base: float | None) -> dict:
+    """The month before, the change since then and, where it can be told, the weather's part of it."""
+    result = {key: value for key, value in before.items() if key != 'weather'}
+    result['total'] = now['m3'] / before['m3'] - 1
+    cold = before['weather'], now['weather']
+    if base is None or None in cold or min(cold) < COLD_DAY or max(cold) > SIMILAR_COLD * min(cold):
+        return result
+    if before['kwh'] - base < HEATING_SHARE * before['kwh']:
+        return result
+    result['weather'] = split_change(before['kwh'], now['kwh'], base, *cold)['weather']
+    result['own'] = result['total'] - result['weather']
+    if now['cost'] is not None:  # so far this month, at this month's price
+        result['own_money'] = result['own'] * before['m3'] * now['days'] * now['cost'] / now['m3']
+    return result
+
+
+def month_comparison(periods, daily, today: date, base: float | None) -> dict:
+    """This month's gas a day against the same month a year ago and, when the weather can be told apart, last month.
+
+    Seasons change the gas from one month to the next more than anything at home does, so without the
+    weather that comparison is left out. Bills that cross the end of a month are not divided.
+    """
     month = today.replace(day=1)
     # Meter readings and bills can arrive some days late; daily means compare the days there are.
     last = max((p.end for p in periods if month <= p.first < p.end <= today), default=month)
-    current = _complete_span(periods, month, last)
-    if not current:
-        return None
-    previous = []
-    end = month
-    for _ in range(3):
-        first = (end - timedelta(days=1)).replace(day=1)
-        found = _complete_span(periods, first, end)
-        if found:
-            previous.append((first, end, found))
-        end = first
-    if not previous:
-        return None
-
-    spans = [(month, last, current), *previous]
-    measured = [_measured(daily, first, end) for first, end, _periods in spans]
-    if any(m['coverage'] < COVERED or m['weather'] < COLD_DAY for m in measured):
-        return None
-    current_days = (last - month).days
-    reference_days = sum((end - first).days for first, end, _found in previous)
-    now_kwh = sum(p.kwh for p in current)
-    before = sum(p.kwh for _, _, found in previous for p in found) / reference_days
-    reference_weather = (
-        sum(m['weather'] * (end - first).days for (first, end, _found), m in zip(previous, measured[1:]))
-        / reference_days
-    )
-    if before <= base or now_kwh <= 0:
-        return None
-    result = split_change(before, now_kwh / current_days, base, reference_weather, measured[0]['weather'])
-    result.update(
-        months=[first.isoformat() for first, _end, _found in previous],
-        reference_days=reference_days,
-        current_days=current_days,
-        through=(last - timedelta(days=1)).isoformat(),
-    )
-    if all(p.cost is not None and isfinite(p.cost) and p.cost >= 0 for p in current):
-        rate = sum(p.cost for p in current) / now_kwh
-        result['weather_money'] = result['weather'] * before * current_days * rate
-        result['own_money'] = result['own'] * before * current_days * rate
+    now = _month_use(periods, daily, month, last)
+    year_ago, before = month.replace(year=month.year - 1), (month - timedelta(days=1)).replace(day=1)
+    last_year = _month_use(periods, daily, year_ago, (year_ago + timedelta(days=32)).replace(day=1))
+    last_month = _month_use(periods, daily, before, month)
+    if last_year is None and last_month is None:
+        return {'available': False, 'reason': 'missing'}
+    if (now['days'] if now else (today - month).days) < COMPARED_DAYS:
+        return {'available': False, 'reason': 'early', 'days': now['days'] if now else 0, 'needed': COMPARED_DAYS}
+    if now is None:
+        return {'available': False, 'reason': 'missing'}
+    result = {'available': True, 'now': {key: value for key, value in now.items() if key != 'weather'}}
+    if last_year is not None:
+        result['last_year'] = _against(now, last_year, base)
+    if last_month is not None:
+        found = _against(now, last_month, base)
+        if 'weather' in found:
+            result['last_month'] = found
+    if len(result) == 2:
+        return {'available': False, 'reason': 'last_year'}
     return result
 
 
@@ -396,17 +389,19 @@ def report(
     summer=(6, 7, 8, 9),
     *,
     simulated_base_kwh: float | None = None,
+    ahead: dict[date, float] | None = None,
     start: str | None = None,
     end: str | None = None,
 ) -> dict:
-    """Everything but the forecast. ``gas``: periods of ``gas.periods``, oldest first."""
+    """Everything but the forecast. ``gas``: periods of ``gas.periods``, oldest first;
+    ``ahead``: {day: mean outdoor temperature} by the weather forecast."""
     zone: tzinfo
     try:
         zone = ZoneInfo(zone_name)
     except (ValueError, TypeError, KeyError):
         zone = timezone.utc
     today = datetime.fromtimestamp(now, zone).date()
-    gas = valid_periods(gas, today)
+    readings, gas = gas, valid_periods(gas, today)
     daily, _room = _daily(stats, zone, ASSUMED_GAINS, now)
     if gas:
         measured = [_measured(daily, period.first, period.end) for period in gas]
@@ -438,11 +433,9 @@ def report(
         'loss': loss,
         'hot_water': {'kwh_per_day': base, 'source': source},
         'periods': rows,
-        'gas_forecast': gas_forecast(daily, gas, today),
+        'gas_forecast': gas_forecast(daily, readings, today, ahead),
+        'month_comparison': month_comparison(gas, daily, today, base),
     }
-    current_comparison = current_month_comparison(gas, daily, today, base)
-    if current_comparison is not None:
-        result['current_comparison'] = current_comparison
     if start is not None or end is not None:
         result['selected'] = _selected(stats, zone, now, start, end, gas, summer, simulated_base_kwh)
     return result

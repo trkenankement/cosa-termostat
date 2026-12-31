@@ -175,7 +175,11 @@ def _paired_daily(primary, companion, costs, is_volume, factor, today):
     exact = cost_complete = True
 
     def finish():
-        if start is not None and end is not None and m3 > 0 and kwh > 0:
+        if start is None or end is None:
+            return
+        # This month without any gas so far is known too, after earlier use: the meter works, nobody is at home.
+        idle = result and m3 == kwh == 0 and start.replace(day=1) == today.replace(day=1)
+        if (m3 > 0 and kwh > 0) or idle:
             result.append(Period(start, end, m3, kwh, cost if cost_complete else None, exact))
 
     for day in sorted(primary.keys() | companion.keys()):

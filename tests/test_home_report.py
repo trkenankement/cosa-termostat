@@ -325,10 +325,18 @@ class WeatherTests(unittest.TestCase):
     def test_summer_baseline_needs_recorded_absence_of_heating(self):
         start = datetime(2026, 7, 1, tzinfo=UTC)
         summer = gas.Period(start.date(), date(2026, 8, 1), 15.5, 155.0, None)
-        for days, heat in ((0, 0), (24, 0), (31, 1)):
+        for days, heat in ((0, 0), (24, 0), (31, 5)):  # heat: seconds of every hour
             stats = recorded(days, 25, heat, start=start)
             result = hr.report(stats, 'UTC', START.timestamp(), [summer])
             self.assertEqual(result['hot_water'], {'kwh_per_day': None, 'source': None})
+
+    def test_one_short_demand_does_not_spoil_a_summer_month(self):
+        start = datetime(2026, 7, 1, tzinfo=UTC)
+        summer = gas.Period(start.date(), date(2026, 8, 1), 15.5, 155.0, None)
+        stats = recorded(31, 25, 0, start=start)
+        next(iter(stats.hours.values()))[1] = 1200.0
+        result = hr.report(stats, 'UTC', START.timestamp(), [summer])
+        self.assertEqual(result['hot_water'], {'kwh_per_day': 5.0, 'source': 'summer'})
 
     def test_winter_demo_uses_its_own_baseline_only_when_explicit(self):
         stats, bills = self.home(8.2, 3.2)
@@ -419,6 +427,18 @@ class WeatherTests(unittest.TestCase):
         for bills in ([24, 21, 18, 15], [5, 10, 15, 20]):
             with self.subTest(bills=bills):
                 self.assertEqual(self.without_summer(bills)['hot_water'], {'kwh_per_day': None, 'source': None})
+
+    def test_a_month_on_holiday_does_not_refuse_the_line(self):
+        outdoor = (17.2, 17.0, 8.2, 3.2)
+        stats = recorded(120, lambda day: outdoor[day // 30], 900.0)
+        first = START.date()
+        bills = [
+            gas.Period(first + timedelta(days=30 * i), first + timedelta(days=30 * (i + 1)), kwh * 3, kwh * 30, None)
+            for i, kwh in enumerate((3.0, 6.2, 15.0, 20.0))
+        ]
+        result = hr.report(stats, 'UTC', (START + timedelta(days=120)).timestamp(), bills)
+        self.assertEqual(result['hot_water']['source'], 'fit')
+        self.assertAlmostEqual(result['hot_water']['kwh_per_day'], 3.7, delta=0.3)
 
     def test_equal_weather_tells_nothing_about_hot_water(self):
         stats = recorded(120, 5.0, 900.0)
@@ -544,36 +564,84 @@ def test_selected_bounds_are_local_and_reject_invalid_ranges():
             hr.selected_bounds(tz.key, now, first, last)
 
 
-def test_current_month_weather_attribution_uses_weighted_exact_calendar_reference():
+def january(*, price=1.5, room=20.0):
+    """(gas periods, days of weather, today) of 10 days of January, the December before and the January a year ago."""
     today = date(2027, 1, 11)
-    stats = recorded(71, lambda day: 8.2 if day < 30 else 3.2 if day < 61 else 6.2, 900)
     bills = [
-        gas.Period(date(2026, 11, 1), date(2026, 12, 1), 45, 450, 675),
-        gas.Period(date(2026, 12, 1), date(2027, 1, 1), 62, 620, 930),
-        gas.Period(date(2027, 1, 1), today, 16, 160, 240),
+        gas.Period(date(2026, 1, 1), date(2026, 2, 1), 62, 620, 620),
+        gas.Period(date(2026, 12, 1), date(2027, 1, 1), 46.5, 465, 465),
+        gas.Period(date(2027, 1, 1), today, 16, 160, 160 * price),
     ]
-    now = datetime(2027, 1, 11, tzinfo=UTC).timestamp()
-    daily, _ = hr._daily(stats, UTC, hr.ASSUMED_GAINS, now)
-    comparison = hr.current_month_comparison(bills, daily, today, 5)
-    assert comparison['months'] == ['2026-12-01', '2026-11-01']
-    assert comparison['current_days'] == 10 and comparison['reference_days'] == 61
-    assert comparison['through'] == '2027-01-10'
-    before = 1070 / 61
-    weather = (30 * 10 + 31 * 15) / 61
-    expected = hr.split_change(before, 16, 5, weather * 24, 12 * 24)
-    for key, value in expected.items():
-        assert math.isclose(comparison[key], value)
-    assert math.isclose(comparison['weather_money'], expected['weather'] * before * 10 * 1.5)
-    assert math.isclose(comparison['own_money'], expected['own'] * before * 10 * 1.5)
-    assert hr.current_month_comparison(bills, daily, today, None) is None
+    cold = {(2026, 1): 15, (2026, 12): 10, (2027, 1): 12}
+    daily = {}
+    for period in bills:
+        for i in range(period.days):
+            need = cold[period.first.year, period.first.month] * 24
+            warmth = (room if period is bills[-1] else 21.0) * 86400
+            daily[period.first + timedelta(days=i)] = [86400, 9000, 5 * 86400, 86400, need, need, warmth]
+    return bills, daily, today
+
+
+def test_a_month_is_compared_with_the_same_month_a_year_ago():
+    bills, daily, today = january()
+    found = hr.month_comparison(bills, daily, today, 5)
+    assert found['now'] == {
+        'span': ['2027-01-01', '2027-01-10'],
+        'days': 10,
+        'm3': 1.6,
+        'kwh': 16,
+        'cost': 24,
+        'outdoor': 5,
+        'room': 20,
+    }
+    year = found['last_year']
+    assert year['span'] == ['2026-01-01', '2026-01-31'] and year['m3'] == 2 and year['room'] == 21
+    # 20 kWh a day, 15 of them for heating; a fifth less cold saves 3 of those.
+    assert math.isclose(year['total'], -0.2) and math.isclose(year['weather'], -0.15)
+    assert math.isclose(year['own'], -0.05)
+    assert math.isclose(year['own_money'], -0.05 * 2 * 10 * 15)  # 1 m3 costs 15 now
+    month = found['last_month']
+    assert math.isclose(month['total'], 1.6 / 1.5 - 1) and math.isclose(month['weather'], 10 * 0.2 / 15)
     # The reading of the last day is late: the recorded days are compared, not nothing at all.
-    assert hr.current_month_comparison(bills, daily, date(2027, 1, 12), 5) == comparison
+    assert hr.month_comparison(bills, daily, date(2027, 1, 12), 5) == found
+
+
+def test_the_weather_is_only_told_apart_when_it_can_be():
+    bills, daily, today = january()
+    unknown = {day: row for day, row in daily.items() if day.year == 2027 or day.month != 1}
+    mild = {day: [*row[:5], row[5] * (0.4 if day.year == 2027 else 1), row[6]] for day, row in daily.items()}
+    for days, base in ((daily, None), (unknown, 5), (mild, 5), (daily, 8.1)):  # 8.1 of 20 kWh do not heat
+        found = hr.month_comparison(bills, days, today, base)
+        assert math.isclose(found['last_year']['total'], -0.2)
+        assert 'weather' not in found['last_year'] and 'own_money' not in found['last_year']
+    # Without the weather, one month against the one before it only shows the season.
+    assert 'last_month' not in hr.month_comparison(bills, mild, today, 5)
+    assert hr.month_comparison(bills[1:], mild, today, 5) == {'available': False, 'reason': 'last_year'}
+    assert 'last_year' not in hr.month_comparison(bills[1:], daily, today, 5)
+
+
+def test_a_month_that_cannot_be_compared_says_why():
+    bills, daily, today = january()
+    assert hr.month_comparison([bills[-1]], daily, today, 5)['reason'] == 'missing'
     late_start = [*bills[:2], bills[2]._replace(first=date(2027, 1, 2))]
-    assert hr.current_month_comparison(late_start, daily, today, 5) is None
-    # A month in the recorded gas reference must not be dropped merely because
-    # its weather record is sparse.
-    missing = {day: row for day, row in daily.items() if day.month != 11}
-    assert hr.current_month_comparison(bills, missing, today, 5) is None
-    # A missing/nonmatching cost must not be substituted from another month.
+    assert hr.month_comparison(late_start, daily, today, 5)['reason'] == 'missing'
+    six = [*bills[:2], bills[2]._replace(end=date(2027, 1, 7))]
+    early = {'available': False, 'reason': 'early', 'days': 6, 'needed': 7}
+    assert hr.month_comparison(six, daily, date(2027, 1, 10), 5) == early
+    assert hr.month_comparison(bills[:2], daily, date(2027, 1, 1), 5) == {**early, 'days': 0}
+    assert hr.month_comparison(bills[:2], daily, date(2027, 1, 9), 5)['reason'] == 'missing'
+    # A bill over the end of a month is not divided, and a missing cost is not taken from another month.
+    crossing = [bills[0]._replace(first=date(2025, 12, 20)), *bills[1:]]
+    assert 'last_year' not in hr.month_comparison(crossing, daily, today, 5)
     no_price = [*bills[:2], bills[2]._replace(cost=None)]
-    assert 'own_money' not in hr.current_month_comparison(no_price, daily, today, 5)
+    found = hr.month_comparison(no_price, daily, today, 5)
+    assert found['now']['cost'] is None and 'own_money' not in found['last_year']
+
+
+def test_leap_february_has_a_year_before():
+    bills = [
+        gas.Period(date(2027, 2, 1), date(2027, 3, 1), 56, 560, None),
+        gas.Period(date(2028, 2, 1), date(2028, 2, 29), 56, 560, None),
+    ]
+    found = hr.month_comparison(bills, {}, date(2028, 2, 29), None)
+    assert found['last_year']['span'] == ['2027-02-01', '2027-02-28'] and found['last_year']['total'] == 0

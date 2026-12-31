@@ -56,19 +56,39 @@ bedel = (gaz − sıcak su payı) / Σ max(0, Ti − 2,8 − To) × 24          
 
 Isıtma yapılmayan günlerin (ısı talebi sürenin %1'inden az) ihtiyacı sıfır sayılır. Yalnız seçili takvim aralığının bütünüyle içindeki tamamlanmış gaz dönemleri, bu dönemlerin en az %80'inde dış sıcaklık kaydı varsa ve ısıtma gerekiyorsa sayılır. Ayı kapsayan fatura bir güne/haftaya orantısal olarak bölünmez. Soğuğun parasal bedeli gösteriliyorsa oran yalnız bu uygun dönemlerin tamamında geçerli maliyet kaydı varken toplam tutarın toplam kWh'ye bölünmesiyle elde edilir; güncel ay fiyatı geçmiş döneme uygulanmaz. Sıcak su payının belirlenmesinde seçili dönemin bitiminden sonraki kayıtlar kullanılmaz. 2,8 K, güneş, insan ve cihazların ısısıdır ([kaynağı](verim-ve-tasarruf.md#bedava-ısı)).
 
+Bu pay evden eve değişir: az güneş alan yalıtımsız evde değer yaklaşık %15 fazla, çok güneş alan yalıtımlı evde %15 az çıkabilir. Isıtma kayıtlarından öğrenmek denendi, ama güneş mevsimle değiştiği için sıradan evde sonucu bozdu.
+
 **Sıcak su ve ocak payı** sırayla şuradan bulunur:
 
-1. Haziran-Eylül aylarına (güney yarım kürede Aralık-Mart) en az %90 oranında denk gelen, en az 14 günlük dönemlerin günlük tüketim ortancası alınır. Dönemin en az %80’inde termostat kaydı olmalı ve kayıtlarda hiç ısı talebi görülmemelidir.
-2. En az 4 kayıtlı dönem varsa gaz ile soğuk arasındaki doğrunun, soğuk sıfırken gösterdiği değer.
+1. Haziran-Eylül aylarına (güney yarım kürede Aralık-Mart) en az %90 oranında denk gelen, en az 14 günlük dönemler alınır. En az gaz yakılan %40'ı tatil sayılıp çıkarılır, kalanların günlük tüketim ortalaması kullanılır. Hollanda İstatistik Kurumu da tatilin etkisini, en düşük iki ayı çıkararak giderir. Dönemin en az %80’inde termostat kaydı olmalı ve ısı talebi günde ortalama bir dakikayı geçmemelidir.
+2. En az 4 kayıtlı dönem varsa gaz ile soğuk arasındaki doğrunun, soğuk sıfırken gösterdiği değer. Doğru, gazdaki değişimin en az %65'ini açıklamalıdır (R² ≥ 0,65).
 3. İkisi de yoksa sıcak su payı bilinmez. Hava 1 °C soğuyunca ek gaz ve hava etkisi hesaplanmaz, yalnız toplam günlük tüketim farkı gösterilir.
 
-## Bu ay ve önceki 3 ay
+## Bu ayın gazı
 
-Bu karşılaştırma, seçili istatistik döneminden bağımsız olarak güncel takvim ayını ve önceki üç tamamlanmış takvim ayını esas alır. Günlük ortalamalar yalnız tamamen örtüşen kayıtlardan hesaplanır; ay sınırını aşan faturalar bölünmez. Bu ayın kaydı geriden geliyorsa son kayıtlı güne kadar olan bölüm karşılaştırılır ve kaç gün olduğu yazar. Ayın ilk 7 günü kaydedilmeden karşılaştırma yapılmaz; bir iki soğuk gün üç aylık ortalamanın yanında yanıltıcı olurdu. Uygun dönemler eksikse yalnız mevcut karşılaştırılabilir dönemler kullanılır ve kapsam belirtilir. Model için uygun olan eski ayların derece-saatleri ve gaz miktarları, takvim günlerinin sayısıyla ağırlıklandırılır. Bu ay ve karşılaştırmaya giren bütün geçmiş aylar için yeterli sıcaklık kaydı gerekirdi; eksik hava kaydı olan ayı sırf hesap yapabilmek için dışarıda bırakmayız. Dış hava farkı bir nedensellik veya tasarruf kanıtı değildir; yeterli hava/ısı talebi verisi ve geçerli sıcak su payı olmadan hava etkisine ayrı bir parasal değer verilmez. Isıtma süresi gaz değildir: petek suyu sıcaklığı değişirse aynı sürede farklı gaz yanabilir.
+Kart, seçili istatistik döneminden bağımsız olarak bu ayın günlük ortalama gazını **geçen yılın aynı ayıyla** karşılaştırır. Yanında iki dönemin maliyeti, gaz fiyatındaki değişim, dış sıcaklığı ve oda sıcaklığı yazar. Geçen yılın ayı bütün olarak alınır; ay sınırını aşan faturalar bölünmez. Bu ayın kaydı geriden geliyorsa son kayıtlı güne kadar olan bölüm kullanılır. Ayın ilk 7 günü kaydedilmeden karşılaştırma yapılmaz.
+
+Fark ikiye ayrılır:
+
+- **Havanın etkisi**, geçen yılın ısınma gazının iki ayın soğuğuna oranla ne kadar değişmesi gerektiğidir.
+- **Hava dışı fark**, geriye kalandır: oda sıcaklığı, yalıtım, kombi ayarı, sıcak su ve ölçüm hatası birlikte. Yanındaki tutar bu ayın kayıtlı günleri içindir ve bu ayın gaz fiyatıyla hesaplanır. %5'in altındaki fark tahminin hata payı içindedir; renksiz ve tutarsız yazılır.
+
+Bu ayrım şu koşulların hepsi varsa yapılır; yoksa yalnız gaz farkı yazar:
+
+1. İki ayın da en az %80'inde sıcaklık kaydı vardır ve sıcak su payı bilinir.
+2. Karşılaştırılan ayda gazın en az %60'ı ısınmaya gitmiştir.
+3. Aylardan birinin soğuğu diğerinin iki katını geçmez.
+
+**Önceki ay** yalnız bu koşullarda görünür. Bir aydan ötekine gazı en çok mevsim değiştirir; hava ayrılmadan bu fark ev hakkında bir şey söylemez. Yirmi yıllık benzetimde, evde hiçbir şey değişmediği hâlde ekim-nisan aylarında ham farkın %10'u aşma sıklığı önceki üç ayla %92, önceki ayla %80, geçen yılın aynı ayıyla %50'dir. Hava ayrılınca geçen yılla karşılaştırmada bu oran %4'e iner.
+
+Dış hava farkı bir nedensellik veya tasarruf kanıtı değildir. Isıtma süresi gaz değildir: petek suyu sıcaklığı değişirse aynı sürede farklı gaz yanabilir.
 
 ## Kaynaklar
 
 - Enerji Piyasası Düzenleme Kurulu, 4416 sayılı karar (23.05.2013). https://www.lexpera.com.tr/mevzuat/kurul-kararlari/enerji-piyasasi-duzenleme-kurulunun-23-5-2013-tarihli-ve-4416-sayili-karari-4416
+- Sıcak su payında tatil aylarının çıkarılması: Statistics Netherlands (CBS), *Updated method for disaggregating domestic natural gas consumption by end use using smart meter data*, 2025. https://www.cbs.nl/-/media/_pdf/2025/29/updated_method_for_disaggregating_domestic_natural_gas_consumption_by_end_use_using_smart_meter_data.pdf
+- Kalan günlerde olağan havanın esas alınması: [ha-gaszaehler](https://github.com/parei002/ha-gaszaehler). O proje geçmiş yılların aynı günlerine bakar. Yıllık eğri; İstanbul, Ankara, Erzurum, İzmir ve Amsterdam'ın yirmişer yıllık gerçek sıcaklıklarıyla karşılaştırıldı: geçmiş yıllar kadar iyi ve ilk yılda da çalışıyor.
+- Yakın günler için hava tahmini: [heating_analytics](https://github.com/thuemah/heating_analytics). Tahminlerin sapması: [Open-Meteo Previous Runs](https://open-meteo.com/en/docs/previous-runs-api).
 - Derece-gün ve enerji imzası yöntemi: [verim ve tasarruf tahmini](verim-ve-tasarruf.md#kaynaklar).
 
 ### Aynı gaz için iki ayrı kayıt
@@ -93,12 +113,12 @@ Cihaz sayfasında **Öğrenmeyi duraklat** anahtarını açın. Ek ısı kaynağ
 
 İstatistik → Bu ay gaz ve maliyet kartındaki hesap **güncel takvim ayını** kapsar, tarih filtresinden bağımsızdır; fatura kesim gününe ilişkin kesin fatura tahmini değildir. Yalnız mevcut Cosa saatlik kayıtları ve Home Assistant Enerji gaz/maliyet dönemleri okunur. Bugün ve ilerideki kayıtlar kullanılmaz, tamamlanmamış veya çakışan gaz dönemleri çift sayılmaz. Ayın en az 7 tam günü ve son 7 günün her biri için en az %80 sıcaklık kaydı gerekir; ayın tamamlanmış günlerinin de en az %80'i kayıtlı olmalıdır.
 
-- **Derece-saat modeli:** Son 400 gündeki en az 4 ayrı 14–45 günlük tamamlanmış gaz döneminden (en az 60 gün toplam) günlük tüketim ile kaydedilen ısı ihtiyacı arasında dönem uzunluğuyla ağırlıklandırılmış doğrusal ilişki kurulur. Her dönemde en az %80 gün yeterli kayıtlı olmalıdır. Isı ihtiyacı farkı en az 48 K·saat/gün ölçeğinde olmalı; R² en az 0,65, eğim pozitif ve sabit tüketim negatif olmamalıdır. Son haftanın ortanca ısı ihtiyacı kalibrasyon aralığından çok uzaksa model uygulanmaz.
-- **Ölçülmüş tüketim:** Takvim ayına bütünüyle giren tamamlanmış ve çakışmayan gaz dönemlerinin toplamı doğrudan kullanılır; ay sınırından geçen fatura oransal biçimde bölünmez. Yeterli mevcut ay gazı varsa modelin kalan tahmini mevcut tüketimle kalibre edilir; %50'den büyük uyumsuzlukta model gösterilmez. Kayıtlı kısım ile modellenen gün sayısı ayrıdır.
+- **Derece-saat modeli:** Son 400 gündeki en az 4 ayrı 14–45 günlük tamamlanmış gaz döneminden (en az 60 gün toplam) günlük tüketim ile kaydedilen ısı ihtiyacı arasında dönem uzunluğuyla ağırlıklandırılmış doğrusal ilişki kurulur. Her dönemde en az %80 gün yeterli kayıtlı olmalıdır. Isı ihtiyacı farkı en az 48 K·saat/gün ölçeğinde olmalı; R² en az 0,65, eğim pozitif olmalı, sabit tüketim negatif olmamalıdır. Isıtma gerekmeyen dönemlerin en az gaz yakılan %40'ı, geriye en az 4 dönem kalıyorsa, tatil sayılıp modele alınmaz. Son haftanın ortanca ısı ihtiyacı kalibrasyon aralığından çok uzaksa model uygulanmaz.
+- **Ölçülmüş tüketim:** Takvim ayına bütünüyle giren tamamlanmış ve çakışmayan gaz dönemlerinin toplamı doğrudan kullanılır; ay sınırından geçen fatura oransal biçimde bölünmez. Sayacın sıfır gösterdiği günler de ölçülmüş gündür. Yeterli mevcut ay gazı varsa modelin kalan tahmini mevcut tüketimle, ısınmanın gazdaki payı kadar kalibre edilir. Isıtma aylarında %50'den büyük uyumsuzlukta model gösterilmez. Yazın az tüketim evde kimsenin olmadığını gösterir; kalan günlerin de az olacağı anlamına gelmez. Kayıtlı kısım ile modellenen gün sayısı ayrıdır.
 - **Mevsimsel alternatif:** Model kalibre edilemezse önce önceki yılın aynı ayının, sonra önceki ayın eksiksiz takvim dönemine bakılır. Mevcut hava koşullarıyla ölçülmüş karşılaştırma (en az %80 kayıt, fark en fazla 24 K·saat/gün ya da büyük değerin %25'i) yapılır. Karşılaştırılabilir bir dönem bulunmazsa sayı verilmez.
-- **Tahmin aralığı:** Model hatası ve son 7 gün içindeki ısı ihtiyacı değişiminden oluşan senaryo aralığıdır; mevsimsel alternatifte modellenen kısım için ±%30 senaryo gösterilir. İstatistiksel güven aralığı değildir. Gelecekteki hava bilinmez, son haftanın gözlenmiş koşulları varsayılır; değişen hava, kullanım, kombi ayarı ve binanın durumu sonucu etkiler.
+- **Tahmin aralığı:** Model hatası ve son 7 gün içindeki ısı ihtiyacı değişiminden oluşan senaryo aralığıdır; mevsimsel alternatifte modellenen kısım için ±%30 senaryo gösterilir. İstatistiksel güven aralığı değildir. Hava tahmini de yanılabilir; İstanbul'da 2024-2026'da verilen tahminler ertesi gün için 0,5, yedinci gün için 1,6 °C saptı. Derece-saat modelinde önce Home Assistant'taki hava durumu kaynağının yarından başlayan en çok 7 günlük tahmini kullanılır. Günlük, günde iki kez ya da saatlik tahmin veren her hava durumu entegrasyonu olur (Met.no, Open-Meteo, AccuWeather, OpenWeatherMap gibi). Tek kaynak okunur: dış sıcaklık için seçtiğiniz hava durumu. Sıcaklık sensörü seçtiyseniz evdeki tek hava durumu kaynağına bakılır; birden çoksa tahmin kullanılmaz. Kaynak yoksa ya da yanıt vermezse hesap yalnız kayıtlarla yapılır. Tahminin yetmediği günler için mevsimin olağan sıcaklığı esas alınır. Bu, evin kendi kayıtlarındaki günlük dış sıcaklıklardan geçen yıllık bir eğridir. Hava tahmininin, yoksa son haftanın olağandan farkı eklenir ve her gün %10 azalır. Eğri için en az 90 kayıtlı gün gerekir; yetmiyorsa ya da kayıtlar mevsimin gidişini göstermiyorsa yalnız son hafta kullanılır. Mevsimsel alternatif son koşulların süreceğini varsayar; değişen hava, kullanım, kombi ayarı ve binanın durumu sonucu etkiler.
 - **Maliyet:** En son 90 gün içinde tamamlanmış fiyat kaydı olan geçmiş dönemin toplam maliyeti/kWh oranı kullanılır. Bu, gerçekleşmiş ortalama birim maliyettir, resmi güncel tarife değildir. Tarife, sabit bedeller, vergiler ve fatura kesim günü değişirse gerçek harcama farklılaşır. Günlük sayaçta maliyet kaydının dönemin bütün günlerini kapsaması gerekir; aynı ay içindeki eksik günlerin tutarı sonraki kayıtla gelir. Eksik tutarlar sıfır sayılmaz. Yakın dönem maliyet kaydı yoksa para tahmini yapılmaz.
 
-Tüm hesaplar yereldir; yeni dış servis, hava tahmini, kayıt dosyası, sensör veya termostat komutu oluşturulmaz. Gaz tahmininin ısıtma ve sıcak su/ocak payları ayrı model tahminleridir, sayaç ölçümü değildir.
+Tüm hesaplar yereldir; yeni bir dış servise bağlanılmaz; kayıt dosyası, sensör veya termostat komutu oluşturulmaz. Hava tahmini, Home Assistant'ta zaten kurulu olan kaynaktan okunur. Gaz tahmininin ısıtma ve sıcak su/ocak payları ayrı model tahminleridir, sayaç ölçümü değildir.
 
 Yeterli sıcaklık kaydı olmadığında, önceki yılın aynı takvim ayı eksiksiz gaz kayıtlarıyla tamamen örtüşüyorsa o ayın gerçek kayıtlı gazı ayrı bir tarihsel kıyas olarak gösterilir. Hava düzeltmesi, güncel ay tüketimi veya tahmin değildir; kısmi veya takvim ayı sınırlarını aşan faturalar bölünmez.
