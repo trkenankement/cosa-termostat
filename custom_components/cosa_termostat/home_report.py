@@ -5,13 +5,13 @@ Pure arithmetic on ``LocalStatistics`` and the gas periods. Formulas and limits:
 
 from __future__ import annotations
 
-from datetime import date, datetime, time, timedelta, timezone, tzinfo
+from datetime import date, datetime, timedelta, timezone, tzinfo
 from math import isfinite
 from zoneinfo import ZoneInfo
 
 from .efficiency import ASSUMED_GAINS, heated_days
 from .gas import Period
-from .gas_forecast import COLD_DAY, MIN_R2, NEAR, at_home, forecast as gas_forecast, valid_periods, years_before
+from .gas_forecast import COLD_DAY, MIN_R2, at_home, forecast as gas_forecast, valid_periods
 from .statistics import OUTDOOR, LocalStatistics, WARM_AT, numeric
 from .warm_up import RECENT, WARMUPS_NEEDED, pace_of, warm_up_seconds
 
@@ -150,7 +150,7 @@ def forecast(stats: LocalStatistics, program, profiles, room, outdoor, now: date
 
 
 def _daily(
-    stats: LocalStatistics, zone, gains: float, now: float, *, since=None, hours=None
+    stats: LocalStatistics, zone, gains: float, now: float, *, since=None
 ) -> tuple[dict[date, list[float]], float]:
     """Per local day: recorded s, heating s, outdoor C s, its s, K h of this home, K h at one fixed room
     temperature, C s of the room. The fixed one tells the weather apart from what the owner changed: the mean of the days with
@@ -160,7 +160,7 @@ def _daily(
     latest = int(now // 3600) * 3600 if stats.through is not None and stats.through > now else now
     known = [
         (datetime.fromtimestamp(hour, zone).date(), row[0], row[1], row[4], row[OUTDOOR], row[OUTDOOR + 1])
-        for hour, row in sorted((stats.hours if hours is None else hours).items())
+        for hour, row in sorted(stats.hours.items())
         if row[0] > 0
         and (now - COMPARED <= hour < latest if since is None else since <= hour and hour + 3600 <= latest)
     ]
@@ -181,20 +181,6 @@ def _daily(
                 day[4] += max(0.0, warmth / valid - gains - out) * covered / 3600
             day[5] += max(0.0, room - gains - out) * covered / 3600
     return days, room
-
-
-def _same_days(stats: LocalStatistics, zone, now: float, today: date) -> dict[date, list[float]]:
-    """The rest of this month in the years before the last one, for the month-end estimate."""
-    if not stats.hours:
-        return {}
-    length = (today.replace(day=1) + timedelta(days=32)).replace(day=1) - today + timedelta(days=2 * NEAR + 1)
-    hours = {}
-    for years in range(2, today.year - datetime.fromtimestamp(min(stats.hours), zone).year + 1):
-        first = datetime.combine(years_before(today, years) - timedelta(days=NEAR), time(), zone).timestamp()
-        for hour in range(int(first), int(first + length.total_seconds()), 3600):
-            if hour in stats.hours:
-                hours[hour] = stats.hours[hour]
-    return _daily(stats, zone, ASSUMED_GAINS, now, since=0, hours=hours)[0]
 
 
 def _measured(daily, first: date, end: date) -> dict:
@@ -445,7 +431,7 @@ def report(
         'loss': loss,
         'hot_water': {'kwh_per_day': base, 'source': source},
         'periods': rows,
-        'gas_forecast': gas_forecast({**_same_days(stats, zone, now, today), **daily}, readings, today),
+        'gas_forecast': gas_forecast(daily, readings, today),
         'month_comparison': month_comparison(gas, daily, today, base),
     }
     if start is not None or end is not None:

@@ -1,9 +1,10 @@
 """Monthly local gas forecast: calibration, data coverage, costs and calendar bounds."""
 
 from datetime import date, timedelta
+from math import cos, pi
 
 from custom_components.cosa_termostat.gas import Period, periods as gas_periods
-from custom_components.cosa_termostat.gas_forecast import forecast, valid_periods
+from custom_components.cosa_termostat.gas_forecast import _usual_need, forecast, valid_periods
 
 START = date(2026, 12, 1)
 TODAY = date(2026, 12, 15)
@@ -67,34 +68,67 @@ def test_a_month_on_holiday_does_not_refuse_the_model():
     assert abs(found['kwh'] - 31 * 27) < 10
 
 
-def test_the_last_days_fade_into_the_same_days_of_earlier_years():
-    daily, periods = calibrated()
-    before = forecast(daily, periods, TODAY)
-    span(daily, date(2025, 12, 12), date(2025, 12, 25), 320)
-    assert forecast(daily, periods, TODAY) == before  # 13 of 17 days are too few
-    span(daily, date(2025, 12, 12), date(2026, 1, 4), 320)
-    found = forecast(daily, periods, TODAY)
-    # 220 now against 320 then: the difference shrinks by a tenth a day.
-    need = sum(320 - 100 * 0.9 ** (3 + i) for i in range(17))
-    assert abs(found['kwh'] - (14 * 27 + 17 * 5 + 0.1 * need)) < 0.01
-    assert found['measured_kwh'] == before['measured_kwh']
-    span(daily, date(2024, 12, 12), date(2025, 1, 4), 120)  # all the years before count alike
-    need = sum(220 for _ in range(17))
-    assert abs(forecast(daily, periods, TODAY)['kwh'] - (14 * 27 + 17 * 5 + 0.1 * need)) < 0.01
+def seasons(first, today, coldest=25, unusual=0.0, swing=-9.0):
+    """(weather, gas periods) of a home at 20 C; ``unusual``: K warmer than the season in the last ten days."""
+    daily, need = {}, {}
+    for n in range((today - first).days + 31):
+        day = first + timedelta(days=n)
+        usual = 14 + swing * cos((day.timetuple().tm_yday - coldest) / 365.25 * 2 * pi)
+        out = usual + (unusual if 0 < (today - day).days <= 10 else 0)
+        need[day] = max(0.0, 17.2 - out) * 24
+        if day < today:
+            daily[day] = [86400, 40000, out * 86400, 86400, need[day], need[day], 20 * 86400]
+    periods, start = [], first
+    while start < today:
+        end = min(today, (start + timedelta(days=32)).replace(day=1))
+        heat = sum(need[start + timedelta(days=n)] for n in range((end - start).days))
+        periods.append(gas(start, end, 5 + 0.1 * heat / (end - start).days))
+        start = end
+    return daily, periods, need
 
 
-def test_the_year_before_a_leap_day():
-    daily, periods = {}, []
-    for month, degree in ((8, 20), (9, 100), (10, 220), (11, 340), (12, 300)):
-        first = date(2027, month, 1)
-        end = (first + timedelta(days=32)).replace(day=1)
-        span(daily, first, end, degree)
-        periods.append(gas(first, end, 5 + degree * 0.1))
-    today = date(2028, 2, 29)
-    span(daily, date(2028, 1, 1), today, 220)
-    span(daily, date(2027, 2, 25), date(2027, 3, 4), 320)
-    periods += [gas(date(2028, 1, 1), date(2028, 2, 1), 27), gas(date(2028, 2, 1), today, 27)]
-    assert abs(forecast(daily, periods, today)['kwh'] - (28 * 27 + 5 + 0.1 * (320 - 100 * 0.9**3))) < 0.01
+def still_to_come(found):
+    return found['kwh'] - found['measured_kwh']
+
+
+def test_the_last_days_fade_into_the_season():
+    # Spring gets warmer and autumn colder, also in the first year and south of the equator (warm in January).
+    for first, today, swing in (
+        (date(2026, 11, 1), date(2027, 4, 10), -9.0),
+        (date(2027, 2, 1), date(2027, 10, 10), -9.0),
+        (date(2027, 5, 1), date(2027, 10, 10), 9.0),
+        (date(2027, 9, 1), date(2028, 2, 20), -9.0),  # a leap year
+    ):
+        daily, periods, need = seasons(first, today, swing=swing)
+        found = forecast(daily, periods, today)
+        days = found['modeled_days']
+        right = sum(5 + 0.1 * need[today + timedelta(days=i)] for i in range(days))
+        assert found['method'] == 'degree_hours' and abs(still_to_come(found) / right - 1) < 0.04, today
+        as_lately = days * (5 + 0.1 * found['recent_need'])
+        assert abs(as_lately / right - 1) > 0.05 or today.month == 2, today
+
+
+def test_a_warm_week_does_not_last_the_whole_month():
+    today = date(2027, 1, 10)
+    usual = forecast(*seasons(date(2026, 1, 1), today)[:2], today)
+    warm = forecast(*seasons(date(2026, 1, 1), today, unusual=5)[:2], today)
+    assert 118 < usual['recent_need'] - warm['recent_need'] < 122
+    # 5 K at first, a tenth less every day: over 22 days about a third of it.
+    less = (still_to_come(usual) - still_to_come(warm)) / (22 * 0.1 * 120)
+    assert 0.25 < less < 0.4
+
+
+def test_without_the_course_of_the_year_the_weather_stays_as_it_is():
+    today = date(2027, 4, 10)
+    daily, periods, _need = seasons(date(2026, 11, 1), today)
+    short = {day: row for day, row in daily.items() if (today - day).days < 89}
+    assert _usual_need(daily, today, 20) and not _usual_need(short, today, 20)
+    never_heated = {day: [*row[:4], 0, *row[5:]] for day, row in daily.items()}
+    assert not _usual_need(never_heated, today, 20)
+    no_seasons, _periods, _need = seasons(date(2026, 11, 1), today, swing=0.5)
+    assert not _usual_need(no_seasons, today, 20)
+    later = {**daily, today + timedelta(days=1): [86400, 0, 50 * 86400, 86400, 0, 0, 20 * 86400]}
+    assert _usual_need(later, today, 20) == _usual_need(daily, today, 20)
 
 
 def summer(used):

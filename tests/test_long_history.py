@@ -118,7 +118,7 @@ def test_the_month_end_estimate_is_there_every_year_and_near():
             holiday.append(errors[-1])
         inside += found['low_kwh'] <= real <= found['high_kwh']
     assert len(errors) > 200
-    assert mean(errors) < 0.12 and inside / len(errors) > 0.82
+    assert mean(errors) < 0.115 and inside / len(errors) > 0.82
     assert len(holiday) == t.YEARS - 1 and mean(holiday) < 0.3
 
 

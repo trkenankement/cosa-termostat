@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, timedelta
-from math import isfinite, sqrt
+from math import cos, isfinite, pi, sqrt
 from statistics import median
+
+from .efficiency import ASSUMED_GAINS
 
 MIN_COVERAGE = 0.8
 MIN_DAYS = 7
@@ -13,13 +15,16 @@ MIN_PERIODS = 4
 MIN_SPREAD = 48.0  # degree-hours/day, 2 K difference
 MIN_R2 = 0.65
 COLD_DAY = 24.0  # K h a day: with less the home hardly needs heating
-AWAY = (
-    0.4  # of the unheated periods, those with the least gas: holidays (Statistics Netherlands leaves out 2 of 5 months)
-)
+# Of the unheated periods, those with the least gas: holidays (Statistics Netherlands leaves out 2 of 5 months).
+AWAY = 0.4
 RATE_MAX_AGE = 90
 CALIBRATION_MAX_AGE = 400
-NEAR = 3  # days before and after: one day of one year is chance
-FADES = 0.9  # a day: how much of the last days' weather is left; checked with 20 years of Istanbul's temperatures
+FADES = 0.9  # a day: how much of the last days' weather is left; checked with 20 years in five climates
+SEASON_DAYS = 90  # recorded days that show the course of the year
+SEASON_SPREAD = 0.05  # and how far apart in it they must be (variance of the cosine)
+SEASON_SWING = 1.0  # K; with less there are no seasons
+COLDEST = 25  # day of the year; in the south the warmest one
+HEATED_DAYS = 30  # the last ones tell the room temperature
 
 
 def _month_after(month):
@@ -132,36 +137,47 @@ class _Month:
         return self.remaining + len(self.unobserved)
 
 
-def years_before(day: date, years: int) -> date:
-    return day.replace(year=day.year - years, day=28 if (day.month, day.day) == (2, 29) else day.day)
+def _season(day: date) -> float:
+    return cos((day.timetuple().tm_yday - COLDEST) / 365.25 * 2 * pi)
 
 
 def _usual_need(daily, today: date, days: int) -> list[float]:
-    """Heat need of each of the next days in the years before. Empty: too few of them are recorded."""
-    usual, oldest = [], min(daily).year
-    for ahead in range(days):
-        found = []
-        for years in range(1, today.year - oldest + 1):
-            day = years_before(today, years) + timedelta(days=ahead)
-            near = _values(daily, day - timedelta(days=NEAR), day + timedelta(days=NEAR + 1), 4)
-            if len(near) > NEAR:
-                found.append(sum(near.values()) / len(near))
-        if found:
-            usual.append(sum(found) / len(found))
-    return usual if len(usual) >= MIN_COVERAGE * days else []
+    """Heat need of each of the next days in usual weather. Empty: the records do not show the seasons yet.
+
+    A cosine through the recorded outdoor temperatures. Five months of them already show where the year is
+    heading, and it does as well as the same days of many earlier years.
+    """
+    known = [
+        (_season(day), row[2] / row[3]) for day in daily if day < today and (row := _covered(daily, day)) is not None
+    ]
+    heated = [row for day, row in sorted(daily.items()) if day < today and row[4] > 0][-HEATED_DAYS:]
+    if len(known) < SEASON_DAYS or not heated:
+        return []
+    mean_x, mean_y = (sum(point[i] for point in known) / len(known) for i in (0, 1))
+    spread = sum((x - mean_x) ** 2 for x, _y in known)
+    if spread < SEASON_SPREAD * len(known):
+        return []
+    swing = sum((x - mean_x) * (y - mean_y) for x, y in known) / spread
+    if abs(swing) < SEASON_SWING:
+        return []
+    # Above this outdoor temperature the home needs no heat.
+    enough = sum(row[6] for row in heated) / sum(row[0] for row in heated) - ASSUMED_GAINS
+    coming = (today + timedelta(days=ahead) for ahead in range(days))
+    return [max(0.0, enough - mean_y - swing * (_season(day) - mean_x)) * 24 for day in coming]
 
 
 def _need_to_come(daily, month: _Month, recent: float) -> float:
     """Heat need of a day of the rest of the month.
 
-    The weather of the last days fades into what the same days of earlier years needed: spring gets
-    warmer and autumn colder. Without earlier years it stays as it is.
+    The weather of the last days fades into what is usual for the season: spring gets warmer and
+    autumn colder. Without enough records it stays as it is.
     """
     usual = _usual_need(daily, month.today, month.remaining)
     if not usual:
         return recent
-    unusual = recent - usual[0]  # in the middle of the last days, NEAR days ago
-    return sum(max(0.0, need + unusual * FADES ** (NEAR + i)) for i, need in enumerate(usual)) / len(usual)
+    unusual = recent - usual[0]
+    middle = MIN_DAYS // 2  # of the last days, so many days ago
+    return sum(max(0.0, need + unusual * FADES ** (middle + i)) for i, need in enumerate(usual)) / len(usual)
 
 
 def _by_weather(daily, month: _Month) -> dict | None:
@@ -277,8 +293,8 @@ def forecast(daily, periods, today):
     """Current calendar month, as of the last completed local day.
 
     Historical completed periods calibrate the gas model. No future weather
-    is known: the recent recorded weather/heat behavior fades into that of the
-    same days in earlier years. ``daily`` may hold any number of those.
+    is known: the recent recorded weather/heat behavior fades into what the
+    records show to be usual for the season.
     The range is an explicit scenario envelope, not a probability interval.
     """
     start = today.replace(day=1)
