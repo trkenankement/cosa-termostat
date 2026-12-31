@@ -92,6 +92,98 @@ class FlowAdvisorTests(unittest.TestCase):
     def tick(self, adv, now):
         asyncio.run(adv.tick(now))
 
+    def counted(self, adv, minutes, start=1000.0):
+        """Minutes in which the advice was worked out again."""
+        with mock.patch.object(flow_ha.flow, 'calculate', wraps=flow_ha.flow.calculate) as calculate:
+            out = []
+            for minute in range(minutes):
+                before = calculate.call_count
+                self.tick(adv, start + 60 * minute)
+                if calculate.call_count > before:
+                    out.append(minute)
+        return out
+
+    def forecast(self, adv, *told):
+        """The coldest night the forecast tells, one value for each time it is asked; then the last one."""
+        told = list(told)
+
+        async def coldest():
+            return told.pop(0) if len(told) > 1 else told[0]
+
+        adv.coldest_ahead = coldest
+
+    def test_hand_value_is_worked_out_once_a_day(self):
+        adv, _, runtime = advisor({'flow_learn': False})
+        runtime.boiler_set = 50
+        self.forecast(adv, -2.0)
+        self.assertEqual(self.counted(adv, 3 * 24 * 60, 0.0), [0, 1440, 2880])
+        self.assertGreater(len(adv.evidence), 170)  # the room and the heat demand are still noted every minute
+
+    def test_the_value_stays_while_the_forecast_is_asked_for(self):
+        adv, _, runtime = advisor({})
+        seen = []
+
+        async def coldest():
+            seen.append(runtime.flow_report and runtime.flow_report['manual'])
+            return -2.0
+
+        adv.coldest_ahead = coldest
+        self.tick(adv, 0.0)
+        self.tick(adv, 86400.0)
+        self.assertEqual(seen, [None, runtime.flow_report['manual']])
+
+    def test_forecast_is_asked_for_again_when_it_was_missing(self):
+        adv, _, runtime = advisor({})
+        self.forecast(adv, None, -2.0)
+        self.assertEqual(self.counted(adv, 60, 0.0), [0])
+        self.assertEqual((runtime.flow_report['cold_outdoor'], runtime.flow_report['cold_from']), (5.0, 'records'))
+        self.assertEqual(self.counted(adv, 20 * 60, 3600.0), [0])
+        self.assertEqual((runtime.flow_report['cold_outdoor'], runtime.flow_report['cold_from']), (-2.0, 'forecast'))
+
+    def test_hand_value_covers_the_coming_week(self):
+        adv, _, runtime = advisor({}, trim=0.0)
+        runtime.boiler_set = 45
+        self.forecast(adv, 8.0, -3.0, 12.0)
+        self.tick(adv, 0.0)
+        self.assertEqual((runtime.flow_report['manual'], runtime.flow_report['advice']), (45, None))
+        for minute in range(1, 1441):
+            self.tick(adv, 60.0 * minute)
+        self.assertEqual(runtime.flow_report['advice'], 'raise')  # before the cold night, not after it
+        raised = runtime.flow_report['manual']
+        self.assertGreater(raised, 55)
+        runtime.boiler_set = raised  # the warm week that follows
+        for minute in range(1441, 1441 + 1430):
+            self.tick(adv, 60.0 * minute)
+        self.assertLess(runtime.flow_report['manual'], raised)
+        self.assertIsNone(runtime.flow_report['advice'])  # lower only after a day
+        for minute in range(2871, 2900):
+            self.tick(adv, 60.0 * minute)
+        self.assertEqual(runtime.flow_report['advice'], 'lower')
+
+    def test_boiler_entity_follows_every_ten_minutes(self):
+        adv, _, _ = advisor({'flow_output_entity': 'number.boiler'}, boiler=(40, 30, 80))
+        self.assertEqual(self.counted(adv, 31), [0, 10, 20, 30])
+
+    def test_program_does_not_move_the_hand_value_but_the_owner_does(self):
+        adv, _, runtime = advisor({})
+        self.forecast(adv, -2.0)
+        self.counted(adv, 25 * 60, 0.0)
+        now = 25 * 3600.0
+        night = FakeSnapshot(target=18.0)
+        runtime.snapshot = lambda: night
+        self.assertEqual(self.counted(adv, 60, now), [])
+        self.assertEqual(
+            adv.latest()['flow'], flow_ha.flow.calculate(flow_ha.flow.settings({}), 18.0, 5.0, 20.0)['flow']
+        )
+        runtime.boiler_set = 60  # set in the panel
+        self.assertEqual(self.counted(adv, 3, now + 3600), [0])
+        self.assertEqual(runtime.flow_report['boiler_set'], 60)
+        warmer = FakeSnapshot(target=23.0)
+        runtime.snapshot = lambda: warmer
+        self.assertEqual(self.counted(adv, 40, now + 3780), [30])  # kept half an hour: the new comfort target
+        adv.entry.options['flow_max_flow'] = 50
+        self.assertEqual(self.counted(adv, 3, now + 6180), [0])
+
     def test_stored_trim_unused_without_output_entity(self):
         adv, _, runtime = advisor({})
         self.tick(adv, 1000.0)

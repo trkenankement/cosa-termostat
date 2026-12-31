@@ -77,7 +77,7 @@ async def test_lost_radio_link_stays_visible(hass, simulation):  # noqa: F811
     runtime = simulation.runtime_data
     ids = {'endpoint': runtime.backend.identity.endpoint, 'device': runtime.backend.identity.receiver}
     assert shown(hass, simulation, 'binary_sensor', 'thermostat_link').state == 'on'
-    for reported, link in (('connectionLost', 'off'), ('unpaired', 'off'), ('pairing', 'unavailable')):
+    for reported, link in (('connectionLost', 'off'), ('unpaired', 'off'), ('pairing', 'unknown')):
         runtime.backend._emit({**ids, 'pairState': reported})
         runtime.refresh()
         assert shown(hass, simulation, 'binary_sensor', 'thermostat_link').state == link
@@ -92,11 +92,23 @@ async def test_what_comes_next_is_a_point_in_time(hass, simulation):  # noqa: F8
     change = dt_util.parse_datetime(shown(hass, simulation, 'sensor', 'next_program_change').state)
     assert now < change <= now + timedelta(days=7)
     assert change.minute % 15 == 0 and change.second == 0
-    assert shown(hass, simulation, 'sensor', 'ventilation_end').state == 'unavailable'
+    assert shown(hass, simulation, 'sensor', 'ventilation_end').state == 'unknown'
     start = entity_id(hass, 'button', simulation, 'ventilation_start')
     await hass.services.async_call('button', 'press', {'entity_id': start}, blocking=True)
     end = dt_util.parse_datetime(shown(hass, simulation, 'sensor', 'ventilation_end').state)
     assert timedelta(minutes=13) < end - dt_util.utcnow() <= timedelta(minutes=15)
+
+
+async def test_a_missing_value_is_unknown_not_unavailable(hass, simulation, state, monkeypatch):  # noqa: F811
+    """Unavailable made a working thermostat look broken."""
+    runtime = simulation.runtime_data
+    empty = (('binary_sensor', 'child_lock'), ('sensor', 'next_program_change'), ('sensor', 'ventilation_end'))
+    state(mode='manual', option='home', target=22.0, child_lock=None)
+    assert [shown(hass, simulation, *name).state for name in empty] == ['unknown'] * 3
+    monkeypatch.setattr(runtime, 'snapshot', lambda: None)
+    runtime.refresh()
+    await hass.async_block_till_done()
+    assert [shown(hass, simulation, *name).state for name in empty] == ['unavailable'] * 3
 
 
 async def test_device_page_names_the_firmware_of_the_thermostat(hass, simulation, monkeypatch):  # noqa: F811

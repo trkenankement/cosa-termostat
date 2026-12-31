@@ -86,6 +86,10 @@ def expected(value, days=5):
     return {day(i).date(): pytest.approx(value, abs=0.06) for i in range(1, days + 1)}
 
 
+async def means(hass, wanted):
+    return {day: told.mean for day, told in (await weather_ahead._read(hass, wanted)).items()}
+
+
 async def test_every_kind_of_forecast_gives_the_mean_of_the_days(hass, add):
     twice = [
         {'datetime': day(i, hour).isoformat(), 'native_temperature': value, 'is_daytime': hour == 6}
@@ -109,7 +113,7 @@ async def test_every_kind_of_forecast_gives_the_mean_of_the_days(hass, add):
         ('hourly', expected(4.5, 1)),
         ('highs', {}),
     ):
-        assert await weather_ahead._read(hass, f'weather.{name}') == found, name
+        assert await means(hass, f'weather.{name}') == found, name
 
 
 async def test_a_date_stays_the_same_date_west_of_greenwich(hass):
@@ -121,13 +125,13 @@ async def test_a_date_stays_the_same_date_west_of_greenwich(hass):
         '2027-01-12T05:00:00Z',
         '2027-01-12T00:00:00',
     ):
-        found = weather_ahead.daily_means([{'datetime': text, **temperatures}], 'daily', '°C', '°C')
+        found = weather_ahead.daily_values([{'datetime': text, **temperatures}], 'daily', '°C', '°C')
         assert list(found) == [datetime(2027, 1, 12).date()], text
     broken = [
         {'datetime': None, **temperatures},
         {'datetime': '2027-01-12T12:00:00Z', 'temperature': 'x', 'templow': 999},
     ]
-    assert weather_ahead.daily_means(broken, 'daily', '°C', '°C') == {}
+    assert weather_ahead.daily_values(broken, 'daily', '°C', '°C') == {}
 
 
 async def test_one_source_is_asked(hass, add):
@@ -135,13 +139,13 @@ async def test_one_source_is_asked(hass, add):
     home = Weather('home', daily=highs(), hourly=[])
     await add(home)
     for wanted in (None, 'weather.home', 'sensor.balcony'):
-        assert await weather_ahead._read(hass, wanted) == expected(6), wanted
+        assert await means(hass, wanted) == expected(6), wanted
     assert home.asked == ['daily'] * 3
     # With another one only a chosen weather entity is read, also when it knows no future.
     await add(Weather('station'))
-    assert await weather_ahead._read(hass, 'weather.home') == expected(6)
+    assert await means(hass, 'weather.home') == expected(6)
     for wanted in (None, 'sensor.balcony', 'weather.station', 'weather.gone'):
-        assert await weather_ahead._read(hass, wanted) == {}, wanted
+        assert await means(hass, wanted) == {}, wanted
 
 
 async def test_the_report_gets_the_forecast_and_does_not_need_it(hass, add, monkeypatch, caplog):
@@ -157,6 +161,26 @@ async def test_the_report_gets_the_forecast_and_does_not_need_it(hass, add, monk
         source.forecasts['daily'] = broken
         assert await weather_ahead.coming_days(hass, runtime) == {}, broken
     assert 'no connection' not in caplog.text
+
+
+async def test_the_coldest_night_of_the_week(hass, add, monkeypatch):
+    runtime = SimpleNamespace(simulation=False, weather_ahead=None, week_ahead=None)
+    monkeypatch.setattr(weather_ahead, 'KEPT', -1)
+    days = highs(days=9)
+    days[2]['native_templow'], days[8]['native_templow'] = -4.0, -20.0  # the last one is beyond the week
+    source = Weather('home', daily=days)
+    await add(source)
+    assert await weather_ahead.coldest_ahead(hass, runtime, None) == -4.0
+    source.forecasts['daily'] = HomeAssistantError('no connection')
+    assert await weather_ahead.coldest_ahead(hass, runtime, None) == -4.0  # told yesterday
+    now = dt_util.now()
+    monkeypatch.setattr(weather_ahead.dt_util, 'now', lambda: now + timedelta(days=20))
+    assert await weather_ahead.coldest_ahead(hass, runtime, None) is None  # too old
+    monkeypatch.setattr(weather_ahead.dt_util, 'now', lambda: now)
+    assert await weather_ahead.coldest_ahead(hass, runtime, 'weather.gone') is None  # another source
+    runtime.week_ahead = None
+    source.forecasts['daily'] = highs(days=3)
+    assert await weather_ahead.coldest_ahead(hass, runtime, None) is None  # says too little about a week
 
 
 async def test_the_panel_hands_the_forecast_to_the_estimate(hass, add, simulation, hass_ws_client, monkeypatch):

@@ -151,6 +151,8 @@ def _start_timers(hass, runtime, control, clock_tick):
         statistics_ha.tick(runtime)
         statistics_ha.refresh_summary(runtime)
         clock_tick()
+        if advisor is not None and advisor.is_waiting():
+            hass.async_create_task(advisor.tick(write=False), 'cosa_termostat first flow advice')
 
     async def control_tick(_now):
         await control.tick(dt_util.now())

@@ -106,7 +106,8 @@ async def test_whole_panel_can_be_tried_without_a_device(hass, hass_ws_client, s
     assert view['flow']['manual'] and view['boiler_entity'] and view['mode_entity']
     advice = hass.states.get(entity_id(hass, 'sensor', simulation, 'flow_temperature'))
     assert float(advice.state) == view['flow']['recommended']
-    assert advice.attributes['calculated'] == view['flow']['flow']
+    assert advice.attributes['manual'] == view['flow']['manual'] and 'curve' not in advice.attributes
+    assert view['flow']['curve'] and view['flow']['outdoor']  # the panel gets the figures of now
     assert (view['flow']['boiler_now'], view['flow']['next_write_at']) == (None, None)
     month = await ask(2, 'statistics', days=30, tolerance=0.5)
     assert month['simulation'] and month['heat'] > 0
@@ -211,7 +212,7 @@ async def test_sensor_rejects_values_outside_its_options(hass, simulation):
     runtime.controller.live.sensors['powerSource'] = 'synthetic-unknown'
     runtime.refresh()
     await hass.async_block_till_done()
-    assert hass.states.get(power).state == 'unavailable'
+    assert hass.states.get(power).state == 'unknown'
 
 
 async def test_battery_stays_known_until_the_next_report(hass, simulation):
@@ -228,7 +229,7 @@ async def test_battery_stays_known_until_the_next_report(hass, simulation):
         del sensors[key]  # a new connection starts without them
     assert await states() == ('58.0', '3.9')
     sensors['powerSource'] = 'usb'
-    assert await states() == ('unavailable', 'unavailable')
+    assert await states() == ('unknown', 'unknown')
     sensors.update(powerSource='battery', batteryChargeRatio=100.0, batteryVoltage=4.1)
     assert await states() == ('100.0', '4.1')
 
@@ -688,7 +689,7 @@ async def test_summary_entities_are_opt_in_and_do_not_create_long_term_statistic
         state = hass.states.get(entity_id(hass, 'sensor', simulation, key))
         assert state is not None
         native = SummarySensor(simulation, key).native_value
-        assert (state.state == 'unavailable') == (native is None)
+        assert (state.state == 'unknown') == (native is None)
         assert 'state_class' not in state.attributes
 
 
