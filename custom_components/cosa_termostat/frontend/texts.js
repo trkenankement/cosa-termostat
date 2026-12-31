@@ -1081,13 +1081,19 @@ const TABLE = {
     decrease: ['Kombi değerini azalt', 'Decrease boiler value'],
     increase: ['Kombi değerini artır', 'Increase boiler value'],
     fixedValue: ['Sabit değer', 'Fixed value'],
-    adequacy: ['Son 3 saatte bu değer', 'Last 3 h this value was'],
-    adequate: {
-      short: ['Yetmiyor', 'Not enough'],
-      ok: ['Yetiyor', 'Enough'],
-      ample: ['Bol geliyor', 'More than enough'],
-      unknown: ['Henüz veri yok (3 saat gerekir)', 'Not enough data yet (needs 3 h)'],
+    warms: ['Bu değer evi ısıtıyor mu?', 'Does this value warm the home?'],
+    warmed: {
+      yes: ['Evet', 'Yes'],
+      partly: ['Her zaman değil', 'Not always'],
+      no: ['Hayır', 'No'],
+      short: ['Şu anda yetmiyor', 'Not right now'],
+      unknown: ['Henüz bilinmiyor', 'Not known yet'],
     },
+    warmedNote: [
+      (runs, reached) => `Son 7 günde bu değerle ${runs} ısıtma oldu, ${reached} kez hedefe ulaşıldı.`,
+      (runs, reached) => `${runs} heating runs with this value in the last 7 days, the target was reached ${reached} times.`,
+    ],
+    warmedNone: ['Son 7 günde bu değerle tamamlanan ısıtma yok.', 'No completed heating with this value in the last 7 days.'],
     askValue: [
       'Kombinizde ayarlı kalorifer suyu sıcaklığını girin: + ya da − ile kombide gördüğünüz değere gelin. Yeterli olup olmadığı ondan sonra gösterilir.',
       'Enter the heating water temperature that is set on your boiler: use + or − to reach the value shown there. Only then can the panel tell whether it is enough.',

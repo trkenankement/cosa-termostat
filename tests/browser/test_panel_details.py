@@ -326,6 +326,24 @@ def test_a36_unknown_boiler_value_is_asked_first(page):
     expect(card).to_contain_text('yetmiyor')
 
 
+@pytest.mark.parametrize(
+    'heated, adequacy, answer, note',
+    [
+        ({'reached': 4, 'missed': 0}, None, 'Evet', '4 ısıtma oldu, 4 kez'),
+        ({'reached': 3, 'missed': 1}, 'ok', 'Her zaman değil', '4 ısıtma oldu, 3 kez'),
+        ({'reached': 0, 'missed': 2}, None, 'Hayır', '2 ısıtma oldu, 0 kez'),
+        ({'reached': 4, 'missed': 0}, 'short', 'Şu anda yetmiyor', '4 ısıtma oldu'),
+        ({'reached': 0, 'missed': 0}, None, 'Henüz bilinmiyor', 'tamamlanan ısıtma yok'),
+        (None, None, 'Henüz bilinmiyor', 'tamamlanan ısıtma yok'),
+    ],
+)
+def test_a36_whether_the_set_value_warms_the_home(page, heated, adequacy, answer, note):
+    with_flow(page, heated=heated, adequacy=adequacy)
+    line = page.locator('.flowAdvice .deviceRow', has_text='Bu değer evi ısıtıyor mu?')
+    expect(line.locator('.deviceValue')).to_have_text(answer)
+    expect(line).to_contain_text(note)
+
+
 def test_a36_the_first_press_starts_at_the_recommended_value(page):
     with_flow(page, boiler_set=None)
     page.locator('#boiler-dec').click()

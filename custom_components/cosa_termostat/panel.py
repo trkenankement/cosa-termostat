@@ -176,7 +176,7 @@ def ws_program(hass, connection, msg):
     view['flow_status'] = _flow_status(hass, runtime)
     if runtime.flow_report is not None:
         advisor = runtime.flow_advisor
-        view['flow'] = {**runtime.flow_report, **advisor.latest(), **advisor.boiler_plan()}
+        view['flow'] = {**runtime.flow_report, **advisor.latest(), **advisor.heated(time()), **advisor.boiler_plan()}
         registry = er.async_get(hass)
 
         def enabled(domain, key):
