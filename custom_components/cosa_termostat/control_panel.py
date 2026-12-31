@@ -68,6 +68,7 @@ def panel_view(runtime):
             sensors[key] = None
     if sensors['powerSource'] not in p.POWER_SOURCES:
         sensors['powerSource'] = None
+    sensors['battery'] = runtime.battery('batteryChargeRatio')
     view['pid'] = _pid_window(runtime)
     view['control'] = {
         **sensors,

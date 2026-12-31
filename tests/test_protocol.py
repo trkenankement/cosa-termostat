@@ -340,6 +340,18 @@ class TestProtocol(unittest.TestCase):
     def test_usb_power_is_not_a_battery_percentage(self):
         self.assertEqual(p.sensor_projection(ID, ev(receiver(powerSource='usb'))), {'powerSource': 'usb'})
 
+    def test_battery_only_within_its_bounds(self):
+        for ratio, volts, expected in (
+            (58.0, 3.9, {'batteryChargeRatio': 58.0, 'batteryVoltage': 3.9}),
+            (0, 0, {'batteryChargeRatio': 0, 'batteryVoltage': 0}),
+            (101, 11, {}),
+            (-1, True, {}),
+            ('58', None, {}),
+        ):
+            with self.subTest(ratio=ratio):
+                event = ev(receiver(batteryChargeRatio=ratio, batteryVoltage=volts))
+                self.assertEqual(p.sensor_projection(ID, event), expected)
+
     def test_battery_unknown(self):
         d = receiver(
             temperature=23.8, humidity=54.4, powerSource='battery', batteryChargeRatio=None, batteryVoltage=None

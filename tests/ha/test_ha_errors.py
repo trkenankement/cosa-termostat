@@ -214,6 +214,36 @@ async def test_sensor_rejects_values_outside_its_options(hass, simulation):
     assert hass.states.get(power).state == 'unavailable'
 
 
+async def test_battery_stays_known_until_the_next_report(hass, simulation):
+    runtime, sensors = simulation.runtime_data, simulation.runtime_data.controller.live.sensors
+    battery, voltage = (entity_id(hass, 'sensor', simulation, key) for key in ('battery', 'battery_voltage'))
+
+    async def states():
+        runtime.refresh()
+        await hass.async_block_till_done()
+        return hass.states.get(battery).state, hass.states.get(voltage).state
+
+    assert await states() == ('58.0', '3.9')
+    for key in ('batteryChargeRatio', 'batteryVoltage'):
+        del sensors[key]  # a new connection starts without them
+    assert await states() == ('58.0', '3.9')
+    sensors['powerSource'] = 'usb'
+    assert await states() == ('unavailable', 'unavailable')
+    sensors.update(powerSource='battery', batteryChargeRatio=100.0, batteryVoltage=4.1)
+    assert await states() == ('100.0', '4.1')
+
+
+async def test_battery_is_restored_after_a_restart(hass, simulation):
+    runtime = simulation.runtime_data
+    runtime.refresh()
+    await hass.config_entries.async_unload(simulation.entry_id)
+    assert runtime.closed and runtime.battery('batteryChargeRatio') == 58.0  # stored while stopping
+    runtime._battery.clear()
+    for value, known in ((101, None), ('58', None), (None, None), (57.0, 57.0), (12.0, 57.0)):
+        runtime.restore_battery('batteryChargeRatio', value)
+        assert runtime.battery('batteryChargeRatio') == known
+
+
 async def test_panel_websocket_error_codes(hass, hass_ws_client, simulation, monkeypatch):
     import custom_components.cosa_termostat.panel as panel
 

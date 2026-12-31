@@ -1,13 +1,16 @@
 """Validated telemetry and read-only summaries; never expose raw identities or schedule."""
 
-from homeassistant.components.sensor import SensorEntity, SensorDeviceClass, SensorStateClass
+from homeassistant.components.sensor import RestoreSensor, SensorEntity, SensorDeviceClass, SensorStateClass
 from homeassistant.const import (
     UnitOfTemperature,
     PERCENTAGE,
     SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
     EntityCategory,
+    UnitOfElectricPotential,
     UnitOfTime,
 )
+from homeassistant.core import callback
+
 from .control_panel import next_change
 from .entity import CosaEntity
 from .protocol_core import protocol as p
@@ -44,12 +47,19 @@ async def async_setup_entry(hass, entry, async_add_entities):
             if entry.runtime_data.auto is not None
             else []
         )
+        + [BatterySensor(entry, key) for key in BATTERY]
         + [ProgramChangeSensor(entry), VentilationEndSensor(entry), FlowSensor(entry)]
         + [SummarySensor(entry, key) for key in SUMMARY_KEYS]
     )
 
 
 SUMMARY_KEYS = ('heating_today', 'heating_month', 'room_mean_24h', 'heating_starts_today', 'heating_cycle_today')
+
+
+BATTERY = {
+    'battery': ('batteryChargeRatio', SensorDeviceClass.BATTERY, PERCENTAGE, 0),
+    'battery_voltage': ('batteryVoltage', SensorDeviceClass.VOLTAGE, UnitOfElectricPotential.VOLT, 1),
+}
 
 
 ENUMS = {
@@ -82,6 +92,35 @@ class CosaSensor(CosaEntity, SensorEntity):
     @property
     def available(self):
         return super().available and self.native_value is not None
+
+
+class BatterySensor(CosaEntity, RestoreSensor):
+    """Battery of the thermostat: hours can pass between two reports, so the last one stays."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, entry, key):
+        super().__init__(entry, key, key)
+        self.source, self._attr_device_class, self._attr_native_unit_of_measurement, digits = BATTERY[key]
+        self._attr_suggested_display_precision = digits
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        if (last := await self.async_get_last_sensor_data()) is not None:
+            self.runtime.restore_battery(self.source, last.native_value)
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id):
+        super().async_entity_id_changed(old_entity_id)
+
+    @property
+    def native_value(self):
+        return self.runtime.battery(self.source)
+
+    @property
+    def available(self):
+        return not self.runtime.closed and self.native_value is not None
 
 
 class DeviceClockSensor(CosaEntity, SensorEntity):
