@@ -111,12 +111,15 @@ function changeText({ t: { gas: { month, use } }, format }, change) {
   return isSame(change) ? use.same : month[change < 0 ? 'less' : 'more'](format.share(Math.abs(change)));
 }
 
+const CLEAR = .05; // a smaller rest is within the error of the estimate: neither good nor bad, and worth no amount
+
 /** The weather's part and what is left: only that one is good or bad. */
 function parts({ t: { gas }, format, report: { answer } }, { weather, own, own_money: money }) {
-  const known = answer.gas.currency && Number.isFinite(money) && Math.abs(money) >= 1;
+  const isClear = Math.abs(own) >= CLEAR;
+  const known = isClear && answer.gas.currency && Number.isFinite(money) && Math.abs(money) >= 1;
   return [
     gas.weather + ' ', h('b', null, format.change(weather)), ' \u00b7 ',
-    gas.own + ' ', h('b', { class: isSame(own) ? '' : own < 0 ? 'gasFavourable' : 'gasUnfavourable' }, format.change(own)),
+    gas.own + ' ', h('b', { class: !isClear ? '' : own < 0 ? 'gasFavourable' : 'gasUnfavourable' }, format.change(own)),
     known && ' (' + gas.month[money < 0 ? 'lessMoney' : 'moreMoney'](format.money(Math.abs(money), answer.gas.currency)) + ')',
   ];
 }

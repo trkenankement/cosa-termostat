@@ -69,7 +69,7 @@ Kart, seçili istatistik döneminden bağımsız olarak bu ayın günlük ortala
 Fark ikiye ayrılır:
 
 - **Havanın etkisi**, geçen yılın ısınma gazının iki ayın soğuğuna oranla ne kadar değişmesi gerektiğidir.
-- **Hava dışı fark**, geriye kalandır: oda sıcaklığı, yalıtım, kombi ayarı, sıcak su ve ölçüm hatası birlikte. Yanındaki tutar bu ayın kayıtlı günleri içindir ve bu ayın gaz fiyatıyla hesaplanır.
+- **Hava dışı fark**, geriye kalandır: oda sıcaklığı, yalıtım, kombi ayarı, sıcak su ve ölçüm hatası birlikte. Yanındaki tutar bu ayın kayıtlı günleri içindir ve bu ayın gaz fiyatıyla hesaplanır. %5'in altındaki fark tahminin hata payı içindedir; renksiz ve tutarsız yazılır.
 
 Bu ayrım şu koşulların hepsi varsa yapılır; yoksa yalnız gaz farkı yazar:
 

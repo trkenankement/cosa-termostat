@@ -151,12 +151,14 @@ def test_this_month_is_compared_with_the_same_month_last_year(open_panel, size):
         'geçen yıl 22,4 °C',
         'Havanın etkisi +%14',
         'Hava dışı fark −%22 (bu ay yaklaşık ₺370 daha az)',
-        'Önceki aya göre: %38 daha çok gaz · Havanın etkisi +%36 · Hava dışı fark +%2 (bu ay yaklaşık ₺22 daha çok)',
+        'Önceki aya göre: %38 daha çok gaz · Havanın etkisi +%36 · Hava dışı fark +%2',
     ):
         expect(gas).to_contain_text(text)
     expect(gas.locator('.smartGasTile')).to_have_count(4)
     expect(gas.locator('.smartWeatherCaveat .gasFavourable')).to_have_text('−%22')
-    expect(gas.locator('#gas-last-month .gasUnfavourable')).to_have_text('+%2')
+    # 2 % is within the error of the estimate: neither good nor bad, and no amount.
+    expect(gas.locator('#gas-last-month')).not_to_contain_text('₺')
+    expect(gas.locator('#gas-last-month .gasFavourable, #gas-last-month .gasUnfavourable')).to_have_count(0)
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
 
 
@@ -174,10 +176,13 @@ def test_a_comparison_says_what_it_does_not_know(open_panel):
 
 
 def test_the_first_year_shows_only_the_month_before(open_panel):
-    page = open_report(open_panel, 'en', month_comparison=compared(last_year=None))
+    month = {**REPORT['month_comparison']['last_month'], 'weather': 0.28, 'own': 0.1, 'own_money': 110}
+    page = open_report(open_panel, 'en', month_comparison=compared(last_year=None, last_month=month))
     gas = expand(page, '#gas')
     expect(gas).to_contain_text('The gas of the same month last year is not recorded.')
     expect(gas.locator('#gas-last-month')).to_contain_text('38% more gas')
+    expect(gas.locator('#gas-last-month')).to_contain_text('110 more this month')
+    expect(gas.locator('#gas-last-month .gasUnfavourable')).to_have_text('+10%')
     expect(gas.locator('.smartGasTile')).to_have_count(0)
 
 
