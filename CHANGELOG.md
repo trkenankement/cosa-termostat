@@ -1,6 +1,6 @@
 # Sürüm notları
 
-## Yayımlanmamış
+## 2026.12
 
 - Ay sonu gaz tahmini, yaz ayları da kayıtlıysa artık boş yere "hesaplanamıyor" demez. Yaz aylarının gazındaki oynamalar, örneğin tatilde geçen bir ay, modeli reddettiriyordu.
 - Ay sonu gaz tahmini artık geçen yılın aynı günlerini de hesaba katar; ilkbaharda fazla, sonbaharda az söylüyordu.
