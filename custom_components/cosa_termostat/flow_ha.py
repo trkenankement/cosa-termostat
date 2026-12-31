@@ -21,8 +21,8 @@ WRITE_INTERVAL = 600
 TICK = 60  # s between two samples of the room and the heat demand (__init__.py)
 # The recommended value is worked out again after this long, or once what it rests on changed.
 OUTPUT_PERIOD = WRITE_INTERVAL  # a boiler entity is not written more often anyway
-HAND_PERIOD = 24 * 3600  # it rests on the coldest hour and the comfort target of a week
-FIRST_DAY_PERIOD = 3600  # until the first night has been seen
+HAND_PERIOD = 24 * 3600  # one value for a week, from the forecast of the coming days
+RECORDS_PERIOD = 3600  # no forecast: the past week tells it, and the forecast is asked for again
 RETRY = 5  # s between two attempts while there is no advice yet
 WRITE_STEP = 1.0
 COLD_SPAN = 7 * 24 * 3600  # hand setting covers the coldest hour of a week
@@ -179,6 +179,8 @@ class FlowAdvisor:
         self.ticked_at = self.tried_at = None
         self._result = self._basis = self._calculated_at = None  # the value, what it rests on, and when
         self._latest = None  # (moment, offset) of a boiler set by hand
+        self.coldest_ahead = None  # async function: C, or None without a forecast
+        self._ahead: float | None = None  # what it said last
         last_sample = stored.get('advice_checked')
         self._last_advice_sample = last_sample if flow.stored_number(last_sample) else None
         self.limit = None
@@ -282,7 +284,14 @@ class FlowAdvisor:
         m = self._measure(now, snap, self._record_weather(now, sample, snap.target), learn)
         adequacy = self._adequacy(now, m.target, m.room, m.heating, m.disturbed, learn, m.water)
         offset = self._learn(m)
-        report = self._report(m, self._standing(m, offset) or self._calculate(m, offset), adequacy)
+        result = self._standing(m, offset)
+        if result is None:
+            if not m.automatic and self.coldest_ahead is not None:
+                self._ahead = await self.coldest_ahead()
+                if runtime.closed or runtime.statistics_closing:
+                    return
+            result = self._calculate(m, offset)
+        report = self._report(m, result, adequacy)
         runtime.flow_report = report
         self.last_report = (now, report)
         self._latest = None if m.automatic else (m, offset)
@@ -296,7 +305,7 @@ class FlowAdvisor:
             period, basis = OUTPUT_PERIOD, (m.cfg, offset, m.target, m.out and m.out[1:])
         else:
             # Not the target of this moment: the program changes it several times a day.
-            period = HAND_PERIOD if len(self.cold) >= 24 else FIRST_DAY_PERIOD
+            period = RECORDS_PERIOD if self._ahead is None else HAND_PERIOD
             basis = (m.cfg, offset, m.applied, max(g for _t, _x, g in self.cold))
         if (
             self._result is not None
@@ -478,8 +487,9 @@ class FlowAdvisor:
 
     def _by_hand(self, m, offset) -> dict:
         """What to set on the boiler by hand. That happens now and then, not
-        daily: cover the coldest hour and the comfort target of the last week."""
-        cold = min(x for _t, x, _g in self.cold)
+        daily: cover the coldest night of the coming week (without a forecast the
+        coldest hour of the last one) and the comfort target of the last week."""
+        cold = min(x for _t, x, _g in self.cold) if self._ahead is None else self._ahead
         comfort = max(g for _t, _x, g in self.cold)
         need = self.steady.update(flow.manual_setting(m.cfg, comfort, cold, offset))
         manual = _hand_value(m.cfg, need, m.applied)
@@ -490,6 +500,7 @@ class FlowAdvisor:
             'boiler_set': m.applied,
             'manual_delta': delta,
             'cold_outdoor': round(cold, 1),
+            'cold_from': 'records' if self._ahead is None else 'forecast',
         }
         return {'hand_blocked': True, **report} if manual is None else report
 
@@ -526,12 +537,12 @@ class FlowAdvisor:
             return None
         if sign > 0:
             return 'raise'
-        # A fresh restart knows only a few hours of weather: never lower on that.
+        # Without a forecast a new installation knows only a few hours of weather: never lower on that.
         hour = now - now % 3600
         covered = 3600 * len(
             {stamp for stamp, _, _ in self.cold if hour - COLD_SPAN <= stamp < hour and stamp % 3600 == 0}
         )
-        if now - self.advice_since < ADVICE_LOWER_AFTER or covered < LOWER_COVERAGE:
+        if now - self.advice_since < ADVICE_LOWER_AFTER or (self._ahead is None and covered < LOWER_COVERAGE):
             return None
         return 'lower'
 
@@ -692,6 +703,8 @@ class FlowAdvisor:
 
 
 async def attach(hass, entry, runtime):
+    from . import weather_ahead  # needs Home Assistant's weather component; the advisor itself does not
+
     if runtime.simulation:
         advisor = FlowAdvisor(hass, entry, runtime, NoStore(), {'cold': runtime.simulated_cold})
         await advisor.tick(write=False)
@@ -720,4 +733,5 @@ async def attach(hass, entry, runtime):
     # No additional SD writes. A fresh process cannot know the last send time.
     advisor.written_at = monotonic()
     advisor.registry = entity_registry.async_get(hass)
+    advisor.coldest_ahead = lambda: weather_ahead.coldest_ahead(hass, runtime)
     return advisor

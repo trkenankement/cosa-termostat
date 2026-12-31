@@ -139,7 +139,7 @@ export function boilerCalculation({ view: { flow }, t: { boiler }, format }) {
   return [
     row('flame', boiler.live, format.celsius(flow.flow)),
     row('wind', boiler.outdoor, format.celsius(flow.outdoor)),
-    Number.isFinite(flow.cold_outdoor) && row('calendar', boiler.coldest, format.celsius(flow.cold_outdoor)),
+    Number.isFinite(flow.cold_outdoor) && row('calendar', flow.cold_from === 'forecast' ? boiler.coldestAhead : boiler.coldest, format.celsius(flow.cold_outdoor)),
     row('info', boiler.curve, format.celsius(flow.curve)),
     row('home', boiler.roomCorrection, format.difference(flow.room_correction)),
     row('refresh', boiler.learnedShift, format.difference(flow.trim)),

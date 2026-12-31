@@ -238,6 +238,7 @@ class FlowSensor(CosaEntity, SensorEntity):
             'manual_delta',
             'advice',
             'cold_outdoor',
+            'cold_from',
             'boiler_mode',
             'adequacy',
             'raise_to',
