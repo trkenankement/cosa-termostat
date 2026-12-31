@@ -39,11 +39,7 @@ def reports():
     for year in ALL_YEARS:
         for day in (date(year, month, (9, 20)[(year + month) % 2]) for month in range(1, 13)):
             now = t.stamp(day)
-            known = LocalStatistics(now=now)
-            recent = range(int(now) - 600 * t.DAY, int(now), 3600)
-            known.hours = {hour: stats.hours[hour] for hour in recent if hour in stats.hours}
-            known.through = now
-            found[day] = home_report.report(known, ZONE, now, t.meter(used, day))
+            found[day] = home_report.report(t.upto(stats, now), ZONE, now, t.meter(used, day))
     return found
 
 
@@ -99,30 +95,31 @@ def test_the_home_itself_is_recognised():
         assert len(losses) == len(found)
         assert losses == pytest.approx([home.loss * 24 / t.BOILER] * len(losses), rel=0.08)
         waters = [report['hot_water']['kwh_per_day'] for report in found]
-        assert mean(waters) == pytest.approx(t.HOT_WATER, rel=0.1)
+        assert mean(waters) == pytest.approx(t.HOT_WATER, rel=0.03)
         holds = [report['cooling']['time_constant'] for report in found if report['cooling']['available']]
         assert len(holds) > len(found) / 2 and holds == pytest.approx([home.holds] * len(holds), rel=0.12)
 
 
 def test_the_month_end_estimate_is_there_every_year_and_near():
     _stats, _heated, used = past()
-    errors, inside = [], 0
+    errors, holiday, inside = [], [], 0
     for day, report in reports().items():
         found = report['gas_forecast']
         if day.year == t.FIRST:
             continue  # the first year has too few periods for the model
-        cut = t.EVENTS['no_weather']
         if not found['available']:
             near_gap = any(first <= day <= end + timedelta(days=30) for first, end in t.EVENTS.values())
-            # In August the first half without hot water tells nothing about the second one.
-            assert (near_gap and found['reason'] == 'weather') or day.month == 8, (day, found['reason'], cut)
+            assert near_gap and found['reason'] == 'weather', (day, found['reason'])
             continue
         first = day.replace(day=1)
         real = sum(used[first + timedelta(days=i)] for i in range((month_after(first) - first).days))
         errors.append(abs(found['kwh'] - real) / real)
+        if day.month == 8:  # nobody is at home until the 15th
+            holiday.append(errors[-1])
         inside += found['low_kwh'] <= real <= found['high_kwh']
     assert len(errors) > 200
-    assert mean(errors) < 0.18 and inside / len(errors) > 0.75
+    assert mean(errors) < 0.12 and inside / len(errors) > 0.82
+    assert len(holiday) == t.YEARS - 1 and mean(holiday) < 0.3
 
 
 def test_the_same_month_a_year_ago_shows_what_changed_at_home_not_the_weather():

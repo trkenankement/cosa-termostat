@@ -3,7 +3,8 @@
 ## 2026.12
 
 - Ay sonu gaz tahmini, yaz ayları da kayıtlıysa artık boş yere "hesaplanamıyor" demez. Yaz aylarının gazındaki oynamalar, örneğin tatilde geçen bir ay, modeli reddettiriyordu.
-- Ay sonu gaz tahmini artık geçen yılın aynı günlerini de hesaba katar; ilkbaharda fazla, sonbaharda az söylüyordu.
+- Ay sonu gaz tahmini artık bütün geçmiş yılların aynı günlerine bakar; ilkbaharda fazla, sonbaharda az söylüyordu.
+- Tatil, gaz hesaplarını artık bozmaz. Sayacın sıfır gösterdiği günler ölçülmüş sayılır, sıcak su payı en az gaz yakılan yaz ayları çıkarılarak bulunur.
 - "Bu ay ve önceki 3 ay" kartının yerini "Bu ayın gazı" aldı. Bu ayı geçen yılın aynı ayıyla karşılaştırır; havanın etkisini, oda sıcaklığını ve maliyeti yanında gösterir. Önceki ay yalnız havanın etkisi güvenilir biçimde ayrılabiliyorsa yazar.
 - Yazın tek bir kısa ısı talebi, o ayın sıcak su ve ocak payı hesabından çıkarılmasına yol açmaz. Sınır artık günde ortalama bir dakikadır.
 
