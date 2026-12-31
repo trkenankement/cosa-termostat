@@ -1,6 +1,6 @@
 # Sürüm notları
 
-## Yayımlanmamış
+## 2026.14
 
 - Elle ayarlanan kombide petek suyu önerisi artık 5'in katına yuvarlanmaz: 52 °C gerekiyorsa 52 °C yazar. Tasarruf kartındaki karşılaştırma da bu değeri kullanır. Kombideki değer haftaya zaten yetiyorsa, öneriyi izlerken eskisi gibi değiştirmeniz istenmez.
 - "Son 3 saatte bu değer" satırının yerini **"Bu değer evi ısıtıyor mu?"** aldı. Son 7 günde bu değerle kaç ısıtma yapıldığını ve kaçında hedefe ulaşıldığını yazar. Kayıtlardan geldiği için yeniden başlatmada boşalmaz.
