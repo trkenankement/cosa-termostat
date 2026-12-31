@@ -25,7 +25,7 @@ Sınamak için kontrol ünitesinin elektriğini kesip verin. Birkaç dakika içi
 
 Haftalık program, gece modu ve süreli modlar cihazın kendi saatiyle çalışır. Elle (manuel) modda sıcaklık kontrolü saate bağlı değildir.
 
-**Çoğu kullanıcı için:** 1. yol (termostatın saati) yeterlidir; saat sorunu yaşarsanız 3. yolu (programı Home Assistant yürütsün) seçin. Home Assistant ile saat farkını **Cihaz saat farkı** sensöründen okuyabilirsiniz. Pozitif değer cihazın ileride olduğunu gösterir. Bir dakikalık fark tek başına arıza değildir. Cihaz saati 10 dakika boyunca yoksa veya ölçülen mutlak fark 5 dakikayı aşıyorsa Onarımlar uyarır.
+**Çoğu kullanıcı için:** 1. yol (termostatın saati) yeterlidir; saat sorunu yaşarsanız 3. yolu (programı Home Assistant yürütsün) seçin. Home Assistant ile saat farkını **Cihaz saat farkı** sensöründen okuyabilirsiniz; yeni kurulumlarda kapalıdır, cihazın varlık listesinden açılır. Pozitif değer cihazın ileride olduğunu gösterir. Bir dakikalık fark tek başına arıza değildir. Cihaz saati 10 dakika boyunca yoksa veya ölçülen mutlak fark 5 dakikayı aşıyorsa Onarımlar uyarır.
 
 ### 1. Termostatın saati
 

@@ -19,6 +19,7 @@ from .verified_storage import blocked, report, save_checked
 _LOGGER = logging.getLogger(__name__)
 WRITE_INTERVAL = 600
 TICK = 60  # s between two ticks (__init__.py)
+RETRY = 5  # s between two attempts while there is no advice yet
 WRITE_STEP = 1.0
 COLD_SPAN = 7 * 24 * 3600  # hand setting covers the coldest hour of a week
 TARGET_HOLD = 1800  # a target counts for the hand setting once it was kept this long
@@ -171,7 +172,7 @@ class FlowAdvisor:
         self.evidence: deque = deque()  # (time, heating, target - room), undisturbed only
         self.evidence_target = self.evidence_water = None
         self.written_at = None
-        self.ticked_at = None
+        self.ticked_at = self.tried_at = None
         last_sample = stored.get('advice_checked')
         self._last_advice_sample = last_sample if flow.stored_number(last_sample) else None
         self.limit = None
@@ -225,6 +226,17 @@ class FlowAdvisor:
         attrs = self.hass.states.get(entity_id).attributes
         limits = flow.output_limits(flow.settings(self.entry.options), attrs)
         return (current, *limits, attrs.get('step')) if limits else None
+
+    def is_waiting(self) -> bool:
+        """No advice although the thermostat is there: after a start, or once the weather
+        returns, it need not wait for the minute tick. True once in RETRY seconds."""
+        runtime, now = self.runtime, monotonic()
+        if runtime.flow_report is not None or runtime.closed or runtime.snapshot() is None:
+            return False
+        if self.tried_at is not None and now - self.tried_at < RETRY:
+            return False
+        self.tried_at = now
+        return True
 
     async def tick(self, now=None, write=True) -> None:
         """Minute tick; ``write=False`` only refreshes the report (hand value

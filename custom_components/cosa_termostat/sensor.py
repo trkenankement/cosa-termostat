@@ -1,4 +1,8 @@
-"""Validated telemetry and read-only summaries; never expose raw identities or schedule."""
+"""Validated telemetry and read-only summaries; never expose raw identities or schedule.
+
+Unavailable means the thermostat cannot be reached. A value that does not exist
+right now (no program running, no heating yet today) is unknown.
+"""
 
 from homeassistant.components.sensor import RestoreSensor, SensorEntity, SensorDeviceClass, SensorStateClass
 from homeassistant.const import (
@@ -89,10 +93,6 @@ class CosaSensor(CosaEntity, SensorEntity):
             return None
         return value
 
-    @property
-    def available(self):
-        return super().available and self.native_value is not None
-
 
 class BatterySensor(CosaEntity, RestoreSensor):
     """Battery of the thermostat: hours can pass between two reports, so the last one stays."""
@@ -120,13 +120,15 @@ class BatterySensor(CosaEntity, RestoreSensor):
 
     @property
     def available(self):
-        return not self.runtime.closed and self.native_value is not None
+        return not self.runtime.closed
 
 
 class DeviceClockSensor(CosaEntity, SensorEntity):
     """Device-reported time source and its clock offset to the HA clock."""
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    # A wrong clock is reported under Repairs; the values are only for looking into it.
+    _attr_entity_registry_enabled_default = False
 
     def __init__(self, entry, key):
         super().__init__(entry, key, key)
@@ -142,7 +144,7 @@ class DeviceClockSensor(CosaEntity, SensorEntity):
 
     @property
     def available(self):
-        return self.runtime.controller.session is not None and self.native_value is not None
+        return self.runtime.controller.session is not None
 
 
 class ProgramChangeSensor(CosaEntity, SensorEntity):
@@ -158,10 +160,6 @@ class ProgramChangeSensor(CosaEntity, SensorEntity):
         change = next_change(self.runtime, self.snap) if self.snap else None
         return None if change is None else self.runtime.slot_time(*change[:2])
 
-    @property
-    def available(self):
-        return super().available and self.native_value is not None
-
 
 class VentilationEndSensor(CosaEntity, SensorEntity):
     """When the thermostat goes back to heating by itself."""
@@ -174,10 +172,6 @@ class VentilationEndSensor(CosaEntity, SensorEntity):
     @property
     def native_value(self):
         return self.runtime.ventilation_end()
-
-    @property
-    def available(self):
-        return super().available and self.native_value is not None
 
 
 class SummarySensor(CosaEntity, SensorEntity):
@@ -206,7 +200,7 @@ class SummarySensor(CosaEntity, SensorEntity):
 
     @property
     def available(self):
-        return not self.runtime.closed and self.native_value is not None
+        return not self.runtime.closed
 
 
 class FlowSensor(CosaEntity, SensorEntity):
@@ -258,7 +252,3 @@ class FlowSensor(CosaEntity, SensorEntity):
         attributes = {k: v for k, v in self._report.items() if k not in ('flow', 'recommended')}
         # The value of this moment; the state is what the panel recommends to set.
         return {**attributes, 'calculated': self._report['flow']}
-
-    @property
-    def available(self):
-        return super().available and self._report is not None

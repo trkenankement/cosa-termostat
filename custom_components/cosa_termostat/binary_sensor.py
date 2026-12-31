@@ -64,4 +64,10 @@ class CosaBinary(CosaEntity, BinarySensorEntity):
 
     @property
     def available(self):
-        return not self.runtime.closed and self.is_on is not None
+        if self.runtime.closed:
+            return False
+        if self.key in ('connected', 'pending'):
+            return True
+        if self.key == 'thermostat_link':
+            return self.runtime.controller.session is not None
+        return self.snap is not None

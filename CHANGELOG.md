@@ -3,6 +3,9 @@
 ## Yayımlanmamış
 
 - "Sık açılıp kapanma kaybı" artık eksi işaretiyle yazılmaz: −%0,1 yerine %0,1.
+- Önerilen petek suyu sıcaklığı, Home Assistant açıldıktan sonra bir dakika beklemeden, termostat bağlanıp hava durumu gelince görünür.
+- Termostat bağlıyken gösterilecek değeri olmayan sensörler artık "Kullanılamıyor" değil "Bilinmiyor" gösterir. Örnekler: program çalışmıyorken sıradaki program değişimi, ısıtma olmayan günde ortalama çevrim süresi, bildirilmeyen çocuk kilidi. "Kullanılamıyor" yalnız termostata ulaşılamadığında görünür.
+- Cihaz saat farkı ve cihaz saat kaynağı sensörleri yeni kurulumlarda kapalı gelir. Saat sorunları zaten Onarımlar'da bildirilir. Var olan kurulumlarda değişmez.
 
 ## 2026.12
 

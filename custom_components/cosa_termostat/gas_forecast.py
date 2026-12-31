@@ -1,4 +1,4 @@
-"""Read-only calendar-month gas estimates; no external weather or additional storage."""
+"""Read-only calendar-month gas estimates; no additional storage."""
 
 from __future__ import annotations
 
