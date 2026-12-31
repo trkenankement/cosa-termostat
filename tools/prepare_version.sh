@@ -4,15 +4,15 @@ set -euo pipefail
 manifest=custom_components/cosa_termostat/manifest.json
 year=$(TZ=Europe/Istanbul date +%Y)
 tags=$(cat)
-latest=$(awk -F. -v prefix="v$year" '$1 == prefix && NF == 2 && $2 ~ /^[1-9][0-9]*$/ {if ($2+0 > n) n=$2+0} END {print n+0}' <<< "$tags")
-version="$year.$((latest + 1))"
+latest=$(awk -F. -v year="$year" '(($1 == "v" year && $2 ~ /^[1-9][0-9]*$/) || ($1 == year && $2 ~ /^(0[1-9]|[1-9][0-9]+)$/)) && NF == 2 {if ($2+0 > n) n=$2+0} END {print n+0}' <<< "$tags")
+version=$(printf '%s.%02d' "$year" "$((latest + 1))")
 first=$(grep -m1 '^## ' CHANGELOG.md)
 current=$(jq -er '.version' "$manifest")
 case "$first" in
   '## Yayımlanmamış'|'## Unreleased') ;;
   "## $current")
     # A prepared December release may still be pending in January.
-    if [[ "${current%%.*}" -ge "$year" ]] || grep -Fxq "v$current" <<< "$tags"; then
+    if [[ "${current%%.*}" -ge "$year" ]] || grep -Fxq -e "$current" -e "v$current" <<< "$tags"; then
       echo "No pending release notes"
       exit 0
     fi

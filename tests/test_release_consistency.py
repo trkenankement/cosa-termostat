@@ -67,10 +67,20 @@ class ReleaseTests(unittest.TestCase):
         self.assertNotIn('--generate-notes', workflow)
         self.assertNotIn('--notes-start-tag', workflow)
 
+    def test_protected_branches_are_not_updated_by_workflow(self):
+        workflow = (ROOT / '.github' / 'workflows' / 'tests.yml').read_text('utf-8')
+        self.assertNotIn('git push origin HEAD:refs/heads/', workflow)
+        self.assertNotIn('  prepare:', workflow)
+        self.assertIn('permissions:\n  contents: read', workflow)
+        self.assertIn('name: Unit tests and lint', workflow)
+        self.assertIn('name: Home Assistant Core tests', workflow)
+        self.assertIn('name: Panel browser tests', workflow)
+        self.assertIn('name: Hassfest and Marketplace validation', workflow)
+
     def test_marketplace_and_manifest_basics(self):
         manifest = json.loads((COMPONENT / 'manifest.json').read_text('utf-8'))
         self.assertEqual(manifest['domain'], 'cosa_termostat')
-        self.assertRegex(manifest['version'], r'^[0-9]{4}\.[1-9][0-9]*$')
+        self.assertRegex(manifest['version'], r'^[0-9]{4}\.(0[1-9]|[1-9][0-9]+)$')
         marketplace = json.loads((ROOT / 'hacs.json').read_text('utf-8'))
         self.assertRegex(marketplace['homeassistant'], r'^\d{4}\.\d+\.\d+$')
 

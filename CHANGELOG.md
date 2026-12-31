@@ -1,5 +1,10 @@
 # Sürüm notları
 
+## 2027.01
+
+- Depo katkı ve yayın süreçleri ortak standarda uyumlu hale getirildi.
+- Sürüm etiketleri dört basamaklı yıl ve en az iki basamaklı sıra biçimine geçti; eski sürümlere dönüş desteği korundu.
+
 ## 2026.15
 
 - İstatistik sayfası artık her açılışta içinde bulunulan günü, haftayı, ayı ya da yılı gösterir. Oklarla gidilen eski tarih saklanıyor ve sayfa sonraki açılışta orada kalıyordu. Telefon uygulamasına 10 dakikadan uzun bir aradan sonra dönünce de aynısı geçerlidir.

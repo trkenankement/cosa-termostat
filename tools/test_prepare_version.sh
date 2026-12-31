@@ -24,6 +24,10 @@ published=$tags
 tags+=$'\nv2026.11'
 check_version 2026.11
 tags=$published
-check_version 2027.1
+check_version 2027.01
 sed -i '1s/.*/## Unreleased/; /Yeni özellik/d' CHANGELOG.md
 if bash -c "$(sed "s|^year=.*|year=$test_year|" "$script")" <<< "$tags"; then exit 1; fi
+# Both historical and new stable tags affect the next release; beta does not.
+printf '## Unreleased\n\n- Pending change\n\n## 2026.10\n' > CHANGELOG.md
+tags=$'v2027.2\n2027.09\n2027.11.0b42\n2027.00\n2026.99'
+check_version 2027.10
