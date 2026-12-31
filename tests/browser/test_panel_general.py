@@ -283,8 +283,8 @@ def test_a_new_connection_with_the_same_state_costs_no_second_click(page, change
 def test_the_battery_is_shown_only_when_known(open_panel):
     for value, text in (('58.4', 'Pille çalışıyor · %58'), ('0', 'Pille çalışıyor · %0'), ('null', 'Pille çalışıyor')):
         page = open_panel(
-            setup=f'''const read=fakeHass.callWS;fakeHass.callWS=async m=>{{const a=await read(m);
-          if(a.control)a.control.battery={value};return a;}};'''
+            setup=f"""const read=fakeHass.callWS;fakeHass.callWS=async m=>{{const a=await read(m);
+          if(a.control)a.control.battery={value};return a;}};"""
         )
         tab(page, 'device')
         row = page.locator('.deviceInformation .deviceRow', has_text='Güç kaynağı')
