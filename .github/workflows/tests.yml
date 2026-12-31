@@ -168,11 +168,11 @@ jobs:
         # Parts of about the same length; the first one runs every file the others do not name.
         include:
           - part: panel and program
-            files: tests/e2e --ignore=tests/e2e/test_settings.py --ignore=tests/e2e/test_startup_settings.py --ignore=tests/e2e/test_notices.py --ignore=tests/e2e/test_panel_daily.py
+            files: tests/e2e --ignore=tests/e2e/test_settings.py --ignore=tests/e2e/test_startup_settings.py --ignore=tests/e2e/test_notices.py --ignore=tests/e2e/test_panel_daily.py --ignore=tests/e2e/test_battery.py
           - part: settings
             files: tests/e2e/test_settings.py
           - part: startup
-            files: tests/e2e/test_startup_settings.py
+            files: tests/e2e/test_startup_settings.py tests/e2e/test_battery.py
           - part: notices and daily use
             files: tests/e2e/test_notices.py tests/e2e/test_panel_daily.py
     steps:

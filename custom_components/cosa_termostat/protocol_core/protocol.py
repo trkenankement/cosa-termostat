@@ -24,6 +24,7 @@ MIN_TEMP = 5.0
 MAX_TEMP = 32.0
 TEMP_STEP = 0.1
 DEFAULT_DURATION = 15
+ON_BATTERY = ('battery', 'unplugged', 'discharging')
 # Sent by the thermostat with its own reports, not when it connects.
 BATTERY = {'batteryChargeRatio': (0, 100), 'batteryVoltage': (0, 10)}
 POWER_SOURCES = ('battery', 'usb', 'adapter', 'plugged', 'unplugged', 'mains', 'charging', 'discharging')
