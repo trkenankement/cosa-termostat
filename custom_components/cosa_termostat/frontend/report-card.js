@@ -102,8 +102,10 @@ export function gasCard(panel) {
   const spans=[-1,-2,-3].map(offset=>monthSpan(today,offset));
   const previous=spans.map(span=>recordedInterval(periods,span)).filter(Boolean);
   const count=previous.length;
-  const recorded=current?current.days:spanDays([month[0],through]);
-  if (count && recorded<COMPARED_DAYS) return card(h('p.small',null,gas.smartComparisonEarly(recorded,COMPARED_DAYS)));
+  // Records can arrive some days late: without any, only the first week is too early.
+  if (count && (current?.days ?? spanDays([month[0],through]))<COMPARED_DAYS) {
+    return card(h('p.small',null,gas.smartComparisonEarly(current?.days ?? 0,COMPARED_DAYS)));
+  }
   if (!current || !count) return card(h('p.small',null,gas.smartComparisonMissing));
   const days=previous.reduce((sum,p)=>sum+p.days,0);
   const weighted=(key,records,denom)=>records.every(p=>Number.isFinite(p[key]))?records.reduce((sum,p)=>sum+p[key]*p.days,0)/denom:null;

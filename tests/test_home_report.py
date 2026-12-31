@@ -307,8 +307,8 @@ class WarmingTests(unittest.TestCase):
 class WeatherTests(unittest.TestCase):
     """Gas = 1 kWh a day for each K below 18.2 C (room 21 - gains 2.8) + 5 kWh hot water."""
 
-    def home(self, first, second, change=1.0):
-        need = [18.2 - first, (18.2 - second) * change]
+    def home(self, first, second):
+        need = [18.2 - first, 18.2 - second]
         stats = recorded(60, lambda day: first if day < 30 else second, lambda day: 100 * need[day >= 30])
         begin = START.date()
         stats.hours.update(recorded(31, 25, 0, start=datetime(2026, 7, 1, tzinfo=UTC)).hours)
@@ -349,50 +349,22 @@ class WeatherTests(unittest.TestCase):
     def test_unknown_baseload_cannot_be_assumed_zero(self):
         stats, bills = self.home(8.2, -1.8)
         report = self.report(stats, bills[1:])
-        self.assertAlmostEqual(report['comparison']['total'], 10 / 15)
-        self.assertNotIn('own', report['comparison'])
         self.assertFalse(report['loss']['available'])
 
     def test_colder_weather_is_not_blamed_on_the_owner(self):
-        found = self.report(*self.home(8.2, 3.2))['comparison']
-        self.assertAlmostEqual(found['total'], 5 / 15)
-        self.assertAlmostEqual(found['weather'], 5 / 15)
-        self.assertAlmostEqual(found['own'], 0.0)
-
-    def test_saving_shows_in_spite_of_the_cold(self):
-        found = self.report(*self.home(8.2, 3.2, change=0.8))['comparison']  # 15 -> 17 kWh, not 20
-        self.assertAlmostEqual(found['total'], 2 / 15)
-        self.assertAlmostEqual(found['own'], -3 / 15)
-        self.assertAlmostEqual(found['money'], -3 * 30 * 1.5)
+        # 15 kWh a day at 10 K, 5 of them hot water; then 15 K with the same habits (20) or with a saving (17).
+        for now, own in ((20, 0.0), (17, -3 / 15)):
+            with self.subTest(now=now):
+                found = hr.split_change(15, now, 5, 10 * 24, 15 * 24)
+                self.assertAlmostEqual(found['total'], (now - 15) / 15)
+                self.assertAlmostEqual(found['weather'], 5 / 15)
+                self.assertAlmostEqual(found['own'], own)
 
     def test_bills_without_records_only_show_the_use(self):
         _stats, bills = self.home(8.2, 3.2)
         result = self.report(LocalStatistics(now=START.timestamp()), bills)
-        self.assertAlmostEqual(result['comparison']['total'], 1 / 3)
-        self.assertNotIn('own', result['comparison'])
         self.assertFalse(result['loss']['available'])
         self.assertIsNone(result['periods'][-1]['outdoor'])
-
-    def test_without_gas_the_heating_time_is_compared(self):
-        stats, _bills = self.home(8.2, 3.2, change=0.8)
-        found = self.report(stats)['comparison']  # November against 1-30 December
-        self.assertEqual((found['kind'], found['first'][0], found['second'][0]), ('time', '2026-11-01', '2026-12-01'))
-        self.assertAlmostEqual(found['own'], -0.3, delta=0.001)
-
-    def test_the_same_period_a_year_ago_comes_first(self):
-        spans = [(date(2025, 11, 14), date(2025, 12, 14)), (date(2026, 10, 14), date(2026, 11, 14)),
-                 (date(2026, 11, 14), date(2026, 12, 14))]  # fmt: skip
-        self.assertEqual(hr._partner(spans, lambda _i: True, 2), 0)
-        self.assertEqual(hr._partner(spans, lambda i: i == 1, 2), 1)
-        self.assertIsNone(hr._partner(spans, lambda _i: False, 2))
-
-    def test_after_multiple_missing_months_use_the_latest_eligible_pair(self):
-        months = [(date(2026, m, 1), date(2026, m + 1, 1)) for m in (7, 8, 9, 10)]
-        good = {'covered': hr.WEEK, 'weather': 48, 'heat_per_day': 3600}
-        empty = {'covered': 0, 'weather': None, 'heat_per_day': None}
-        found = hr.compare_heating(months, [good, good, empty, empty])
-        self.assertEqual(found['first'], ['2026-07-01', '2026-07-31'])
-        self.assertEqual(found['second'], ['2026-08-01', '2026-08-31'])
 
     def test_future_buckets_are_not_used_in_daily_heat_report(self):
         now = START.timestamp() + 1800
@@ -413,9 +385,9 @@ class WeatherTests(unittest.TestCase):
         stats.prune(now.timestamp(), math.inf)
         bills = [gas.Period(date(y, m, 1), date(y, m + 1, 1), 60.0, 600.0, None) for y, m in ((2026, 11), (2027, 11))]
         summer = gas.Period(date(2027, 7, 1), date(2027, 8, 1), 9.3, 93.0, None)
-        found = hr.report(stats, 'UTC', now.timestamp(), [bills[0], summer, bills[1]])['comparison']
-        self.assertEqual(found['first'], ['2026-11-01', '2026-11-30'])
-        self.assertAlmostEqual(found['weather'], 0.0)
+        found = hr.report(stats, 'UTC', now.timestamp(), [bills[0], summer, bills[1]])['periods']
+        self.assertEqual(found[0]['span'], ['2026-11-01', '2026-11-30'])
+        self.assertAlmostEqual(found[0]['outdoor'], 8.0)
 
     def test_records_of_years_ago_do_not_change_the_report(self):
         stats = recorded(430, lambda day: 8.0, lambda day: 900.0)
@@ -457,11 +429,6 @@ class WeatherTests(unittest.TestCase):
         ]
         result = hr.report(stats, 'UTC', (START + timedelta(days=120)).timestamp(), bills)
         self.assertEqual(result['hot_water'], {'kwh_per_day': None, 'source': None})
-        self.assertAlmostEqual(result['comparison']['total'], 0.0)
-
-    def test_one_bill_has_nothing_to_be_compared_with(self):
-        stats, bills = self.home(8.2, 3.2)
-        self.assertIsNone(self.report(stats, bills[-1:])['comparison'])
 
     def test_unknown_time_zone_counts_as_utc(self):
         stats, bills = self.home(8.2, 3.2)
@@ -482,11 +449,8 @@ class WeatherTests(unittest.TestCase):
 
     def test_a_new_home_says_what_is_missing(self):
         result = self.report(LocalStatistics(now=START.timestamp()))
-        self.assertEqual(result['comparison'], {'kind': 'none', 'missing_days': 7})
         self.assertEqual(result['warming'], {'available': False, 'missing': 3})
         self.assertEqual(result['cooling'], {'available': False, 'missing': 12})
-        self.assertEqual(hr.report(recorded(3, 5.0, 900.0), 'UTC', START.timestamp() + 3 * 86400)['comparison'],
-                         {'kind': 'none', 'missing_days': 4})  # fmt: skip
 
 
 if __name__ == '__main__':
