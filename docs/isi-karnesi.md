@@ -59,7 +59,7 @@ Isıtma yapılmayan günlerin (ısı talebi sürenin %1'inden az) ihtiyacı sıf
 **Sıcak su ve ocak payı** sırayla şuradan bulunur:
 
 1. Haziran-Eylül aylarına (güney yarım kürede Aralık-Mart) en az %90 oranında denk gelen, en az 14 günlük dönemlerin günlük tüketim ortancası alınır. Dönemin en az %80’inde termostat kaydı olmalı ve ısı talebi günde ortalama bir dakikayı geçmemelidir.
-2. En az 4 kayıtlı dönem varsa gaz ile soğuk arasındaki doğrunun, soğuk sıfırken gösterdiği değer. En az gaz kullanılan dönemin tüketimini aşamaz.
+2. En az 4 kayıtlı dönem varsa gaz ile soğuk arasındaki doğrunun, soğuk sıfırken gösterdiği değer. Doğru, gazdaki değişimin en az %65'ini açıklamalıdır (R² ≥ 0,65).
 3. İkisi de yoksa sıcak su payı bilinmez. Hava 1 °C soğuyunca ek gaz ve hava etkisi hesaplanmaz, yalnız toplam günlük tüketim farkı gösterilir.
 
 ## Bu ay ve önceki 3 ay
@@ -93,7 +93,7 @@ Cihaz sayfasında **Öğrenmeyi duraklat** anahtarını açın. Ek ısı kaynağ
 
 İstatistik → Bu ay gaz ve maliyet kartındaki hesap **güncel takvim ayını** kapsar, tarih filtresinden bağımsızdır; fatura kesim gününe ilişkin kesin fatura tahmini değildir. Yalnız mevcut Cosa saatlik kayıtları ve Home Assistant Enerji gaz/maliyet dönemleri okunur. Bugün ve ilerideki kayıtlar kullanılmaz, tamamlanmamış veya çakışan gaz dönemleri çift sayılmaz. Ayın en az 7 tam günü ve son 7 günün her biri için en az %80 sıcaklık kaydı gerekir; ayın tamamlanmış günlerinin de en az %80'i kayıtlı olmalıdır.
 
-- **Derece-saat modeli:** Son 400 gündeki en az 4 ayrı 14–45 günlük tamamlanmış gaz döneminden (en az 60 gün toplam) günlük tüketim ile kaydedilen ısı ihtiyacı arasında dönem uzunluğuyla ağırlıklandırılmış doğrusal ilişki kurulur. Her dönemde en az %80 gün yeterli kayıtlı olmalıdır. Isı ihtiyacı farkı en az 48 K·saat/gün ölçeğinde olmalı; R² en az 0,65, eğim pozitif olmalı, sabit tüketim negatif olmamalı ve en düşük dönemi model hatasından fazla aşmamalıdır. Son haftanın ortanca ısı ihtiyacı kalibrasyon aralığından çok uzaksa model uygulanmaz.
+- **Derece-saat modeli:** Son 400 gündeki en az 4 ayrı 14–45 günlük tamamlanmış gaz döneminden (en az 60 gün toplam) günlük tüketim ile kaydedilen ısı ihtiyacı arasında dönem uzunluğuyla ağırlıklandırılmış doğrusal ilişki kurulur. Her dönemde en az %80 gün yeterli kayıtlı olmalıdır. Isı ihtiyacı farkı en az 48 K·saat/gün ölçeğinde olmalı; R² en az 0,65, eğim pozitif olmalı, sabit tüketim negatif olmamalıdır. Son haftanın ortanca ısı ihtiyacı kalibrasyon aralığından çok uzaksa model uygulanmaz.
 - **Ölçülmüş tüketim:** Takvim ayına bütünüyle giren tamamlanmış ve çakışmayan gaz dönemlerinin toplamı doğrudan kullanılır; ay sınırından geçen fatura oransal biçimde bölünmez. Yeterli mevcut ay gazı varsa modelin kalan tahmini mevcut tüketimle kalibre edilir; %50'den büyük uyumsuzlukta model gösterilmez. Kayıtlı kısım ile modellenen gün sayısı ayrıdır.
 - **Mevsimsel alternatif:** Model kalibre edilemezse önce önceki yılın aynı ayının, sonra önceki ayın eksiksiz takvim dönemine bakılır. Mevcut hava koşullarıyla ölçülmüş karşılaştırma (en az %80 kayıt, fark en fazla 24 K·saat/gün ya da büyük değerin %25'i) yapılır. Karşılaştırılabilir bir dönem bulunmazsa sayı verilmez.
 - **Tahmin aralığı:** Model hatası ve son 7 gün içindeki ısı ihtiyacı değişiminden oluşan senaryo aralığıdır; mevsimsel alternatifte modellenen kısım için ±%30 senaryo gösterilir. İstatistiksel güven aralığı değildir. Gelecekteki hava bilinmez, son haftanın gözlenmiş koşulları varsayılır; değişen hava, kullanım, kombi ayarı ve binanın durumu sonucu etkiler.

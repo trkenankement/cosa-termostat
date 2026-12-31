@@ -6,13 +6,13 @@ Pure arithmetic on ``LocalStatistics`` and the gas periods. Formulas and limits:
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone, tzinfo
-from math import isfinite, sqrt
+from math import isfinite
 from statistics import median
 from zoneinfo import ZoneInfo
 
 from .efficiency import ASSUMED_GAINS, heated_days
 from .gas import Period
-from .gas_forecast import forecast as gas_forecast, valid_periods
+from .gas_forecast import MIN_R2, forecast as gas_forecast, valid_periods
 from .statistics import OUTDOOR, LocalStatistics, WARM_AT, numeric
 from .warm_up import RECENT, WARMUPS_NEEDED, pace_of, warm_up_seconds
 
@@ -220,11 +220,11 @@ def hot_water(gas: list[Period], measured, summer) -> tuple[float | None, str | 
         return None, None
     slope = sum((x - mean_x) * (y - mean_y) for x, y in points) / spread
     rest = mean_y - slope * mean_x
-    scatter = sqrt(sum((y - rest - slope * x) ** 2 for x, y in points) / len(points))
-    smallest = min(y for _x, y in points)
-    if slope <= 0 or not 0 <= rest <= smallest + scatter:
+    left = sum((y - rest - slope * x) ** 2 for x, y in points)
+    total = sum((y - mean_y) ** 2 for _x, y in points)
+    if slope <= 0 or rest < 0 or left > (1 - MIN_R2) * total:
         return None, None
-    return min(rest, smallest), 'fit'
+    return rest, 'fit'
 
 
 def heat_loss(gas: list[Period], measured, base: float | None, *, with_cost=False) -> dict:

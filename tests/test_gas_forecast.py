@@ -53,9 +53,9 @@ def test_period_regression_calibrates_and_anchors_measured_month():
     assert found['month'] == ['2026-12-01', '2026-12-31']
 
 
-def test_uneven_summer_months_do_not_refuse_the_model():
+def test_a_month_on_holiday_does_not_refuse_the_model():
     daily, periods = {}, []
-    for month, degree, rate in ((6, 0, 4.7), (7, 0, 5.4), (8, 0, 5.0), (9, 20, 7.2), (10, 200, 25), (11, 340, 39.2)):
+    for month, degree, rate in ((6, 0, 4.7), (7, 0, 5.4), (8, 0, 2.6), (9, 20, 7.2), (10, 200, 25), (11, 340, 39.2)):
         first, end = date(2026, month, 1), date(2026, month + 1, 1)
         span(daily, first, end, degree)
         periods.append(gas(first, end, rate))
@@ -63,8 +63,8 @@ def test_uneven_summer_months_do_not_refuse_the_model():
     periods.append(gas(START, TODAY, 27))
     found = forecast(daily, periods, TODAY)
     assert found['method'] == 'degree_hours'
-    assert 4.7 < found['base_kwh_day'] < 5.4  # above the smallest month, within the scatter
-    assert abs(found['kwh'] - 31 * 27) < 2
+    assert 4 < found['base_kwh_day'] < 5  # above the month on holiday
+    assert abs(found['kwh'] - 31 * 27) < 10
 
 
 def test_current_month_measurement_correction_is_applied_to_remaining_days():

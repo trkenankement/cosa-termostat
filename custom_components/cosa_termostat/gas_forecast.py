@@ -11,6 +11,7 @@ MIN_COVERAGE = 0.8
 MIN_DAYS = 7
 MIN_PERIODS = 4
 MIN_SPREAD = 48.0  # degree-hours/day, 2 K difference
+MIN_R2 = 0.65
 RATE_MAX_AGE = 90
 CALIBRATION_MAX_AGE = 400
 
@@ -66,11 +67,9 @@ def _fit(rows):
     if slope <= 0 or base < 0:
         return None
     residual = sum(w * (y - base - slope * x) ** 2 for x, y, w in rows)
-    # Months without heating lie on both sides of the line: only a base beyond its scatter is impossible.
-    if base > min(y for _x, y, _w in rows) + sqrt(residual / weight):
-        return None
     r2 = 1 - residual / yy
-    if r2 < 0.65:
+    # The base may exceed the smallest period: a month on holiday uses less hot water than the others.
+    if r2 < MIN_R2:
         return None
     return base, slope, sqrt(residual / weight), r2, min(x for x, _y, _w in rows), max(x for x, _y, _w in rows)
 
