@@ -23,12 +23,12 @@ TICK = 60  # s between two samples of the room and the heat demand (__init__.py)
 OUTPUT_PERIOD = WRITE_INTERVAL  # a boiler entity is not written more often anyway
 HAND_PERIOD = 24 * 3600  # one value for a week, from the forecast of the coming days
 RECORDS_PERIOD = 3600  # no forecast: the past week tells it, and the forecast is asked for again
+RESTORED = 600  # s after a start in which the value of the last run comes back
 RETRY = 5  # s between two attempts while there is no advice yet
 WRITE_STEP = 1.0
 COLD_SPAN = 7 * 24 * 3600  # hand setting covers the coldest hour of a week
 TARGET_HOLD = 1800  # a target counts for the hand setting once it was kept this long
 ADVICE_K = 2.0  # raise only when the week needs this much more
-SET_STEP = 5  # hand values in round steps: 40, 45, 50, ...
 LOWER_MARGIN = 6.0  # lower only when the value is this much too high
 ADVICE_LOWER_AFTER = 24 * 3600  # a lower setting is suggested after it held a day
 MAX_WEATHER_AGE = 3 * 3600
@@ -90,17 +90,14 @@ def _hand_value(cfg, need, applied):
 
     Keep the current value while it covers the week's need and is not far
     above it (the relay cuts any surplus; condensing loses ~1 %); otherwise
-    jump to a round step that will hold for weeks, not to the exact need.
+    exactly what the week needs. ``applied`` is None when nothing is to be kept.
     """
     limits = flow.hand_limits(cfg)
     if not limits:
         return None
     low, high = limits
-    step = min(high, max(low, SET_STEP * math.ceil(need / SET_STEP)))
-    if applied is None:
-        return flow.clamp(int(step), low, high)
-    if need > applied + ADVICE_K or need <= applied - LOWER_MARGIN:
-        return flow.clamp(int(step), low, high)
+    if applied is None or need > applied + ADVICE_K or need <= applied - LOWER_MARGIN:
+        return flow.clamp(math.ceil(need), low, high)
     return flow.clamp(int(round(applied)), low, high)
 
 
@@ -181,6 +178,11 @@ class FlowAdvisor:
         self._latest = None  # (moment, offset) of a boiler set by hand
         self.coldest_ahead = None  # async function: C, or None without a forecast
         self._ahead: float | None = None  # what it said last
+        # The value set by hand and since when; 0 when it is older than this note.
+        applied = stored.get('applied')
+        is_noted = isinstance(applied, list) and len(applied) == 2 and all(flow.stored_number(v) for v in applied)
+        self._applied = (applied[0], applied[1]) if is_noted else None
+        self._older_until = monotonic() + RESTORED if 'flow_config' in stored and 'applied' not in stored else 0
         last_sample = stored.get('advice_checked')
         self._last_advice_sample = last_sample if flow.stored_number(last_sample) else None
         self.limit = None
@@ -297,6 +299,10 @@ class FlowAdvisor:
         runtime.flow_report = report
         self.last_report = (now, report)
         self._latest = None if m.automatic else (m, offset)
+        if m.applied is not None and (self._applied is None or self._applied[0] != m.applied):
+            is_older = self._applied is None and monotonic() < self._older_until
+            self._applied = (m.applied, 0 if is_older else now)
+            self._save()
         if write and not m.disturbed and not m.fixed:
             await self._write(report['flow'])
 
@@ -308,7 +314,7 @@ class FlowAdvisor:
         else:
             # Not the target of this moment: the program changes it several times a day.
             period = RECORDS_PERIOD if self._ahead is None else HAND_PERIOD
-            basis = (m.cfg, offset, m.applied, max(g for _t, _x, g in self.cold))
+            basis = (m.cfg, offset, m.applied, m.fixed, max(g for _t, _x, g in self.cold))
         if (
             self._result is not None
             and basis == self._basis
@@ -356,6 +362,14 @@ class FlowAdvisor:
             return {}
         m, offset = self._latest
         return flow.calculate(m.cfg, m.target, m.outdoor, m.room, offset)
+
+    def heated(self, now) -> dict:
+        """How often the value set by hand warmed the room within a week, from the stored heating runs."""
+        stats = self.runtime.statistics
+        if self._applied is None or stats is None or self.entry.options.get('flow_output_entity'):
+            return {}
+        reached, missed = stats.thermal.outcomes(now, max(self._applied[1], now - COLD_SPAN))
+        return {'heated': {'reached': reached, 'missed': missed}}
 
     def _begin(self, now) -> bool:
         """Periodic save and a clock set back; True when this minute may teach."""
@@ -494,7 +508,7 @@ class FlowAdvisor:
         cold = min(x for _t, x, _g in self.cold) if self._ahead is None else self._ahead
         comfort = max(g for _t, _x, g in self.cold)
         need = self.steady.update(flow.manual_setting(m.cfg, comfort, cold, offset))
-        manual = _hand_value(m.cfg, need, m.applied)
+        manual = _hand_value(m.cfg, need, None if m.fixed else m.applied)  # fixed: only told, not to be followed
         delta = None if m.applied is None or manual is None else round(manual - m.applied, 1)
         report = {
             'manual': manual,
@@ -636,6 +650,7 @@ class FlowAdvisor:
             'bound': self.bound.to_json(),
             'cold': [list(h) for h in self.recorded_cold] if self.entry.options.get('history_outdoor', True) else [],
             'mode': self.runtime.boiler_mode,
+            'applied': None if self._applied is None else list(self._applied),
             'advice_checked': self._last_advice_sample if self.advice_sign == -1 else None,
             'advice': (
                 [self.advice_sign, self.advice_since] if self.advice_sign and self.advice_since is not None else None

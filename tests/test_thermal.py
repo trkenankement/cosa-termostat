@@ -3,7 +3,7 @@ import json
 import pytest
 
 from custom_components.cosa_termostat.statistics import LocalStatistics
-from custom_components.cosa_termostat.thermal import Thermal
+from custom_components.cosa_termostat.thermal import Run, Thermal
 
 
 def reading(heat, room=21, target=22, window=False):
@@ -263,3 +263,17 @@ def test_a_damaged_warm_up_is_not_restored():
         damaged = {**good, 'warming': {**good['warming'], **change}}
         assert LocalStatistics(damaged, now=110).warming is None
     assert LocalStatistics({**good, 'warming': [1]}, now=110).warming is None
+
+
+def test_which_runs_warmed_the_room():
+    hour = 3600
+    t = Thermal({}, 0)
+    t.runs = [
+        Run(0, 20, 22, hour, 22.2),  # before the asked time
+        Run(1 * hour, 20, 22, 2 * hour, 21.8),  # reached
+        Run(3 * hour, 20, 22, 4 * hour, 21.0),  # short: the target went down
+        Run(5 * hour, 20, 22, 8 * hour, 21.0),  # three hours were not enough
+        Run(9 * hour, 20, 22, 20 * hour, 22.2),  # after the asked time
+    ]
+    assert t.outcomes(10 * hour, hour) == (1, 1)
+    assert t.outcomes(10 * hour, 9 * hour) == (0, 0)
