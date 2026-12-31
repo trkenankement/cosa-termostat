@@ -119,6 +119,19 @@ class FlowAdvisorTests(unittest.TestCase):
         self.assertEqual(self.counted(adv, 3 * 24 * 60, 0.0), [0, 1440, 2880])
         self.assertGreater(len(adv.evidence), 170)  # the room and the heat demand are still noted every minute
 
+    def test_the_value_stays_while_the_forecast_is_asked_for(self):
+        adv, _, runtime = advisor({})
+        seen = []
+
+        async def coldest():
+            seen.append(runtime.flow_report and runtime.flow_report['manual'])
+            return -2.0
+
+        adv.coldest_ahead = coldest
+        self.tick(adv, 0.0)
+        self.tick(adv, 86400.0)
+        self.assertEqual(seen, [None, runtime.flow_report['manual']])
+
     def test_forecast_is_asked_for_again_when_it_was_missing(self):
         adv, _, runtime = advisor({})
         self.forecast(adv, None, -2.0)

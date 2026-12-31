@@ -287,6 +287,8 @@ class FlowAdvisor:
         result = self._standing(m, offset)
         if result is None:
             if not m.automatic and self.coldest_ahead is not None:
+                # A slow weather service must not empty the sensor meanwhile.
+                runtime.flow_report = self.last_report[1] if self.last_report else None
                 self._ahead = await self.coldest_ahead()
                 if runtime.closed or runtime.statistics_closing:
                     return
