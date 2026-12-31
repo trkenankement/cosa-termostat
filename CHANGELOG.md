@@ -3,6 +3,7 @@
 ## Yayımlanmamış
 
 - "Bu ay ve önceki 3 ay" karşılaştırması ayın ilk 7 günü kaydedilene kadar bekler; tek günlük gaz büyük ve yanıltıcı bir yüzde gösterebiliyordu.
+- Isı raporu, hiçbir ekranda gösterilmeyen eski dönem karşılaştırmasını artık hesaplamaz.
 
 ## 2026.9
 

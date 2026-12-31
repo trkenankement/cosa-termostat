@@ -127,12 +127,13 @@ def test_gas_records_that_come_a_day_late_are_still_compared(open_panel):
     expect(projection).to_contain_text('46.0 m³')
 
 
-@pytest.mark.parametrize('days', [0, 1, 6, 7])
-def test_the_first_week_of_a_month_is_not_compared(open_panel, days):
+# The gas records of the last days can still be missing: (day of the month, days with gas).
+@pytest.mark.parametrize('today, days', [(1, 0), (4, 0), (2, 1), (10, 6), (8, 7)])
+def test_the_first_week_of_a_month_is_not_compared(open_panel, today, days):
     periods = [dict(period) for period in REPORT['periods'][:3]]
     if days:
         periods.append({'span': ['2026-12-01', f'2026-12-{days:02}'], 'm3': 9 * days, 'kwh': 96 * days, 'days': days})
-    now = f'2026-12-{days + 1:02}T09:00:00Z'
+    now = f'2026-12-{today:02}T09:00:00Z'
     forecast = {'available': False, 'month': ['2026-12-01', '2026-12-31'], 'reason': 'early'}
     script = panel_page.FULL + ANSWER % json.dumps({**REPORT, 'periods': periods, 'gas_forecast': forecast})
     page = open_panel(panel_page.PHONE, script, now=now)
