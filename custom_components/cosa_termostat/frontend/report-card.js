@@ -64,7 +64,6 @@ function monthSpan(anchor,offset=0) {
 }
 const spanDays = span => (Date.parse(span[1])-Date.parse(span[0]))/86400000+1;
 const validAmount=p=>p&&Number.isFinite(p.kwh)&&p.kwh>=0;
-const validCost=p=>p&&Number.isFinite(p.cost)&&p.cost>=0;
 const nextDay = value=>new Date(Date.parse(value)+86400000).toISOString().slice(0,10);
 function recordedInterval(periods,span) {
   if (span[0]>span[1]) return null;
@@ -88,7 +87,7 @@ export function selectedRuns(panel) {
 
 /** This month against the same month a year ago; last month only where the weather's part is known. */
 export function gasCard(panel) {
-  const { t: { gas }, format, report: { answer } } = panel;
+  const { t: { gas }, report: { answer } } = panel;
   if (!answer?.available) return null;
   const { gas: source, month_comparison: found } = answer, words = gas.month;
   const card = (...body) => h('section.surface.folded', { id: 'gas' },
