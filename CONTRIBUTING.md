@@ -65,13 +65,13 @@ python3 -m pytest -q tests/browser
 - Gerçek bir Home Assistant, yapay bir termostat ve tarayıcıyla çalışan uçtan uca testler: [tests/e2e](tests/e2e/README.md).
 - Çekme isteklerinde aynı testleri GitHub da çalıştırır; Home Assistant testleri hem en düşük desteklenen hem de güncel sürümle yapılır.
 
-### On yıllık benzetim
+### Yirmi yıllık benzetim
 
-`tests/ten_years.py` uydurma bir evin on yılını üretir: farklı kışlar, kayıtsız günler, bir ay eksik dış sıcaklık, ağustos tatilleri, yedinci yılda yalıtım, dokuzuncu yılda 1 °C yüksek hedef. Evin gerçek değerleri bilindiği için panelin söylediği her sayı doğrusuyla karşılaştırılır (`tests/test_ten_years.py`).
+`tests/long_history.py` uydurma bir evin yirmi yılını üretir: farklı kışlar, kayıtsız günler, bir ay eksik dış sıcaklık, ağustos tatilleri, yedinci yılda yalıtım, dokuzuncu yılda 1 °C yüksek hedef. Evin gerçek değerleri bilindiği için panelin söylediği her sayı doğrusuyla karşılaştırılır (`tests/test_long_history.py`).
 
-1. Bir istatistik ya da gaz formülünü değiştirmeden önce `python3 -m tests.ten_years` çıktısını saklayın.
+1. Bir istatistik ya da gaz formülünü değiştirmeden önce `python3 -m tests.long_history` çıktısını saklayın.
 2. Değişiklikten sonra yeniden çalıştırıp yılları karşılaştırın.
-3. `python3 -m pytest -q tests/test_ten_years.py` geçmelidir. Bir sınırı gevşetmeniz gerekiyorsa nedenini çekme isteğine yazın.
+3. `python3 -m pytest -q tests/test_long_history.py` geçmelidir. Bir sınırı gevşetmeniz gerekiyorsa nedenini çekme isteğine yazın.
 
 ## Kod kuralları
 

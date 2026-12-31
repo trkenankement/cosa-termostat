@@ -1,4 +1,4 @@
-"""Ten made-up years of one flat, for the tests of the statistics and the gas estimates.
+"""Twenty made-up years of one flat, for the tests of the statistics and the gas estimates.
 
 The flat's own figures are known here, so every estimate can be compared with the right answer.
 Each year brings something else: see ``EVENTS``. ``minutes`` sends a year through the real recorder,
@@ -17,7 +17,7 @@ from typing import NamedTuple
 from custom_components.cosa_termostat import gas
 from custom_components.cosa_termostat.statistics import BASE, OUTDOOR, SIZE, TOLERANCES, LocalStatistics
 
-FIRST, YEARS = 2027, 10
+FIRST, YEARS = 2027, 20
 ZONE = timezone(timedelta(hours=3))  # Istanbul has no summer time
 DAY = 86400
 STEP = 60
@@ -63,7 +63,7 @@ def weather() -> dict[date, float]:
     while day.year < FIRST + YEARS:
         spell = 0.8 * spell + chance.gauss(0, 1.5)
         season = cos((day.timetuple().tm_yday - 25) / 365 * 2 * pi)  # 1 in January, -1 in July
-        kind = COLDER[day.year - FIRST] if day.year >= FIRST else 0
+        kind = COLDER[(day.year - FIRST) % len(COLDER)] if day.year >= FIRST else 0
         days[day] = 15 - 9.5 * season + kind * max(0, season) + spell
         day += timedelta(days=1)
     return days
@@ -188,7 +188,7 @@ def stamp(day: date, hour: int = 0) -> float:
 
 
 def show() -> None:
-    """The years as a table: python3 -m tests.ten_years"""
+    """The years as a table: python3 -m tests.long_history"""
     from custom_components.cosa_termostat import home_report
 
     stats, heated = hourly()

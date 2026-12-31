@@ -1,4 +1,4 @@
-"""Ten years of records: what the panel tells is compared with what really happened (ten_years.py)."""
+"""Ten and twenty years of records: what the panel tells is compared with what really happened (long_history.py)."""
 
 from datetime import date, timedelta
 from functools import lru_cache
@@ -10,7 +10,7 @@ import pytest
 from custom_components.cosa_termostat import home_report
 from custom_components.cosa_termostat.statistics import LocalStatistics
 
-from . import ten_years as t
+from . import long_history as t
 
 ZONE = 'Europe/Istanbul'
 ALL_YEARS = range(t.FIRST, t.FIRST + t.YEARS)
@@ -33,14 +33,15 @@ def month_after(first):
 
 @lru_cache(maxsize=1)
 def reports():
-    """{day: report} as the panel would have shown it on the 9th and the 20th of every month."""
+    """{day: report} as the panel would have shown it on the 9th or the 20th, in turns, of every month."""
     stats, _heated, used = past()
     found = {}
     for year in ALL_YEARS:
-        for day in (date(year, month, number) for month in range(1, 13) for number in (9, 20)):
+        for day in (date(year, month, (9, 20)[(year + month) % 2]) for month in range(1, 13)):
             now = t.stamp(day)
             known = LocalStatistics(now=now)
-            known.hours = {hour: row for hour, row in stats.hours.items() if now - 600 * t.DAY <= hour < now}
+            recent = range(int(now) - 600 * t.DAY, int(now), 3600)
+            known.hours = {hour: stats.hours[hour] for hour in recent if hour in stats.hours}
             known.through = now
             found[day] = home_report.report(known, ZONE, now, t.meter(used, day))
     return found
@@ -121,19 +122,25 @@ def test_the_month_end_estimate_is_there_every_year_and_near():
         errors.append(abs(found['kwh'] - real) / real)
         inside += found['low_kwh'] <= real <= found['high_kwh']
     assert len(errors) > 200
-    assert mean(errors) < 0.22 and inside / len(errors) > 0.7
+    assert mean(errors) < 0.18 and inside / len(errors) > 0.75
 
 
-def test_ten_years_survive_the_file():
+@pytest.mark.parametrize('years', [10, 20])
+def test_long_histories_survive_the_file(years):
     stats, _heated, _used = past()
-    now = t.stamp(END)
-    text = json.dumps(stats.data())
-    assert len(text) < 25_000_000
+    last = date(t.FIRST + years, 1, 1)
+    now = t.stamp(last)
+    shorter = LocalStatistics(now=now)
+    shorter.hours = {hour: row for hour, row in stats.hours.items() if hour < now}
+    shorter.through = now
+    text = json.dumps(shorter.data())
+    assert len(text) < 1_500_000 * years
     again = LocalStatistics(json.loads(text), now)
     again.prune(now, 36500)
-    assert again.hours.keys() == stats.hours.keys()
-    dates = {'start': f'{t.FIRST}-01-01', 'end': f'{t.FIRST + 2}-12-31'}
-    old, new = (kept.summary('custom', 0.5, ZONE, now, **dates) for kept in (stats, again))
-    assert new['heat'] == pytest.approx(old['heat'], abs=60)
+    assert again.hours.keys() == shorter.hours.keys()
+    for first in (date(t.FIRST, 1, 1), date(last.year - 3, 1, 1)):  # the oldest and the latest three years
+        dates = {'start': str(first), 'end': f'{first.year + 2}-12-31'}
+        old, new = (kept.summary('custom', 0.5, ZONE, now, **dates) for kept in (stats, again))
+        assert new['heat'] == pytest.approx(old['heat'], abs=60)
     with pytest.raises(ValueError):  # one answer covers three years at most
-        again.summary('custom', 0.5, ZONE, now, start=f'{t.FIRST}-01-01', end=f'{t.FIRST + 9}-12-31')
+        again.summary('custom', 0.5, ZONE, now, start=f'{t.FIRST}-01-01', end=f'{last.year - 1}-12-31')

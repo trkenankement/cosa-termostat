@@ -113,6 +113,22 @@ class _Month:
         return self.remaining + len(self.unobserved)
 
 
+def _a_year_before(day: date) -> date:
+    return day.replace(year=day.year - 1, day=28 if (day.month, day.day) == (2, 29) else day.day)
+
+
+def _need_to_come(daily, month: _Month, recent: float) -> float:
+    """Heat need of a day of the rest of the month: between the last days and the same days a year ago.
+
+    The last days alone miss that spring gets warmer and autumn colder; last year alone misses this year's weather.
+    """
+    first = _a_year_before(month.today)
+    known = _values(daily, first, first + timedelta(days=month.remaining), 4)
+    if len(known) < MIN_COVERAGE * month.remaining:
+        return recent
+    return (recent + sum(known.values()) / len(known)) / 2
+
+
 def _by_weather(daily, month: _Month) -> dict | None:
     """From the heat need, as earlier periods relate it to gas. None: they do not cover this weather."""
     x_now = median(month.recent)
@@ -137,8 +153,9 @@ def _by_weather(daily, month: _Month) -> dict | None:
         calibration = month.actual / expected
     heat = sum(own.get(d, x_now) for d in month.unobserved)
     missing_weather = sum(d not in own for d in month.unobserved)
+    to_come = _need_to_come(daily, month, x_now)
     spread = max(x_now - min(month.recent), max(month.recent) - x_now, 24.0)
-    kwh = month.actual + calibration * (base * modeled_days + slope * (heat + x_now * month.remaining))
+    kwh = month.actual + calibration * (base * modeled_days + slope * (heat + to_come * month.remaining))
     # Two sources of uncertainty: fit residual and observed recent weather variability.
     error = max(
         0.1 * (kwh - month.actual),
@@ -220,7 +237,8 @@ def forecast(daily, periods, today):
     """Current calendar month, as of the last completed local day.
 
     Historical completed periods calibrate the gas model. No future weather
-    is known: remaining days hold the recent recorded weather/heat behavior.
+    is known: remaining days hold the recent recorded weather/heat behavior,
+    averaged with the same days a year ago when they were recorded.
     The range is an explicit scenario envelope, not a probability interval.
     """
     start = today.replace(day=1)
