@@ -2,6 +2,7 @@
 
 import asyncio
 from datetime import timedelta
+from time import monotonic
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -22,6 +23,7 @@ from pytest_homeassistant_custom_component.common import (  # noqa: E402
 
 import custom_components.cosa_termostat as integration  # noqa: E402
 from custom_components.cosa_termostat import flow_options, home_report, panel, repairs, statistics_ha  # noqa: E402
+from custom_components.cosa_termostat.flow_ha import RETRY  # noqa: E402
 from tests.fakes import FakeRuntime  # noqa: E402
 from tests.ha import test_ha_errors  # noqa: E402
 from tests.ha.test_ha_errors import entity_id  # noqa: E402
@@ -101,7 +103,7 @@ async def test_timers_reach_the_program_control_and_the_flow_advice(hass, simula
     runtime = simulation.runtime_data
     ticks = []
     control = SimpleNamespace(tick=AsyncMock(side_effect=lambda now: ticks.append(now.tzinfo is not None)))
-    advisor = SimpleNamespace(tick=AsyncMock(side_effect=lambda: ticks.append('advice')))
+    advisor = SimpleNamespace(tick=AsyncMock(side_effect=lambda: ticks.append('advice')), is_waiting=lambda: False)
     for name in ('remove_tick', 'remove_flow_tick'):
         getattr(runtime, name)()
     monkeypatch.setattr(runtime, 'flow_advisor', advisor)
@@ -114,6 +116,35 @@ async def test_timers_reach_the_program_control_and_the_flow_advice(hass, simula
         runtime.remove_control_tick()
         runtime.remove_control_tick = None
     assert ticks.count('advice') == 1 and True in ticks
+
+
+async def test_flow_advice_does_not_wait_for_the_minute_tick(hass, simulation):
+    runtime, advisor = simulation.runtime_data, simulation.runtime_data.flow_advisor
+    flow = entity_id(hass, 'sensor', simulation, 'flow_temperature')
+    advised = hass.states.get(flow).state
+    runtime.remove_flow_tick()  # only the first advice, not the minute tick
+    runtime.remove_flow_tick = None
+
+    async def second(number):
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=number))
+        await hass.async_block_till_done()
+        runtime.refresh()
+        await hass.async_block_till_done()
+
+    runtime.flow_report, advisor.tried_at = None, monotonic()
+    await second(2)
+    assert hass.states.get(flow).state == 'unknown'  # tried a moment ago
+    advisor.tried_at -= RETRY
+    await second(4)
+    assert float(advised) and hass.states.get(flow).state == advised
+    assert advisor.ticked_at is None and not advisor.is_waiting()  # no boiler entity was written
+
+
+async def test_flow_advice_waits_for_the_thermostat(hass, simulation, monkeypatch):
+    runtime, advisor = simulation.runtime_data, simulation.runtime_data.flow_advisor
+    runtime.flow_report = advisor.tried_at = None
+    monkeypatch.setattr(runtime, 'snapshot', lambda: None)
+    assert not advisor.is_waiting() and advisor.tried_at is None
 
 
 async def test_program_change_by_home_assistant_reaches_the_panel(hass, hass_ws_client, simulation):

@@ -263,8 +263,15 @@ async def test_flow_entry_and_live_device(hass, monkeypatch, socket_enabled):
     assert state.attributes['current_temperature'] == 21.4
     assert state.attributes['target_temp_step'] == 0.1 and state.attributes['max_temp'] == 32
     assert state.attributes['hvac_action'] == 'heating'
-    source = [s for s in hass.states.async_all('sensor') if s.state == 'nuvia']
-    assert source, 'time source sensor'
+    assert entry.runtime_data.device_clock()[0] == 'nuvia'
+    from homeassistant.helpers import entity_registry as er
+
+    clock = [
+        e
+        for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        if 'clock_offset' in e.unique_id
+    ]
+    assert [e.disabled_by for e in clock] == [er.RegistryEntryDisabler.INTEGRATION]
 
     from homeassistant.components.climate import ClimateEntityFeature
 

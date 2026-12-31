@@ -145,7 +145,7 @@ Kendi programınızı da **Şu anki programı şablon olarak kaydet** ile saklay
   - Süren çevrim, ancak öbürlerinin ortalamasını aşınca hesaba girer. Böylece yeni bir ısıtma başladığında ortalama birden düşmez.
 - **Son 24 saat ortalama oda sıcaklığı**: Ölçülen süreye göre ağırlıklı ortalamadır. Saatlik kayıtların kapsamı nedeniyle 24 saat penceresinin başlangıcındaki kısmi saat dahil edilmez; eksik ölçüm tahmin edilmez.
 
-Normal yeniden başlatmada mevcut istatistiklerden hesaplanır. Kayıtlı veri yoksa sensör kullanılamıyor görünür; gerçekten ölçülen sıfır ısıtma talebi ise 0'dır. Kesinti süresi, kaybolmuş ölçümler veya silinmiş geçmiş uydurulmaz.
+Normal yeniden başlatmada mevcut istatistiklerden hesaplanır. Kayıtlı veri yoksa sensör "Bilinmiyor" gösterir; gerçekten ölçülen sıfır ısıtma talebi ise 0'dır. Kesinti süresi, kaybolmuş ölçümler veya silinmiş geçmiş uydurulmaz.
 
 Beş sensör varsayılan olarak kapalıdır: **Ayarlar → Cihazlar ve hizmetler → COSA Termostat → Cihaz → Varlıklar** bölümünde istediklerinizi etkinleştirip ayrı ayrı panonuza ekleyin. Home Assistant'ın kendi Recorder geçmişi etkin sensörlerin durumlarını kaydedebilir. Sensörlerde uzun vadeli istatistik sınıfı yoktur; ham durum geçmişini de istemiyorsanız Recorder yapılandırmanızın mevcut include/exclude kurallarına bu beş gerçek varlık kimliğini dahil etmeyecek şekilde ayarlayın ([Recorder belgeleri](https://www.home-assistant.io/integrations/recorder/#configure-filter)). Entegrasyon Recorder ayarlarını kendiliğinden değiştirmez. Mevcut Recorder yapılandırmasına, gerçek varlık kimliklerinizi kullanarak örneğin şunları ekleyebilirsiniz (ayrı bir ikinci `recorder:` bölümü oluşturmayın):
 

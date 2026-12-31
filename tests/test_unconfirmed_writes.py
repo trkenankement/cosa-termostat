@@ -526,8 +526,11 @@ class ResyncTests(unittest.IsolatedAsyncioTestCase):
                 for _ in range(count):
                     self.device.telemetry(node=ID.node, temperature=21.4, humidity=50.0)
                 self.device.writer.write(w.packet(0xC0))
-                await asyncio.sleep(0.2)
-                self.assertEqual(self.c.session != session, ends)
+                if ends:
+                    await self.wait(lambda: self.c.session != session)
+                else:
+                    await asyncio.sleep(0.2)
+                    self.assertEqual(self.c.session, session)
                 self.device.task.cancel()
                 self.device.writer.close()
                 await self.wait(lambda: self.c.session is None)

@@ -50,6 +50,9 @@ def test_daily_things_first_and_technical_things_folded(open_panel):
     technical = page.locator('details', has_text='Teknik ayrıntılar')
     expect(technical.get_by_text('dBm')).to_be_hidden()
     page.locator('summary', has_text='Teknik ayrıntılar').click()
+    expect(technical.get_by_text('Son 7 günün en soğuk saati')).to_be_visible()
+    page.evaluate("flow.cold_from = 'forecast'; ui().poll()")
+    expect(technical.get_by_text('Önümüzdeki günlerin en düşüğü')).to_be_visible()
     for text in ('−63 dBm', '3 gün 4 sa', '0,6 sn', '2.0.8'):
         expect(technical.get_by_text(text, exact=True)).to_be_visible()
 
