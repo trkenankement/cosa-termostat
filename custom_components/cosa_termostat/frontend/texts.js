@@ -838,6 +838,7 @@ const TABLE = {
     dailySuffix: ['/g\u00fcn', '/day'],
     smartComparison: ['Bu ay ve \u00f6nceki 3 ay', 'This month vs previous 3 months'],
     smartComparisonMissing: ['Kar\u015f\u0131la\u015ft\u0131rma i\u00e7in yeterli kay\u0131t yok.', 'Insufficient records for comparison.'],
+    smartComparisonEarly: [(days, needed) => `Bu ayın ${days} günü kayıtlı; ${needed} gün dolunca karşılaştırılır.`, (days, needed) => `${days} of this month's days recorded; compared after ${needed} days.`],
     smartCoverage: [(span,count,days)=>span+' \u00b7 referans '+count+'/3 ay ('+days+' g\u00fcn)', (span,count,days)=>span+' \u00b7 reference '+count+'/3 months ('+days+' days)'],
     smartCurrentGas: ['Bu ay g\u00fcnl\u00fck gaz', 'This month daily gas'],
     smartPreviousGas: ['\u00d6nceki aylar g\u00fcnl\u00fck gaz', 'Prior months daily gas'],

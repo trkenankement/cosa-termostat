@@ -1,5 +1,9 @@
 # Sürüm notları
 
+## Yayımlanmamış
+
+- "Bu ay ve önceki 3 ay" karşılaştırması ayın ilk 7 günü kaydedilene kadar bekler; tek günlük gaz büyük ve yanıltıcı bir yüzde gösterebiliyordu.
+
 ## 2026.9
 
 - Program sayfası, sıradaki sıcaklık artışından sonra odanın ne zaman ısınacağını ve o saatte sıcak olması için ne zaman başlamak gerektiğini yazar. Yalnız bilgidir, programı değiştirmez.
