@@ -91,7 +91,13 @@ def test_simulation_and_history():
         browser = instance.open_browser()
         browser.open_tab('statistics')
         browser.click('#stats-30')
-        answer = [call for call in browser.calls if call.type == 'cosa_termostat/statistics'][-1].result
+        # A newly started calendar month can legitimately have no heating yet.
+        # Check the previous complete month of the seeded history instead.
+        calls = browser.click('#stats-prev')
+        call = [call for call in calls if call.type == 'cosa_termostat/statistics'][-1]
+        assert call.message['days'] == 'calendar_month'
+        assert call.message['entry_id'] == instance.entry_id
+        answer = call.result
         assert answer['heat'] > 0
         assert answer['hours_stored'] > 1500
         browser.select_entry(instance.simulation_entry_id)

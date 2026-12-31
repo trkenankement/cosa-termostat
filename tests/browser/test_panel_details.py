@@ -109,6 +109,8 @@ def test_a07_last_device_and_tab_after_closing_the_browser_tab(open_panel):
 def test_a10_a16_copying_needs_days_chosen_by_the_user(page):
     tab(page, 'program')
     open_section(page, 'Başka günlere kopyala')
+    # Select a known source day so Friday is always an available copy target.
+    page.locator('#grid-day-0').click()
     assert page.locator('[id^=copy-day-][aria-pressed=true]').count() == 0
     page.locator('#copy-apply').click()
     expect(status(page).locator('.statusText')).to_have_text('Önce kopyalanacak günleri seçin.')
