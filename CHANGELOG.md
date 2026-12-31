@@ -5,6 +5,7 @@
 - İstatistik sayfası artık her açılışta içinde bulunulan günü, haftayı, ayı ya da yılı gösterir. Oklarla gidilen eski tarih saklanıyor ve sayfa sonraki açılışta orada kalıyordu. Telefon uygulamasına 10 dakikadan uzun bir aradan sonra dönünce de aynısı geçerlidir.
 - "Bu değer evi ısıtıyor mu?" satırı ve ısıtma sayıları kalktı. Petek suyu kartı artık yalnız ne yapacağınızı söyler: ev bu değerle ısınıyorsa değiştirmeye gerek olmadığını, yetmiyorsa hangi değeri deneyeceğinizi. Söyleyecek bir şey yoksa boş satır göstermez.
 - Gaz kartında "Geçen yıl aynı ay (kayıtlı)" yazısı "Geçen yıl aynı ay" oldu.
+- "Isınma hızı" (dk/°C) ve "Soğuma hızı" (°C/sa) artık aynı biçimde yazılır: **1 °C ısınma süresi** ve **1 °C soğuma süresi**, saat ve dakika olarak.
 
 ## 2026.14
 

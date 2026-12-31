@@ -168,8 +168,8 @@ Aynı sekmenin altındaki iki bölüm yalnız bilgi verir, termostata komut gön
 
 | Ne yazar? | Ne demek? | Ne gerekir? |
 | --- | --- | --- |
-| **Isıyı tutma** | Isıtma kapalıyken odanın saatte kaç derece soğuduğu. Küçük olması iyidir | 12 saat ısıtmasız kayıt |
-| **Isınma hızı** | 1 °C ısınmanın kaç dakika sürdüğü ve evin kaçta ısınacağı | 3 ısınma |
+| **1 °C soğuma süresi** | Isıtma kapalıyken odanın 1 °C soğuması ne kadar sürer. Uzun olması iyidir | 12 saat ısıtmasız kayıt |
+| **1 °C ısınma süresi** | Isıtma çalışırken evin 1 °C ısınması ne kadar sürer. Kısa olması iyidir | 3 ısınma |
 | **Isınma tahmininin hatası** | Tahmin edilen ısınma süresinin gerçekten ortalama ne kadar saptığı | Haftalık program ve son 90 günde 10 tahmin |
 | **Isıtma çevrimleri** | Seçili dönemin son beş çevrimi: süresi, oda sıcaklığı ve eksikse nedeni | İstatistik kaydı |
 | **Hava 1 °C soğuyunca ek gaz** | Dışarısı 1 °C soğudukça giden ek gaz | Gaz kaynağı ve dış sıcaklık kaydı |

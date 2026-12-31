@@ -225,8 +225,8 @@ def test_report_in_turkish(open_panel):
     card = page.locator('#home-report')
     expect(card.locator('details')).not_to_have_attribute('open', '')
     expand(page, '#home-report')
-    expect(card.locator('#report-holding')).to_contain_text('0,31')
-    expect(card.locator('#report-warming')).to_contain_text('35')
+    expect(card.locator('#report-holding')).to_contain_text('1 °C soğuma süresi3 sa 15 dk')
+    expect(card.locator('#report-warming')).to_contain_text('1 °C ısınma süresi35 dk')
     expect(card.locator('#report-loss')).to_contain_text('9,0')
     expect(card.locator('#report-loss')).to_contain_text('0,42')
     expect(page.locator('#gas')).not_to_contain_text('Kalan fark')  # old rolling comparison
@@ -563,12 +563,12 @@ def test_selected_report_changes_and_forecast_does_not(open_panel):
     )
     card = expand(page, '#home-report')
     behavior = expand(page, '#heating-behavior')
-    expect(card.locator('#report-holding')).to_contain_text('0.31')
+    expect(card.locator('#report-holding')).to_contain_text('3 h 15 min')
     expect(behavior).to_contain_text('5.0 min')
     projection = page.locator('#gas-projection')
     before = projection.inner_text()
     page.locator('#stats-30').click()
-    expect(card.locator('#report-holding')).to_contain_text('0.52')
+    expect(card.locator('#report-holding')).to_contain_text('1 h 55 min')
     expect(card.locator('#report-warming')).to_contain_text('Insufficient data')
     expect(behavior).to_contain_text('5.0 min')  # of 90 days, whatever period is shown
     assert projection.inner_text() == before
