@@ -30,11 +30,11 @@ Faturanızı ya da sayacınızı Home Assistant'ta **Ayarlar → Panolar → Ene
 
 Günlük sayaç kayıtları takvim aylarına göre gruplanır. Tüketimin sıfır olduğu kayıtlı günler sayaç sıklığına dahildir. Birkaç gün kayıt yoksa Home Assistant o günlerin gazını sonraki ilk kayda ekler. Boşluk aynı ay içindeyse ayın toplamı doğrudur ve dönem bölünmez. Boşluk ay sonunu aşıyorsa gaz iki aya paylaştırılamaz: o günler ve sonraki ilk kayıt hesaba katılmaz.
 
-## Isıyı tutma
+## 1 °C soğuma süresi
 
-Isıtmanın kapalı olduğu tam saatlerde odanın saatte kaç derece soğuduğu. Isıtma kapandıktan sonraki ilk saat, petekler hâlâ sıcak olduğu için sayılmaz. Seçili dönemde en az 12 uygun tam saat gerekir; ısıtmasız ilk saat ve sonraki iki ölçüm dönemin içinde olmalıdır. Güneşli saatler ve komşu daireler soğumayı yavaşlatır, bu yüzden değer yalnız binanın değil, evin yaşanan hâlidir.
+Isıtmanın kapalı olduğu tam saatlerde odanın saatte kaç derece soğuduğundan bulunur ve beş dakikaya yuvarlanır. Isıtma kapandıktan sonraki ilk saat, petekler hâlâ sıcak olduğu için sayılmaz. Seçili dönemde en az 12 uygun tam saat gerekir; ısıtmasız ilk saat ve sonraki iki ölçüm dönemin içinde olmalıdır. Güneşli saatler ve komşu daireler soğumayı yavaşlatır, bu yüzden değer yalnız binanın değil, evin yaşanan hâlidir.
 
-## Isınma hızı
+## 1 °C ısınma süresi
 
 Ölçüm için oda başlangıçta hedeften en az 1 °C soğuk olmalıdır. İlk ısı talebi ve odanın hedefin 0,2 °C altına ulaştığını gösteren yeni sıcaklık bildirimi gerekir. Bu eşik yalnızca rapora aittir. Termostatın açma ve kapama ayarları değişmez.
 

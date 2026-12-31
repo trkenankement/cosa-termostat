@@ -176,6 +176,6 @@ Cihaz yapılandırmasında `hcSlope`, `controlSetpointHC`, `controlSetpointMin`,
 
 Kombiyi bilerek tek bir değerde (ör. 45 °C) tutmak isterseniz kartın üstünden **Sabit tut** seçin. Röleli kombide fazla ısıyı termostat zaten keser; bu yüzden sabit modda "düşürün" uyarısı yoktur ve eğri önerisi yalnız bilgi olarak görünür. Uyarı yalnız ölçülürse gelir: son 3 saatte kombi neredeyse sürekli çalışmış (≥ %95) ve oda hedefin en az 0,5 K altında kalmışsa değer o hava için yetmiyordur.
 
-**Bu değer evi ısıtıyor mu?** satırı, son 7 günde bu değerle yapılan kayıtlı ısıtmalara bakar: oda hedefe (en çok 0,2 °C altına) ulaştıysa başarılı, en az 3 saat ısıtıp ulaşamadıysa başarısız sayılır. Hedef düşürüldüğü için erken biten ısıtmalar sayılmaz. Kayıtlardan geldiği için yeniden başlatmada sıfırlanmaz; kombideki değeri değiştirince baştan başlar.
+Kart ayrıca son 7 günde bu değerle yapılan kayıtlı ısıtmalara bakıp sonucu tek cümleyle söyler: ev bu değerle ısınıyor mu, yetmiyorsa hangi değer denenmeli. Oda hedefe (en çok 0,2 °C altına) ulaştıysa ısıtma başarılı, en az 3 saat ısıtıp ulaşamadıysa başarısız sayılır. Hedef düşürüldüğü için erken biten ısıtmalar sayılmaz. Kayıt yoksa ya da sonuç belirsizse bir şey yazmaz.
 
 Not: varsayılan 60/45 petek varsayımıyla 45 °C, 22 °C oda için yaklaşık +10 °C dış sıcaklığa kadar yeter. Ev 45 °C ile soğukta da ısınıyorsa petekler hesaptan büyüktür; ölçüme dayalı uyarı bu yüzden eğriden daha güvenilirdir. Yoğuşma açısından 45 °C ile eğriyi izlemek arasında mevsim boyunca yaklaşık ±%1 fark vardır.

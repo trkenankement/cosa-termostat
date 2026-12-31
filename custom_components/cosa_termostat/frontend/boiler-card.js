@@ -76,18 +76,18 @@ function fixedPart(panel, flow) {
   return [
     !isKnown && h('p.notice', null, boiler.askValue),
     h('div.facts', null, fact(boiler.fixedValue, valueSteps(panel, flow)), fact(boiler.adviceInfo, whole(format, flow.manual))),
-    isKnown && warmsRow(panel, flow),
-    isKnown && flow.adequacy === 'short' && tooLow(panel, flow),
+    isKnown && (flow.adequacy === 'short' ? tooLow(panel, flow) : verdict(panel, flow)),
     h('p.small', null, boiler.explanation),
   ];
 }
 
-/** From the heating runs on record, so a restart does not empty it; what is measured right now comes first. */
-function warmsRow({ t: { boiler } }, { heated, adequacy }) {
+/** What to do, from the heating runs of the last week. Without a clear answer there is nothing to say. */
+function verdict({ t: { boiler }, format }, { heated, boiler_set: value, manual }) {
   const { reached = 0, missed = 0 } = heated ?? {};
-  const runs = reached + missed;
-  const answer = adequacy === 'short' ? 'short' : !runs ? 'unknown' : !missed ? 'yes' : reached ? 'partly' : 'no';
-  return row('flame', boiler.warms, boiler.warmed[answer], runs ? boiler.warmedNote(runs, reached) : boiler.warmedNone);
+  const current = whole(format, value);
+  if (reached && !missed) return h('p', { id: 'boiler-verdict' }, boiler.warmsHome(current));
+  if (missed <= reached) return null;
+  return noticeBox('warn', 'flame', { id: 'boiler-verdict' }, boiler.doesNotWarm(current, manual > value && whole(format, manual)));
 }
 
 function tooLow(panel, flow) {

@@ -23,6 +23,7 @@ import { textsFor } from './texts.js';
 import { checkedView } from './view.js';
 
 const POLL = 5000;
+const AWAY = 10 * 60000; // hidden this long, the page is opened anew
 const POLL_SOON = 1500; // locked by another command or being loaded: normally a moment
 const READ_ENTRIES = 10000; // a device can be renamed, removed, reloaded or switched off
 const READ_TIMEOUT = 15000;
@@ -119,6 +120,8 @@ class CosaTermostatPanel extends HTMLElement {
   /** Too narrow for the timetable of quarter hours. */
   get isPhone() { return this.#phone.matches; }
 
+  #leftAt = null; // when the page was hidden
+
   #onResize = () => this.render();
 
   connectedCallback() {
@@ -143,7 +146,14 @@ class CosaTermostatPanel extends HTMLElement {
   }
 
   #leaving = event => {
-    if (event.type === 'pagehide' || document.hidden) this.temperatures.sendNow();
+    if (event.type === 'pagehide' || document.hidden) {
+      this.temperatures.sendNow();
+      this.#leftAt ??= Date.now();
+      return;
+    }
+    // The phone app keeps the page for hours; coming back to it is a new look.
+    if (this.#leftAt !== null && Date.now() - this.#leftAt >= AWAY) this.stats.toNow();
+    this.#leftAt = null;
   };
 
   // ---- a visit: one user, one connection, from opening the panel to leaving it
@@ -451,7 +461,9 @@ class CosaTermostatPanel extends HTMLElement {
 
   go(tab) {
     if (tab !== this.tab) this.feedback.dropSuccess();
+    const isOpened = tab !== this.tab;
     this.tab = tab;
+    if (isOpened && tab === 'statistics') this.stats.toNow();
     this.#rememberPlace();
     this.render();
     if (tab === 'statistics' && this.isLoaded) void this.stats.read();

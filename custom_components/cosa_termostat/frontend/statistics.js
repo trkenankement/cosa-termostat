@@ -90,12 +90,12 @@ export class Statistics {
     this.#readAgain();
   }
 
-  restorePeriod(period, anchor) {
-    this.period = period;
-    if (validDay(anchor) && anchor <= this.today()) {
-      const dates = calendarRange(period, anchor, this.today());
-      this.anchor = dates.end === this.today() ? null : dates.start;
-    } else this.anchor = null;
+  /** Whoever comes to the page wants today, not where the arrows were left. Dates typed in stay for this visit. */
+  toNow() {
+    if (this.anchor === null) return;
+    this.anchor = null;
+    this.picked = null;
+    this.#readAgain();
   }
 
   chooseTolerance(tolerance) {
@@ -108,13 +108,6 @@ export class Statistics {
     this.#panel.keepPreferences();
     void this.read();
     if(this.#panel.report.isOld()) void this.#panel.report.read();
-  }
-
-  restoreDates(start, end) {
-    if (this.#problemOf(start, end)) return;
-    this.dates = { start, end };
-    this.customRange = { start, end };
-    this.period = 'custom';
   }
 
   chooseDates() {
