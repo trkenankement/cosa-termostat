@@ -76,10 +76,18 @@ function fixedPart(panel, flow) {
   return [
     !isKnown && h('p.notice', null, boiler.askValue),
     h('div.facts', null, fact(boiler.fixedValue, valueSteps(panel, flow)), fact(boiler.adviceInfo, whole(format, flow.manual))),
-    isKnown && row('timer', boiler.adequacy, boiler.adequate[flow.adequacy] ?? boiler.adequate.unknown),
+    isKnown && warmsRow(panel, flow),
     isKnown && flow.adequacy === 'short' && tooLow(panel, flow),
     h('p.small', null, boiler.explanation),
   ];
+}
+
+/** From the heating runs on record, so a restart does not empty it; what is measured right now comes first. */
+function warmsRow({ t: { boiler } }, { heated, adequacy }) {
+  const { reached = 0, missed = 0 } = heated ?? {};
+  const runs = reached + missed;
+  const answer = adequacy === 'short' ? 'short' : !runs ? 'unknown' : !missed ? 'yes' : reached ? 'partly' : 'no';
+  return row('flame', boiler.warms, boiler.warmed[answer], runs ? boiler.warmedNote(runs, reached) : boiler.warmedNone);
 }
 
 function tooLow(panel, flow) {

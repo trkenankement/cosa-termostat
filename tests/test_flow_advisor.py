@@ -36,6 +36,7 @@ def _stub_homeassistant():
 
 _stub_homeassistant()
 from custom_components.cosa_termostat import flow_ha  # noqa: E402
+from custom_components.cosa_termostat.thermal import Run, Thermal  # noqa: E402
 from tests.fakes import FakeRuntime, FakeSnapshot  # noqa: E402
 
 
@@ -466,15 +467,61 @@ class FlowAdvisorTests(unittest.TestCase):
                     self.tick(adv, minute * 60)
                 self.assertEqual(len(calls), 1440 // interval)
 
-    def test_hand_value_keeps_current_and_uses_round_steps(self):
+    def test_hand_value_keeps_current_or_tells_the_exact_need(self):
         cfg = flow_ha.flow.settings({})
-        self.assertEqual(flow_ha._hand_value(cfg, 43.0, None), 45)
+        self.assertEqual(flow_ha._hand_value(cfg, 43.0, None), 43)
+        self.assertEqual(flow_ha._hand_value(cfg, 51.2, None), 52)  # never less than the need
         self.assertEqual(flow_ha._hand_value(cfg, 43.0, 45.0), 45)  # covers it: keep
         self.assertEqual(flow_ha._hand_value(cfg, 46.0, 45.0), 45)  # within 2 K: keep
-        self.assertEqual(flow_ha._hand_value(cfg, 47.5, 45.0), 50)  # next round step
+        self.assertEqual(flow_ha._hand_value(cfg, 47.5, 45.0), 48)  # what the week needs
         self.assertEqual(flow_ha._hand_value(cfg, 40.0, 45.0), 45)  # 5 K over: keep
-        self.assertEqual(flow_ha._hand_value(cfg, 38.5, 45.0), 40)  # far over: lower
+        self.assertEqual(flow_ha._hand_value(cfg, 38.5, 45.0), 39)  # far over: lower
         self.assertEqual(flow_ha._hand_value(cfg, 30.0, None), cfg['min_flow'])
+
+    def test_a_value_kept_on_purpose_does_not_hide_the_exact_need(self):
+        adv, _, runtime = advisor({}, trim=0.0)
+        self.forecast(adv, 6.0)
+        self.tick(adv, 1000.0)
+        need = runtime.flow_report['manual']
+        runtime.boiler_set = need + 4.0
+        self.tick(adv, 1060.0)
+        self.assertEqual(runtime.flow_report['manual'], need + 4)  # followed: it covers the week, nothing to do
+        runtime.boiler_mode = 'fixed'
+        self.tick(adv, 1120.0)
+        self.assertEqual((runtime.flow_report['manual'], runtime.flow_report['advice']), (need, None))
+
+    def heated(self, stored, value, runs, at):
+        """The verdict on ``value`` at ``at``, set or restored at 1000000."""
+        adv, _, runtime = advisor({})
+        adv = flow_ha.FlowAdvisor(adv.hass, adv.entry, runtime, adv.store, stored)
+        runtime.statistics = SimpleNamespace(thermal=Thermal({}, 0))
+        runtime.statistics.thermal.runs = runs
+        runtime.boiler_set = value
+        self.tick(adv, 1000000.0)
+        return adv.heated(at)['heated']
+
+    def test_the_set_value_is_judged_on_the_runs_since_it_was_set(self):
+        before, after = Run(990000, 20, 22, 995000, 22), Run(1010000, 20, 22, 1015000, 21.8)
+        runs, later = [before, after], 1020000
+        self.assertEqual(self.heated({'applied': [45.0, 900000]}, 45.0, runs, later), {'reached': 2, 'missed': 0})
+        self.assertEqual(self.heated({'applied': [45.0, 900000]}, 50.0, runs, later), {'reached': 1, 'missed': 0})
+        self.assertEqual(self.heated({}, 45.0, runs, later), {'reached': 1, 'missed': 0})
+        # Stored by an older version, which did not note when: the value is taken as an old one.
+        self.assertEqual(self.heated({'flow_config': {}}, 45.0, runs, later), {'reached': 2, 'missed': 0})
+        # Only a week counts.
+        week = 7 * 86400
+        self.assertEqual(self.heated({'flow_config': {}}, 45.0, runs, 1000000 + week), {'reached': 1, 'missed': 0})
+
+    def test_the_verdict_survives_a_restart(self):
+        adv, _, runtime = advisor({})
+        runtime.boiler_set = 45.0
+        saved = []
+        adv.store.async_delay_save = lambda data, *_: saved.append(data())
+        self.tick(adv, 1000.0)
+        self.assertEqual(saved[-1]['applied'], [45.0, 1000.0])
+        again = flow_ha.FlowAdvisor(adv.hass, adv.entry, runtime, adv.store, saved[-1])
+        self.tick(again, 5000.0)
+        self.assertEqual(again._applied, (45.0, 1000.0))
 
     def test_refresh_does_not_double_learn_or_write(self):
         adv, hass, runtime = advisor({}, trim=0.0)

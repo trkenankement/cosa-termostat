@@ -4,6 +4,8 @@ from dataclasses import dataclass, asdict, fields
 
 MAX_GAP = 90  # s between two readings that follow each other
 BRIDGED = 900  # s without readings that a run survives when it heats before and after, such as a restart
+WARM = 0.2  # C below the target that counts as reached
+TRIED = 3 * 3600  # s; a shorter run below the target ended because the target went down
 REASONS = (None, 'start', 'gap', 'changed')
 
 
@@ -127,6 +129,13 @@ class Thermal:
             'late': sum(a - e > 600 for e, a in measured),
             'fixed_late': sum(a > 4200 for _, a in measured),
         }
+
+    def outcomes(self, now, since) -> tuple[int, int]:
+        """(reached the target, did not in three hours) of the runs that began after ``since``."""
+        runs = [r for r in self.runs if since <= r.start and r.end <= now]
+        reached = [r.final >= r.target - WARM for r in runs]
+        missed = [not warm and r.end - r.start >= TRIED for r, warm in zip(runs, reached)]
+        return sum(reached), sum(missed)
 
     def report(self, now, *, since=None):
         rows = [r for r in reversed(self.runs) if r.end <= now and (since is None or r.start >= since)]
