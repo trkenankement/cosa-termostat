@@ -119,7 +119,7 @@ Kendi programınızı da **Şu anki programı şablon olarak kaydet** ile saklay
 
 ## Geçmiş ve istatistikler
 
-**İstatistik** sekmesinin üstünden dönemi seçin: **Gün**, **Hafta**, **Ay**, **Yıl** veya **Özel**. Önceki ve sonraki oklar takvim dönemini değiştirir. Hafta pazartesi başlar; ay ve yıl takvime göre hesaplanır. Devam eden dönem yalnız bugüne kadar olan kayıtları kapsar. Gün saatlik, hafta ve ay günlük, yıl aylık gösterilir. Seçilen dönem ve geçmişteki konumu aynı tarayıcıda hatırlanır.
+**İstatistik** sekmesinin üstünden dönemi seçin: **Gün**, **Hafta**, **Ay**, **Yıl** veya **Özel**. Önceki ve sonraki oklar takvim dönemini değiştirir. Hafta pazartesi başlar; ay ve yıl takvime göre hesaplanır. Devam eden dönem yalnız bugüne kadar olan kayıtları kapsar. Gün saatlik, hafta ve ay günlük, yıl aylık gösterilir. Gün, hafta, ay ya da yıl seçiminiz aynı tarayıcıda hatırlanır; sayfa her açılışta içinde bulunulan dönemi gösterir.
 
 | Bölüm | Ne söyler? |
 | --- | --- |

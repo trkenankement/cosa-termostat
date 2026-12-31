@@ -809,7 +809,7 @@ const TABLE = {
       monthCost: ['Ay sonu maliyet tahmini', 'Month-end cost estimate'],
       monthGas: ['Ay sonu gaz tahmini', 'Month-end gas estimate'],
       heading: ['Ay sonu gaz ve maliyet tahmini', 'Month-end gas and cost estimate'],
-      benchmark: ['Geçen yıl aynı ay (kayıtlı)', 'Same month last year (recorded)'],
+      benchmark: ['Geçen yıl aynı ay', 'Same month last year'],
       benchmarkNote: [span => `${span} · Hava farkı hesaba katılmadı.`, span => `${span} · The difference in weather is not counted.`],
       range: [(low, high) => `Tahmini aralık: ${low} – ${high}`, (low, high) => `Estimated range: ${low} – ${high}`],
       recorded: ['Bu ay kayıtlı tüketim', 'Recorded consumption this month'],
@@ -1081,19 +1081,14 @@ const TABLE = {
     decrease: ['Kombi değerini azalt', 'Decrease boiler value'],
     increase: ['Kombi değerini artır', 'Increase boiler value'],
     fixedValue: ['Sabit değer', 'Fixed value'],
-    warms: ['Bu değer evi ısıtıyor mu?', 'Does this value warm the home?'],
-    warmed: {
-      yes: ['Evet', 'Yes'],
-      partly: ['Her zaman değil', 'Not always'],
-      no: ['Hayır', 'No'],
-      short: ['Şu anda yetmiyor', 'Not right now'],
-      unknown: ['Henüz bilinmiyor', 'Not known yet'],
-    },
-    warmedNote: [
-      (runs, reached) => `Son 7 günde bu değerle ${runs} ısıtma oldu, ${reached} kez hedefe ulaşıldı.`,
-      (runs, reached) => `${runs} heating runs with this value in the last 7 days, the target was reached ${reached} times.`,
+    warmsHome: [
+      value => `Ev ${value} ile ısınıyor, kombide bir şey değiştirmenize gerek yok.`,
+      value => `The home gets warm with ${value}, there is nothing to change on the boiler.`,
     ],
-    warmedNone: ['Son 7 günde bu değerle tamamlanan ısıtma yok.', 'No completed heating with this value in the last 7 days.'],
+    doesNotWarm: [
+      (value, next) => `${value} evi ısıtmaya yetmiyor${next ? `, kombide ${next} deneyin` : ''}.`,
+      (value, next) => `${value} is not enough to warm the home${next ? `, try ${next} on the boiler` : ''}.`,
+    ],
     askValue: [
       'Kombinizde ayarlı kalorifer suyu sıcaklığını girin: + ya da − ile kombide gördüğünüz değere gelin. Yeterli olup olmadığı ondan sonra gösterilir.',
       'Enter the heating water temperature that is set on your boiler: use + or − to reach the value shown there. Only then can the panel tell whether it is enough.',

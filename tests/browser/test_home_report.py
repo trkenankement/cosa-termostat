@@ -769,6 +769,6 @@ def test_prior_year_benchmark_is_not_a_weather_forecast(open_panel):
         },
     )
     projection = page.locator('#gas-projection')
-    expect(projection).to_contain_text('Ge\u00e7en y\u0131l ayn\u0131 ay (kay\u0131tl\u0131)')
+    expect(projection).to_contain_text('Geçen yıl aynı ay1 Ara')
     expect(projection).to_contain_text('Hava farkı hesaba katılmadı.')
     expect(projection.locator('#gas-projection-value')).to_have_count(0)

@@ -327,21 +327,29 @@ def test_a36_unknown_boiler_value_is_asked_first(page):
 
 
 @pytest.mark.parametrize(
-    'heated, adequacy, answer, note',
+    'heated, manual, told',
     [
-        ({'reached': 4, 'missed': 0}, None, 'Evet', '4 ısıtma oldu, 4 kez'),
-        ({'reached': 3, 'missed': 1}, 'ok', 'Her zaman değil', '4 ısıtma oldu, 3 kez'),
-        ({'reached': 0, 'missed': 2}, None, 'Hayır', '2 ısıtma oldu, 0 kez'),
-        ({'reached': 4, 'missed': 0}, 'short', 'Şu anda yetmiyor', '4 ısıtma oldu'),
-        ({'reached': 0, 'missed': 0}, None, 'Henüz bilinmiyor', 'tamamlanan ısıtma yok'),
-        (None, None, 'Henüz bilinmiyor', 'tamamlanan ısıtma yok'),
+        ({'reached': 4, 'missed': 0}, 52, 'Ev 48 °C ile ısınıyor, kombide bir şey değiştirmenize gerek yok.'),
+        ({'reached': 1, 'missed': 2}, 52, '48 °C evi ısıtmaya yetmiyor, kombide 52 °C deneyin.'),
+        ({'reached': 0, 'missed': 2}, 45, '48 °C evi ısıtmaya yetmiyor.'),
+        ({'reached': 2, 'missed': 2}, 52, None),
+        ({'reached': 0, 'missed': 0}, 52, None),
+        (None, 52, None),
     ],
 )
-def test_a36_whether_the_set_value_warms_the_home(page, heated, adequacy, answer, note):
-    with_flow(page, heated=heated, adequacy=adequacy)
-    line = page.locator('.flowAdvice .deviceRow', has_text='Bu değer evi ısıtıyor mu?')
-    expect(line.locator('.deviceValue')).to_have_text(answer)
-    expect(line).to_contain_text(note)
+def test_a36_the_card_says_what_to_do_or_nothing(page, heated, manual, told):
+    with_flow(page, heated=heated, adequacy=None, manual=manual)
+    expect(page.locator('.flowAdvice')).to_contain_text('Sabit değer')
+    if told:
+        expect(page.locator('#boiler-verdict')).to_have_text(told)
+    else:
+        expect(page.locator('#boiler-verdict')).to_have_count(0)
+
+
+def test_a36_what_is_measured_now_comes_first(page):
+    with_flow(page, heated={'reached': 4, 'missed': 0})
+    expect(page.locator('.flowAdvice')).to_contain_text('yetmiyor')
+    expect(page.locator('#boiler-verdict')).to_have_count(0)
 
 
 def test_a36_the_first_press_starts_at_the_recommended_value(page):

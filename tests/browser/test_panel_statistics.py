@@ -287,16 +287,19 @@ def test_one_chosen_day_has_no_daily_mean(open_panel, day, asked):
     expect(page.locator('.statHero .demandAverage b')).to_have_text('15 sa 0 dk')
 
 
-def test_chosen_dates_are_there_at_the_next_visit(open_panel):
+def test_chosen_dates_stay_for_this_visit_only(open_panel):
     page = open_panel(setup=THREE_DAYS, now=NOW)
     tab(page, 'statistics')
     choose_dates(page, '2026-12-01', '2026-12-03')
-    page.evaluate('ui().remove();mount()')
+    tab(page, 'device')
     tab(page, 'statistics')
     expect(page.locator('#shown-range')).to_have_text('1 Ara – 3 Ara 2026')
     expect(page.locator('#stats-start')).to_have_count(0)
     page.locator('#stats-edit-custom').click()
     expect(page.locator('#stats-start')).to_have_value('2026-12-01')
+    page.evaluate('ui().remove();mount()')
+    tab(page, 'statistics')
+    expect(page.locator('#stats-7')).to_have_attribute('aria-pressed', 'true')
 
 
 @pytest.mark.parametrize(('size', 'font'), [(PHONE, 32), (DESKTOP, 16)], ids=['phone', 'desktop'])
@@ -424,16 +427,41 @@ def test_calendar_week_crosses_year_and_day_uses_ha_zone(open_panel):
     assert requested()[0] == 'yesterday'
 
 
-def test_last_view_and_past_anchor_are_remembered(open_panel):
+def in_february(open_panel):
     page = open_panel(setup=FULL, now='2028-03-01T09:00:00Z')
     tab(page, 'statistics')
     page.locator('#stats-30').click()
     page.locator('#stats-prev').click()
     expect(page.locator('#stats-range')).to_have_text('Şubat 2028')
-    page.evaluate('ui().remove();mount()')
-    tab(page, 'statistics')
-    expect(page.locator('#stats-range')).to_have_text('Şubat 2028')
     assert page.evaluate("(({start,end})=>[start,end])(sent('statistics').at(-1))") == ['2028-02-01', '2028-02-29']
+    return page
+
+
+@pytest.mark.parametrize('back', ['a new visit', 'another tab', 'an old choice'])
+def test_the_page_opens_at_today_and_keeps_only_the_kind_of_period(open_panel, back):
+    page = in_february(open_panel)
+    if back == 'another tab':
+        tab(page, 'device')
+    else:
+        page.evaluate('ui().remove()')
+        if back == 'an old choice':  # as earlier versions kept it
+            page.evaluate("""localStorage.setItem('cosa-termostat:prefs', JSON.stringify(
+              {...JSON.parse(localStorage.getItem('cosa-termostat:prefs')), anchor: '2028-02-01'}))""")
+        page.evaluate('mount()')
+    tab(page, 'statistics')
+    expect(page.locator('#stats-30')).to_have_attribute('aria-pressed', 'true')
+    expect(page.locator('#stats-range')).to_contain_text('Mart 2028')
+    assert page.evaluate("(({start,end})=>[start,end])(sent('statistics').at(-1))") == ['2028-03-01', '2028-03-01']
+
+
+@pytest.mark.parametrize(('minutes', 'shown'), [(9, 'Şubat 2028'), (10, 'Mart 2028')])
+def test_the_phone_app_comes_back_to_today_after_a_while(open_panel, minutes, shown):
+    page = in_february(open_panel)
+    hide = "hidden=>{Object.defineProperty(document,'hidden',{value:hidden,configurable:true});document.dispatchEvent(new Event('visibilitychange'));}"
+    page.evaluate(hide, True)
+    page.clock.set_fixed_time(f'2028-03-01T09:{minutes:02}:00Z')
+    page.evaluate(hide, False)
+    expect(page.locator('#stats-range')).to_contain_text(shown)
 
 
 def test_the_statistics_are_there_before_their_tab_is_opened(open_panel):
