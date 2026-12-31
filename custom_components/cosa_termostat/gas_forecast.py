@@ -12,8 +12,14 @@ MIN_DAYS = 7
 MIN_PERIODS = 4
 MIN_SPREAD = 48.0  # degree-hours/day, 2 K difference
 MIN_R2 = 0.65
+COLD_DAY = 24.0  # K h a day: with less the home hardly needs heating
+AWAY = (
+    0.4  # of the unheated periods, those with the least gas: holidays (Statistics Netherlands leaves out 2 of 5 months)
+)
 RATE_MAX_AGE = 90
 CALIBRATION_MAX_AGE = 400
+NEAR = 3  # days before and after: one day of one year is chance
+FADES = 0.9  # a day: how much of the last days' weather is left; checked with 20 years of Istanbul's temperatures
 
 
 def _month_after(month):
@@ -49,6 +55,19 @@ def _values(daily, first, end, index):
             if isfinite(value) and value >= 0:
                 result[day] = value
     return result
+
+
+def at_home(used) -> list[float]:
+    """Gas a day of unheated periods without the lowest ones: people were away then."""
+    return sorted(used)[round(AWAY * len(used)) :]
+
+
+def _without_holidays(rows):
+    """The same for the periods of the model, as long as enough of them are left."""
+    mild = [y for x, y, _w in rows if x < COLD_DAY]
+    lowest = min(at_home(mild), default=0.0)
+    kept = [row for row in rows if row[0] >= COLD_DAY or row[1] >= lowest]
+    return kept if len(kept) >= MIN_PERIODS else rows
 
 
 def _fit(rows):
@@ -113,20 +132,36 @@ class _Month:
         return self.remaining + len(self.unobserved)
 
 
-def _a_year_before(day: date) -> date:
-    return day.replace(year=day.year - 1, day=28 if (day.month, day.day) == (2, 29) else day.day)
+def years_before(day: date, years: int) -> date:
+    return day.replace(year=day.year - years, day=28 if (day.month, day.day) == (2, 29) else day.day)
+
+
+def _usual_need(daily, today: date, days: int) -> list[float]:
+    """Heat need of each of the next days in the years before. Empty: too few of them are recorded."""
+    usual, oldest = [], min(daily).year
+    for ahead in range(days):
+        found = []
+        for years in range(1, today.year - oldest + 1):
+            day = years_before(today, years) + timedelta(days=ahead)
+            near = _values(daily, day - timedelta(days=NEAR), day + timedelta(days=NEAR + 1), 4)
+            if len(near) > NEAR:
+                found.append(sum(near.values()) / len(near))
+        if found:
+            usual.append(sum(found) / len(found))
+    return usual if len(usual) >= MIN_COVERAGE * days else []
 
 
 def _need_to_come(daily, month: _Month, recent: float) -> float:
-    """Heat need of a day of the rest of the month: between the last days and the same days a year ago.
+    """Heat need of a day of the rest of the month.
 
-    The last days alone miss that spring gets warmer and autumn colder; last year alone misses this year's weather.
+    The weather of the last days fades into what the same days of earlier years needed: spring gets
+    warmer and autumn colder. Without earlier years it stays as it is.
     """
-    first = _a_year_before(month.today)
-    known = _values(daily, first, first + timedelta(days=month.remaining), 4)
-    if len(known) < MIN_COVERAGE * month.remaining:
+    usual = _usual_need(daily, month.today, month.remaining)
+    if not usual:
         return recent
-    return (recent + sum(known.values()) / len(known)) / 2
+    unusual = recent - usual[0]  # in the middle of the last days, NEAR days ago
+    return sum(max(0.0, need + unusual * FADES ** (NEAR + i)) for i, need in enumerate(usual)) / len(usual)
 
 
 def _by_weather(daily, month: _Month) -> dict | None:
@@ -139,6 +174,7 @@ def _by_weather(daily, month: _Month) -> dict | None:
         known = _values(daily, p.first, p.end, 4)
         if len(known) >= MIN_COVERAGE * p.days:
             rows.append((sum(known.values()) / len(known), p.kwh / p.days, p.days))
+    rows = _without_holidays(rows)
     fit = _fit(rows)
     if not fit or not fit[4] - MIN_SPREAD <= x_now <= fit[5] + MIN_SPREAD:
         return None
@@ -147,10 +183,14 @@ def _by_weather(daily, month: _Month) -> dict | None:
     calibration = 1.0
     covered = measured & own.keys()
     if len(measured) >= MIN_DAYS and len(covered) >= MIN_COVERAGE * len(measured):
-        expected = len(measured) * (base + slope * sum(own[d] for d in covered) / len(covered))
-        if expected <= 0 or not 0.5 <= month.actual / expected <= 1.5:
+        heating = slope * sum(own[d] for d in covered) / len(covered)
+        share = heating / (base + heating) if heating else 0.0
+        ratio = month.actual / (len(measured) * (base + heating)) if base + heating else 1.0
+        # Little hot water so far means that nobody was at home, not that the coming days need less.
+        # Only as far as the gas heats does this month tell something about the rest of it.
+        if share >= 0.5 and not 0.5 <= ratio <= 1.5:
             return {'reason': 'calibration'}
-        calibration = month.actual / expected
+        calibration = min(1.5, 1 + (ratio - 1) * share)
     heat = sum(own.get(d, x_now) for d in month.unobserved)
     missing_weather = sum(d not in own for d in month.unobserved)
     to_come = _need_to_come(daily, month, x_now)
@@ -237,8 +277,8 @@ def forecast(daily, periods, today):
     """Current calendar month, as of the last completed local day.
 
     Historical completed periods calibrate the gas model. No future weather
-    is known: remaining days hold the recent recorded weather/heat behavior,
-    averaged with the same days a year ago when they were recorded.
+    is known: the recent recorded weather/heat behavior fades into that of the
+    same days in earlier years. ``daily`` may hold any number of those.
     The range is an explicit scenario envelope, not a probability interval.
     """
     start = today.replace(day=1)
@@ -249,6 +289,8 @@ def forecast(daily, periods, today):
         'month': [start.isoformat(), (end - timedelta(days=1)).isoformat()],
         'through': (today - timedelta(days=1)).isoformat(),
     }
+    # Days with a reading of no gas are measured days too: nobody was at home.
+    idle = [p for p in periods if p.kwh == 0 and start <= p.first < p.end <= today]
     periods = valid_periods(periods, today)
     if not periods:
         return {**result, 'reason': 'gas'}
@@ -265,7 +307,7 @@ def forecast(daily, periods, today):
         return {**result, 'reason': 'early'}
     past = [p for p in periods if p.end <= start and p.end >= start - timedelta(days=CALIBRATION_MAX_AGE)]
     observed = [p for p in periods if start <= p.first < p.end <= today]
-    measured_days = {p.first + timedelta(days=n) for p in observed for n in range(p.days)}
+    measured_days = {p.first + timedelta(days=n) for p in [*observed, *idle] for n in range(p.days)}
     actual = sum(p.kwh for p in observed)
     own = _values(daily, start, today, 4)
     recent = _values(daily, today - timedelta(days=MIN_DAYS), today, 4)

@@ -171,6 +171,17 @@ def burnt(heated: dict[date, float]) -> dict[date, float]:
     }
 
 
+def upto(stats: LocalStatistics, now: float, days: int = 600) -> LocalStatistics:
+    """What was recorded at ``now``: the last days, and this season of all the years before."""
+    known = LocalStatistics(now=now)
+    for years in range(YEARS + 1):
+        end = int(now) - round(years * 365.25) * DAY + (40 * DAY if years else 0)
+        first = end - (80 if years else days) * DAY
+        known.hours.update((hour, stats.hours[hour]) for hour in range(first, end, 3600) if hour in stats.hours)
+    known.through = now
+    return known
+
+
 def price(day: date) -> float:
     """Money for 1 kWh; a third more every year."""
     return 1.5 * 1.33 ** (day.year - FIRST)
