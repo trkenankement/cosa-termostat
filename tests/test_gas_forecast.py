@@ -53,6 +53,46 @@ def test_period_regression_calibrates_and_anchors_measured_month():
     assert found['month'] == ['2026-12-01', '2026-12-31']
 
 
+def test_a_month_on_holiday_does_not_refuse_the_model():
+    daily, periods = {}, []
+    for month, degree, rate in ((6, 0, 4.7), (7, 0, 5.4), (8, 0, 2.6), (9, 20, 7.2), (10, 200, 25), (11, 340, 39.2)):
+        first, end = date(2026, month, 1), date(2026, month + 1, 1)
+        span(daily, first, end, degree)
+        periods.append(gas(first, end, rate))
+    span(daily, START, TODAY, 220)
+    periods.append(gas(START, TODAY, 27))
+    found = forecast(daily, periods, TODAY)
+    assert found['method'] == 'degree_hours'
+    assert 4 < found['base_kwh_day'] < 5  # above the month on holiday
+    assert abs(found['kwh'] - 31 * 27) < 10
+
+
+def test_the_rest_of_the_month_also_looks_at_last_year():
+    daily, periods = calibrated()
+    before = forecast(daily, periods, TODAY)
+    last_year = date(2025, 12, 15)
+    span(daily, last_year, last_year + timedelta(days=13), 320)
+    assert forecast(daily, periods, TODAY) == before  # 13 of 17 days are too few
+    span(daily, last_year, last_year + timedelta(days=17), 320)
+    found = forecast(daily, periods, TODAY)
+    assert found['kwh'] == 14 * 27 + 17 * 32  # need between 220 now and 320 then: 270
+    assert found['measured_kwh'] == before['measured_kwh']
+
+
+def test_last_year_of_a_leap_day():
+    daily, periods = {}, []
+    for month, degree in ((8, 20), (9, 100), (10, 220), (11, 340), (12, 300)):
+        first = date(2027, month, 1)
+        end = (first + timedelta(days=32)).replace(day=1)
+        span(daily, first, end, degree)
+        periods.append(gas(first, end, 5 + degree * 0.1))
+    today = date(2028, 2, 29)
+    span(daily, date(2028, 1, 1), today, 220)
+    span(daily, date(2027, 2, 28), date(2027, 3, 1), 320)
+    periods += [gas(date(2028, 1, 1), date(2028, 2, 1), 27), gas(date(2028, 2, 1), today, 27)]
+    assert forecast(daily, periods, today)['kwh'] == 28 * 27 + 32
+
+
 def test_current_month_measurement_correction_is_applied_to_remaining_days():
     daily, periods = calibrated()
     periods[-1] = gas(START, TODAY, 30)

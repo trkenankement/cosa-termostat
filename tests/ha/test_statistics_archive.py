@@ -51,9 +51,9 @@ def home(hass, real_storage, monkeypatch):
     return SimpleNamespace(hass=hass, entry=entry, clock=clock, start=start, save=save, files=files)
 
 
-async def fill(home):
+async def fill(home, days=DAYS):
     """All hours in the main file, none moved to a month's file yet."""
-    hours = {str(NOW - NOW % 3600 - h * 3600): [3600, 60] + [1] * (SIZE - 2) for h in range(1, DAYS * 24)}
+    hours = {str(NOW - NOW % 3600 - h * 3600): [3600, 60] + [1] * (SIZE - 2) for h in range(1, days * 24)}
     data = {'version': 2, 'through': NOW - 60, 'hours': hours, 'warmups': []}
     await Store(home.hass, 1, 'cosa_termostat_stats.home', private=True).async_save(data)
     return hours
@@ -179,3 +179,19 @@ async def test_a_damaged_row_costs_only_its_hour(home):
     await home.save(again)
     assert broken not in held(home.files()[month]) and len(held(home.files()[month])) == whole - 1
     await statistics_ha.close(again)
+
+
+async def test_ten_years_come_back_from_their_files(home):
+    old = await fill(home, 3650)
+    runtime = await home.start()
+    await home.save(runtime)
+    files = home.files()
+    assert files.pop('').stat().st_size < 20_000
+    assert 120 <= len(files) <= 122
+    again = await home.start()
+    assert again.statistics.hours.keys() >= {int(hour) for hour in old}
+    written = {month: path.stat().st_mtime_ns for month, path in files.items()}
+    home.clock.now += 86400
+    await home.save(again)  # the next day only the running month is written again
+    changed = [month for month, path in home.files().items() if month and written.get(month) != path.stat().st_mtime_ns]
+    assert len(changed) <= 2

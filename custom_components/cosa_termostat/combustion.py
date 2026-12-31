@@ -7,7 +7,7 @@ HHV, LHV = 890.3, 802.3  # kJ/mol CH4
 H2O_PER_FUEL = 2.0  # CH4 + 2 O2 -> CO2 + 2 H2O
 N2_PER_O2 = 3.76  # dry air, molar
 # Mean molar heat capacities 20-80 C, J/(mol K) (NIST webbook, Shomate).
-CP = {'CO2': 37.4, 'H2O': 33.6, 'O2': 29.4, 'N2': 29.1}
+CP = {'CO2': 38.3, 'H2O': 33.7, 'O2': 29.5, 'N2': 29.1}
 PRESSURE = 101.325  # kPa
 # BRE STP09/B02 (Hayton 2009) test points: ~9 % dry CO2 (excess air ~1.27),
 # flue ~5 K above the return water, casing loss 0.2-0.45 %.

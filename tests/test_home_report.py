@@ -325,10 +325,18 @@ class WeatherTests(unittest.TestCase):
     def test_summer_baseline_needs_recorded_absence_of_heating(self):
         start = datetime(2026, 7, 1, tzinfo=UTC)
         summer = gas.Period(start.date(), date(2026, 8, 1), 15.5, 155.0, None)
-        for days, heat in ((0, 0), (24, 0), (31, 1)):
+        for days, heat in ((0, 0), (24, 0), (31, 5)):  # heat: seconds of every hour
             stats = recorded(days, 25, heat, start=start)
             result = hr.report(stats, 'UTC', START.timestamp(), [summer])
             self.assertEqual(result['hot_water'], {'kwh_per_day': None, 'source': None})
+
+    def test_one_short_demand_does_not_spoil_a_summer_month(self):
+        start = datetime(2026, 7, 1, tzinfo=UTC)
+        summer = gas.Period(start.date(), date(2026, 8, 1), 15.5, 155.0, None)
+        stats = recorded(31, 25, 0, start=start)
+        next(iter(stats.hours.values()))[1] = 1200.0
+        result = hr.report(stats, 'UTC', START.timestamp(), [summer])
+        self.assertEqual(result['hot_water'], {'kwh_per_day': 5.0, 'source': 'summer'})
 
     def test_winter_demo_uses_its_own_baseline_only_when_explicit(self):
         stats, bills = self.home(8.2, 3.2)
@@ -419,6 +427,18 @@ class WeatherTests(unittest.TestCase):
         for bills in ([24, 21, 18, 15], [5, 10, 15, 20]):
             with self.subTest(bills=bills):
                 self.assertEqual(self.without_summer(bills)['hot_water'], {'kwh_per_day': None, 'source': None})
+
+    def test_a_month_on_holiday_does_not_refuse_the_line(self):
+        outdoor = (17.2, 17.0, 8.2, 3.2)
+        stats = recorded(120, lambda day: outdoor[day // 30], 900.0)
+        first = START.date()
+        bills = [
+            gas.Period(first + timedelta(days=30 * i), first + timedelta(days=30 * (i + 1)), kwh * 3, kwh * 30, None)
+            for i, kwh in enumerate((3.0, 6.2, 15.0, 20.0))
+        ]
+        result = hr.report(stats, 'UTC', (START + timedelta(days=120)).timestamp(), bills)
+        self.assertEqual(result['hot_water']['source'], 'fit')
+        self.assertAlmostEqual(result['hot_water']['kwh_per_day'], 3.7, delta=0.3)
 
     def test_equal_weather_tells_nothing_about_hot_water(self):
         stats = recorded(120, 5.0, 900.0)
