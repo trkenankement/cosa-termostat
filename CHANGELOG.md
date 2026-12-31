@@ -1,6 +1,6 @@
 # Sürüm notları
 
-## Yayımlanmamış
+## 2026.13
 
 - "Sık açılıp kapanma kaybı" artık eksi işaretiyle yazılmaz: −%0,1 yerine %0,1.
 - Önerilen petek suyu sıcaklığı, Home Assistant açıldıktan sonra bir dakika beklemeden, termostat bağlanıp hava durumu gelince görünür.
