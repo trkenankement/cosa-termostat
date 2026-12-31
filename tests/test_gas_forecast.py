@@ -3,8 +3,10 @@
 from datetime import date, timedelta
 from math import cos, pi
 
+import pytest
+
 from custom_components.cosa_termostat.gas import Period, periods as gas_periods
-from custom_components.cosa_termostat.gas_forecast import _usual_need, forecast, valid_periods
+from custom_components.cosa_termostat.gas_forecast import _enough, _usual_need, forecast, valid_periods
 
 START = date(2026, 12, 1)
 TODAY = date(2026, 12, 15)
@@ -19,6 +21,7 @@ def span(daily, start, end, demand, coverage=86400):
             coverage,
             demand * coverage / 86400,
             demand * coverage / 86400,
+            20 * coverage,
         ]
 
 
@@ -122,13 +125,49 @@ def test_without_the_course_of_the_year_the_weather_stays_as_it_is():
     today = date(2027, 4, 10)
     daily, periods, _need = seasons(date(2026, 11, 1), today)
     short = {day: row for day, row in daily.items() if (today - day).days < 89}
-    assert _usual_need(daily, today, 20) and not _usual_need(short, today, 20)
+    assert _usual_need(daily, today, 20, 17.2) and not _usual_need(short, today, 20, 17.2)
     never_heated = {day: [*row[:4], 0, *row[5:]] for day, row in daily.items()}
-    assert not _usual_need(never_heated, today, 20)
+    assert _enough(daily, today, 2.8) == pytest.approx(17.2) and _enough(never_heated, today, 2.8) is None
     no_seasons, _periods, _need = seasons(date(2026, 11, 1), today, swing=0.5)
-    assert not _usual_need(no_seasons, today, 20)
+    assert not _usual_need(no_seasons, today, 20, 17.2)
     later = {**daily, today + timedelta(days=1): [86400, 0, 50 * 86400, 86400, 0, 0, 20 * 86400]}
-    assert _usual_need(later, today, 20) == _usual_need(daily, today, 20)
+    assert _usual_need(later, today, 20, 17.2) == _usual_need(daily, today, 20, 17.2)
+
+
+def test_the_weather_forecast_tells_the_next_days():
+    today = date(2027, 1, 10)
+    daily, periods, need = seasons(date(2026, 1, 1), today)
+    daily[today - timedelta(days=2)][4] += 100  # one cold day: the weather varies
+    usual = forecast(daily, periods, today)
+    assert usual['weather_ahead'] == 0
+
+    def told(days, colder=5.0):
+        out = {today + timedelta(days=i): 17.2 - need[today + timedelta(days=i)] / 24 - colder for i in days}
+        return forecast(daily, periods, today, out)
+
+    five = told(range(1, 6))
+    assert five['weather_ahead'] == 5
+    # 5 K colder for five days is 60 kWh more; after them it fades instead of ending at once.
+    more = five['kwh'] - usual['kwh']
+    assert 60 + 60 < more < 22 * 12 * 0.7
+    # As usual: the same amount, but surer.
+    as_usual = told(range(1, 6), colder=0)
+    assert as_usual['kwh'] == pytest.approx(usual['kwh'], rel=0.01)
+    assert as_usual['high_kwh'] - as_usual['low_kwh'] < usual['high_kwh'] - usual['low_kwh']
+    # Today's own forecast, days after the seventh, of the past and of next month change nothing.
+    assert told([-1, 0, 8, 9]) == usual
+    assert told(range(-2, 20))['weather_ahead'] == 7
+    # A day or two are used as they are, and do not speak for the whole month.
+    two = told([1, 2])
+    assert two['weather_ahead'] == 2 and two['kwh'] - usual['kwh'] == pytest.approx(24, abs=1)
+
+
+def test_the_weather_forecast_ends_with_the_month():
+    today = date(2027, 1, 30)
+    daily, periods, need = seasons(date(2026, 1, 1), today)
+    ahead = {today + timedelta(days=i): 0.0 for i in range(1, 8)}
+    found = forecast(daily, periods, today, ahead)
+    assert found['modeled_days'] == 2 and found['weather_ahead'] == 1
 
 
 def summer(used):

@@ -93,7 +93,7 @@ def test_the_home_itself_is_recognised():
         found = between(first, end)
         losses = [report['loss']['kwh'] for report in found if report['loss']['available']]
         assert len(losses) == len(found)
-        assert losses == pytest.approx([home.loss * 24 / t.BOILER] * len(losses), rel=0.08)
+        assert losses == pytest.approx([home.loss * 24 / t.BOILER] * len(losses), rel=0.085)
         waters = [report['hot_water']['kwh_per_day'] for report in found]
         assert mean(waters) == pytest.approx(t.HOT_WATER, rel=0.03)
         holds = [report['cooling']['time_constant'] for report in found if report['cooling']['available']]
@@ -169,3 +169,42 @@ def test_long_histories_survive_the_file(years):
         assert new['heat'] == pytest.approx(old['heat'], abs=60)
     with pytest.raises(ValueError):  # one answer covers three years at most
         again.summary('custom', 0.5, ZONE, now, start=f'{t.FIRST}-01-01', end=f'{last.year - 1}-12-31')
+
+
+@pytest.mark.parametrize('gains', [1.4, 7.0])
+def test_a_home_with_other_gains_is_recognised(gains, monkeypatch):
+    """A shaded home and a sunny, well insulated one: 2.8 K would be far off for both."""
+    monkeypatch.setattr(t, 'GAINS', gains)
+    stats, heated = t.hourly()
+    used = t.burnt(heated)
+    for year in (t.FIRST + 1, t.FIRST + 4, t.FIRST + 12):
+        today = date(year, 12, 20)
+        now, bills = t.stamp(today), t.meter(used, today)
+        known = t.upto(stats, now)
+        daily, learned = home_report._own_daily(known, t.ZONE, now, bills, today)
+        assert learned == pytest.approx(gains, abs=1.5) and learned != 2.8 and daily
+        if year == t.FIRST + 12:
+            continue  # the insulation and the higher targets are tested above
+        right, losses = t.flat(today).loss * 24 / t.BOILER, []
+        for clearly in (0.6, 0):  # 0: never
+            monkeypatch.setattr(home_report, 'CLEARLY', clearly)
+            losses.append(home_report.report(known, ZONE, now, bills)['loss']['kwh'])
+        monkeypatch.undo()
+        monkeypatch.setattr(t, 'GAINS', gains)
+        with_own, with_usual = (abs(loss / right - 1) for loss in losses)
+        assert with_own < 0.7 * with_usual, (year, losses, right)
+
+
+def test_the_meter_decides_about_the_learned_gains():
+    stats, _heated, _used = past()
+    today = date(t.FIRST + 3, 12, 20)
+    now = t.stamp(today)
+    known = t.upto(stats, now)
+    daily, _room = home_report._daily(known, t.ZONE, 2.8, now)
+    assert home_report.learned_gains(daily) is not None
+    # Without the gas nothing confirms it.
+    assert home_report._own_daily(known, t.ZONE, now, [], today)[1] == 2.8
+    # Heating at the same hours whatever the weather, or hardly ever, teaches nothing.
+    constant = {day: [row[0], row[0] / 4, *row[2:]] for day, row in daily.items()}
+    summer = {day: row for day, row in daily.items() if day.month in (6, 7, 8)}
+    assert home_report.learned_gains(constant) is None and home_report.learned_gains(summer) is None

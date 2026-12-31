@@ -46,6 +46,7 @@ class SharedState:
     statistics_lock: Any = None
     statistics_failed = False  # the saved history could not be read
     gas_read = None  # (options, day, when, what the Energy page's gas source gave)
+    weather_ahead = None  # (source, when, {day: C}) by the weather forecast
     statistics_pending = False  # a delayed save is scheduled
     statistics_closing = False
     statistics_sealed: float = 0  # earlier hours are in the files of their months
