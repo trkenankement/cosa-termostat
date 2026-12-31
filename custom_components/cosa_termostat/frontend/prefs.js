@@ -11,19 +11,11 @@ export function restorePreferences(panel) {
   const kept = recall('prefs') ?? {};
   const known = (list, name) => (list.includes(kept[name]) ? kept[name] : DEFAULTS[name]);
   panel.dialStep = known(DIAL_STEPS, 'dialStep');
-  const { start, end } = kept.range ?? {};
-  if (kept.period === 'custom' && start && end) panel.stats.restoreDates(start, end);
-  else if (kept.period === 'yesterday') {
-    const yesterday = new Date(Date.parse(panel.stats.today()) - 86400000).toISOString().slice(0, 10);
-    panel.stats.restorePeriod(1, yesterday);
-  }
-  else panel.stats.restorePeriod(kept.period === 365 ? 'year' : known(PERIODS, 'period'), kept.anchor);
+  panel.stats.period = known(PERIODS, 'period'); // day, week, month or year, never the dates: a visit starts at today
   panel.stats.tolerance = known(TOLERANCES, 'tolerance');
 }
 
 export function keepPreferences(panel) {
-  const { dialStep, stats: { period, anchor, range, tolerance } } = panel;
-  remember('prefs', {
-    user: panel.hass.user.id, dialStep, period, anchor, range: period === 'custom' ? range : undefined, tolerance,
-  });
+  const { dialStep, stats: { period, tolerance } } = panel;
+  remember('prefs', { user: panel.hass.user.id, dialStep, period, tolerance });
 }

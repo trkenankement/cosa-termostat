@@ -35,14 +35,17 @@ const tile = (id,name,value,note,secondary,missing) => h('div.reportMetric',{id}
   h('span.kpiLabel.small',null,glyph({'report-holding':'wind','report-warming':'flame','report-loss':'signal'}[id]),h('span',null,name)),value && h('b',{class:missing?'behaviorMissing':''},value),secondary && h('span.reportSecondary',null,secondary),
   note && h('span.small',null,note));
 
-function holding({ t: { report,unit }, format }, { available, per_hour: perHour, outdoor, missing }) {
+/** Seconds in steps of five minutes; an estimate is not known better than that. */
+const roughly = seconds => Math.max(300, Math.round(seconds / 300) * 300);
+
+function holding({ t: { report }, format }, { available, per_hour: perHour, outdoor, missing }) {
   if (!available) return tile('report-holding',report.coolingTitle,'—',missing?report.holdingMissing(missing):report.holdingUnclear);
-  return tile('report-holding',report.coolingTitle,format.number(perHour,'°C/'+unit.hours,2),report.coolingContext(format.celsius(outdoor,0)));
+  return tile('report-holding',report.coolingTitle,format.duration(roughly(3600/perHour)),report.coolingContext(format.celsius(outdoor,0)));
 }
 
-function warming({ t: { report,unit }, format }, { available, minutes_per_degree:minutes,count,missing }) {
+function warming({ t: { report }, format }, { available, minutes_per_degree:minutes,count,missing }) {
   if (!available) return tile('report-warming',report.warmingTitle,'—',report.warmingMissing(missing));
-  return tile('report-warming',report.warmingTitle,format.number(minutes,unit.minutes+'/°C',0),report.warmingContext(count));
+  return tile('report-warming',report.warmingTitle,format.duration(roughly(minutes*60)),report.warmingContext(count));
 }
 
 function loss({ t:{ report }, format }, { loss:{ available,kwh,cost_per_kwh:rate }, gas }) {

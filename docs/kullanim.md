@@ -119,7 +119,7 @@ Kendi programınızı da **Şu anki programı şablon olarak kaydet** ile saklay
 
 ## Geçmiş ve istatistikler
 
-**İstatistik** sekmesinin üstünden dönemi seçin: **Gün**, **Hafta**, **Ay**, **Yıl** veya **Özel**. Önceki ve sonraki oklar takvim dönemini değiştirir. Hafta pazartesi başlar; ay ve yıl takvime göre hesaplanır. Devam eden dönem yalnız bugüne kadar olan kayıtları kapsar. Gün saatlik, hafta ve ay günlük, yıl aylık gösterilir. Seçilen dönem ve geçmişteki konumu aynı tarayıcıda hatırlanır.
+**İstatistik** sekmesinin üstünden dönemi seçin: **Gün**, **Hafta**, **Ay**, **Yıl** veya **Özel**. Önceki ve sonraki oklar takvim dönemini değiştirir. Hafta pazartesi başlar; ay ve yıl takvime göre hesaplanır. Devam eden dönem yalnız bugüne kadar olan kayıtları kapsar. Gün saatlik, hafta ve ay günlük, yıl aylık gösterilir. Gün, hafta, ay ya da yıl seçiminiz aynı tarayıcıda hatırlanır; sayfa her açılışta içinde bulunulan dönemi gösterir.
 
 | Bölüm | Ne söyler? |
 | --- | --- |
@@ -168,8 +168,8 @@ Aynı sekmenin altındaki iki bölüm yalnız bilgi verir, termostata komut gön
 
 | Ne yazar? | Ne demek? | Ne gerekir? |
 | --- | --- | --- |
-| **Isıyı tutma** | Isıtma kapalıyken odanın saatte kaç derece soğuduğu. Küçük olması iyidir | 12 saat ısıtmasız kayıt |
-| **Isınma hızı** | 1 °C ısınmanın kaç dakika sürdüğü ve evin kaçta ısınacağı | 3 ısınma |
+| **1 °C soğuma süresi** | Isıtma kapalıyken odanın 1 °C soğuması ne kadar sürer. Uzun olması iyidir | 12 saat ısıtmasız kayıt |
+| **1 °C ısınma süresi** | Isıtma çalışırken evin 1 °C ısınması ne kadar sürer. Kısa olması iyidir | 3 ısınma |
 | **Isınma tahmininin hatası** | Tahmin edilen ısınma süresinin gerçekten ortalama ne kadar saptığı | Haftalık program ve son 90 günde 10 tahmin |
 | **Isıtma çevrimleri** | Seçili dönemin son beş çevrimi: süresi, oda sıcaklığı ve eksikse nedeni | İstatistik kaydı |
 | **Hava 1 °C soğuyunca ek gaz** | Dışarısı 1 °C soğudukça giden ek gaz | Gaz kaynağı ve dış sıcaklık kaydı |
