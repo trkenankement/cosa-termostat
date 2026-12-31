@@ -167,6 +167,16 @@ def test_click_after_a_change_at_the_thermostat(ha, browser):
     assert is_pressed(browser, 'sleep')
 
 
+def test_click_right_after_the_thermostat_came_back(ha, browser):
+    ha.device.disconnect()
+    ha.device.reconnect()
+    ha.wait_device_ready()
+    calls = browser.click('#profile-sleep')
+    assert calls[-1].result == {'result': 'confirmed'}
+    assert is_pressed(browser, 'sleep')
+    assert len([call for call in calls if call.result]) == 1
+
+
 # ---- the draft stays ------------------------------------------------------
 
 

@@ -1,4 +1,5 @@
-/* Commands to the thermostat. One at a time, each sent once: a write is never repeated by itself. */
+/* Commands to the thermostat. One at a time, each sent once: a write is never repeated by itself.
+   Only one that was refused unsent, for a new connection with the same state, is asked for again. */
 import { reasonOf, reportFailure } from './failures.js';
 import { isRunByHomeAssistant } from './view.js';
 
@@ -29,10 +30,12 @@ export class Commands {
       revision = undefined; // that write made it old
     }
     const { result } = panel.t;
+    revision ??= panel.view.revision;
     return this.run(
-      { type: 'cosa_termostat/control', revision: revision ?? panel.view.revision, operation, ...parameters },
+      { type: 'cosa_termostat/control', revision, operation, ...parameters },
       {
         operation, slot, button,
+        seen: revision === panel.view.revision ? settingsOf(panel.view) : null,
         retry: () => this.control(operation, parameters, { okText, slot, button }), // with the state the user sees then
         okText: okText ?? result.confirmed,
         sameText: result.alreadySet,
@@ -51,6 +54,25 @@ export class Commands {
     const visit = panel.beginWork();
     panel.feedback.say('busy', panel.t.common.sending, command);
     panel.render();
+    let { result, error } = await this.#send(message, visit);
+    if (!panel.isCurrent(visit)) return false;
+    if (error?.code === 'stale' && command.seen && panel.view?.revision !== message.revision
+      && settingsOf(panel.view) === command.seen) {
+      ({ result, error } = await this.#send({ ...message, revision: panel.view.revision }, visit));
+      if (!panel.isCurrent(visit)) return false;
+    }
+    panel.busy = false;
+    const code = this.#outcome(result, error);
+    const done = ['confirmed', 'already_set'].includes(code);
+    if (done) panel.feedback.succeed(code === 'confirmed' ? command.okText : command.sameText, command);
+    else panel.feedback.fail(code, command, error?.code);
+    panel.render();
+    return done;
+  }
+
+  /** One request and the state after it. */
+  async #send(message, visit) {
+    const panel = this.#panel;
     let result = null;
     let error = null;
     try {
@@ -60,14 +82,7 @@ export class Commands {
       reportFailure(`the command ${message.operation ?? 'program'}`, error);
     }
     if (panel.isCurrent(visit)) await panel.readAgain(visit);
-    if (!panel.isCurrent(visit)) return false;
-    panel.busy = false;
-    const code = this.#outcome(result, error);
-    const done = ['confirmed', 'already_set'].includes(code);
-    if (done) panel.feedback.succeed(code === 'confirmed' ? command.okText : command.sameText, command);
-    else panel.feedback.fail(code, command, error?.code);
-    panel.render();
-    return done;
+    return { result, error };
   }
 
   #outcome(result, error) {
@@ -81,6 +96,15 @@ export class Commands {
     if (result?.pending === true || pending) return 'unconfirmed';
     return result?.result === 'interrupted' ? 'not_applied' : 'failed';
   }
+}
+
+/** Every setting the user sees, without readings; null while the thermostat is away. */
+function settingsOf(view) {
+  if (!view?.available || !view.control) return null;
+  const { option, target, target_profile: targetProfile, detection, duration, ventilation, window_detected: open,
+    rollback_at: end, program_by_ha: byHa, program_hold: hold, off, capabilities } = view.control;
+  return JSON.stringify([view.mode, view.profiles, view.program_revision, view.pid, option, target, targetProfile,
+    detection, duration, ventilation, open, end, byHa, hold, off, capabilities]);
 }
 
 const isNear = (a, b) => Math.abs(a - b) < 0.05;

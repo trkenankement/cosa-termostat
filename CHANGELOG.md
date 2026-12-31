@@ -1,5 +1,9 @@
 # Sürüm notları
 
+## Yayımlanmamış
+
+- Termostat kısa süre kopup geri geldiğinde basılan ilk düğme artık "Durum bu sırada değişti" hatası vermez. Ayarlar aynıysa komut gönderilir; farklıysa eskisi gibi önce yeni durum gösterilir.
+
 ## 2026.10
 
 - "Bu ay ve önceki 3 ay" karşılaştırması ayın ilk 7 günü kaydedilene kadar bekler; tek günlük gaz büyük ve yanıltıcı bir yüzde gösterebiliyordu.

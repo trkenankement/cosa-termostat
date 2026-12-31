@@ -266,6 +266,20 @@ def test_trying_again_is_offered_only_when_nothing_was_sent(page, code, offered)
         assert commands(page) == ['manual', 'manual']
 
 
+@pytest.mark.parametrize(('change', 'sent'), [('', 2), ('profiles.sleep=18;', 1), ("mode='schedule';", 1)])
+def test_a_new_connection_with_the_same_state_costs_no_second_click(page, change, sent):
+    """The thermostat was away for a moment: the page still has the state of the old connection."""
+    page.evaluate(f"rev='c'.repeat(64);{change}")
+    page.locator('#profile-sleep').click()
+    page.wait_for_function('!ui().busy')
+    assert commands(page) == ['manual'] * sent
+    if sent == 2:
+        expect(page.locator('#profile-sleep')).to_have_attribute('aria-checked', 'true')
+        expect(page.locator('#status-retry')).to_have_count(0)
+    else:  # something the user has not seen yet
+        expect(page.locator('#status-retry')).to_have_count(1)
+
+
 # ---- the mode and an open window
 
 
