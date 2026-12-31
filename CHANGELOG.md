@@ -1,5 +1,9 @@
 # Sürüm notları
 
+## Yayımlanmamış
+
+- "Sık açılıp kapanma kaybı" artık eksi işaretiyle yazılmaz: −%0,1 yerine %0,1.
+
 ## 2026.12
 
 - Ay sonu gaz tahmini, yaz ayları da kayıtlıysa artık boş yere "hesaplanamıyor" demez. Yaz aylarının gazındaki oynamalar, örneğin tatilde geçen bir ay, modeli reddettiriyordu.

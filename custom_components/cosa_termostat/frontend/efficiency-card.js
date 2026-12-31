@@ -29,7 +29,7 @@ export function efficiencyCard(panel, estimate) {
       tile('wind',efficiency.coolerShort, isNumber(estimate.per_kelvin) ? percent(estimate.per_kelvin) : missing, efficiency.coolerShortNote, sign(estimate.per_kelvin)),
       tile('calendar',efficiency.scheduleShort, isNumber(estimate.schedule) ? percent(estimate.schedule) : missing,
         isNumber(estimate.schedule_reference) ? efficiency.scheduleShortNote(format.celsius(estimate.schedule_reference)) : efficiency.scheduleShortUnknown, sign(estimate.schedule)),
-      tile('refresh',efficiency.cyclingShort, isNumber(estimate.cycling_loss) ? (estimate.cycling_loss>0?'−':'')+format.percent(estimate.cycling_loss,1) : missing, efficiency.cyclingShortNote, sign(-estimate.cycling_loss), efficiency.cyclingTooltip),
+      tile('refresh',efficiency.cyclingShort, isNumber(estimate.cycling_loss) ? percent(estimate.cycling_loss) : missing, efficiency.cyclingShortNote, sign(-estimate.cycling_loss), efficiency.cyclingTooltip),
       tile('gear',efficiency.flowHeading, flowValue, flowNote, sign(flow.saving))),
     isNumber(flow.current) && isNumber(flow.recommended) && h('p.small', null, efficiency.flowValues(format.celsius(flow.current), format.celsius(flow.recommended))));
 }

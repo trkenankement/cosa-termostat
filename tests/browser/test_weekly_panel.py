@@ -526,7 +526,7 @@ class DashboardTests(unittest.TestCase):
         expect(box.get_by_text('1 °C düşürürseniz')).to_be_visible()
         expect(box.get_by_text('%7,6', exact=True)).to_be_visible()
         expect(box.get_by_text('Bu kadar az gaz yanar.')).to_be_visible()
-        expect(box.get_by_text('−%0,9', exact=True)).to_be_visible()
+        expect(box.get_by_text('%0,9', exact=True)).to_be_visible()
         expect(box.locator('.efficiencyMetric')).to_have_count(4)
 
     def test_statistics_efficiency_needs_outdoor_history(self):
