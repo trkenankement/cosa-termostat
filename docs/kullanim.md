@@ -214,7 +214,7 @@ Kombiniz Home Assistant'a ayrıca bağlıysa değer [kendiliğinden yazılabilir
 | **Isıtma aralığı** (simülasyonda görünmez) | Oda hedefin ne kadar altına inince başlasın, ne kadar üstüne çıkınca dursun. Dar aralık odayı sabit tutar ama kombi sık çalışır |
 | **+ ve − adımı** | Düğmelerin adımı: 0,1, 0,2, 0,5 ya da 1 °C. Yalnız kullandığınız tarayıcıda geçerlidir |
 
-**Durum** bölümünde bağlantı, güç kaynağı, sinyal, açık pencere ve çocuk kilidi yazar. Çocuk kilidi yalnız termostatın kendi menüsünden (P04) değişir.
+**Durum** bölümünde bağlantı, güç kaynağı, pil yüzdesi, sinyal, açık pencere ve çocuk kilidi yazar. Çocuk kilidi yalnız termostatın kendi menüsünden (P04) değişir. Pil yüzdesini termostat seyrek yollar; yenisi gelene kadar son bilinen değer yazar.
 
 ## Termostat penceresi
 

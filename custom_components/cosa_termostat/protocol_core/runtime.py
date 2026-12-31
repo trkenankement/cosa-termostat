@@ -213,8 +213,8 @@ class LiveState:
         projected = p.sensor_projection(self.identity, event)
         if not is_node:
             # The room measurements are from the paired thermostat, not the receiver.
-            projected.pop('temperature', None)
-            projected.pop('humidity', None)
+            for key in ('temperature', 'humidity', *p.BATTERY):
+                projected.pop(key, None)
         self.sensors.update(projected)
         if 'childLock' in d and type(d['childLock']) is not bool:
             self.sensors.pop('childLock', None)

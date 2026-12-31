@@ -17,7 +17,7 @@ from .demo import DemoPeer
 from .device_store import DeviceStore
 from .private import EntryStoreError, entry_directory
 from .protocol_core.pending_file import FilePendingStore
-from .protocol_core.protocol import DeviceIdentity, parse_timestamp
+from .protocol_core.protocol import BATTERY, DeviceIdentity, number, parse_timestamp
 from .protocol_core.runtime import Unavailable
 from .protocol_core.transport import LocalMQTT
 from .protocol_core.startup import AutoStartup, DeviceState
@@ -26,6 +26,7 @@ from .protocol_core import esptouch, native_config
 from .shared_state import SharedState
 
 _LOGGER = logging.getLogger(__name__)
+ON_BATTERY = ('battery', 'unplugged', 'discharging')
 _VERSION = re.compile(r'[0-9A-Za-z][0-9A-Za-z._+-]{0,31}')
 
 
@@ -46,6 +47,7 @@ class EntryRuntime(SharedState):
         self._listeners = set()
         self._last = None
         self._clock_source = None
+        self._battery = {}  # last known: the thermostat does not repeat it when it connects
 
     @property
     def simulation(self):  # type: ignore[override]
@@ -60,6 +62,18 @@ class EntryRuntime(SharedState):
         if key in ('temperature', 'humidity'):
             return self.controller.reading(key)
         return None if self.snapshot() is None else self.controller.live.sensors.get(key)
+
+    def battery(self, key):
+        """Last reported battery value, or None while the thermostat runs on mains power."""
+        sensors = self.controller.live.sensors
+        if self.closed or sensors.get('powerSource', 'battery') not in ON_BATTERY:
+            return None
+        return sensors.get(key, self._battery.get(key))
+
+    def restore_battery(self, key, value):
+        """From before a restart; a report of the thermostat comes first."""
+        if number(value, *BATTERY[key]):
+            self._battery.setdefault(key, value)
 
     def slot_time(self, day, slot):
         """The next time this 15-minute slot of the weekly program begins."""
@@ -318,6 +332,8 @@ class EntryRuntime(SharedState):
         if self.simulation:
             self.backend.tick()
         self.backend.expire_pairing()
+        sensors = self.controller.live.sensors
+        self._battery.update({key: sensors[key] for key in BATTERY if key in sensors})
         snap = self.snapshot()
         data = (
             snap,

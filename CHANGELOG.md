@@ -2,6 +2,7 @@
 
 ## Yayımlanmamış
 
+- Termostatın pil yüzdesi ve gerilimi Home Assistant'a eklendi; yüzde Cihaz sayfasında da yazar. Termostat bunları seyrek yolladığı için ilk değer birkaç saat sonra gelebilir, yeniden başlatmada son değer korunur.
 - Termostat kısa süre kopup geri geldiğinde basılan ilk düğme artık "Durum bu sırada değişti" hatası vermez. Ayarlar aynıysa komut gönderilir; farklıysa eskisi gibi önce yeni durum gösterilir.
 
 ## 2026.10

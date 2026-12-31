@@ -411,6 +411,12 @@
       "rssi": {
         "name": "Sinyal gücü"
       },
+      "battery": {
+        "name": "Pil"
+      },
+      "battery_voltage": {
+        "name": "Pil gerilimi"
+      },
       "power_source": {
         "name": "Güç kaynağı",
         "state": {

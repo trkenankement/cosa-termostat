@@ -24,6 +24,8 @@ MIN_TEMP = 5.0
 MAX_TEMP = 32.0
 TEMP_STEP = 0.1
 DEFAULT_DURATION = 15
+# Sent by the thermostat with its own reports, not when it connects.
+BATTERY = {'batteryChargeRatio': (0, 100), 'batteryVoltage': (0, 10)}
 POWER_SOURCES = ('battery', 'usb', 'adapter', 'plugged', 'unplugged', 'mains', 'charging', 'discharging')
 NORMAL_MODES = ('manual', 'schedule')  # the thermostat takes settings
 ROLLBACK_MODES = (*NORMAL_MODES, 'station', 'auto')  # what the thermostat itself goes back to after ventilation
@@ -559,6 +561,9 @@ def sensor_projection(identity: DeviceIdentity, event: Telemetry) -> dict[str, A
     out: dict[str, Any] = {}
     for key, lo, hi in (('temperature', -30, 60), ('humidity', 0, 100), ('rssi', -150, 0)):
         if number(d.get(key), lo, hi):
+            out[key] = d[key]
+    for key, bounds in BATTERY.items():
+        if number(d.get(key), *bounds):
             out[key] = d[key]
     for key in ('childLock', 'openWindowState'):
         if type(d.get(key)) is bool:

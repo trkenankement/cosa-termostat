@@ -411,6 +411,12 @@
       "rssi": {
         "name": "Signal strength"
       },
+      "battery": {
+        "name": "Battery"
+      },
+      "battery_voltage": {
+        "name": "Battery voltage"
+      },
       "power_source": {
         "name": "Power source",
         "state": {
