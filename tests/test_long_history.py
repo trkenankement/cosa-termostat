@@ -125,6 +125,34 @@ def test_the_month_end_estimate_is_there_every_year_and_near():
     assert mean(errors) < 0.18 and inside / len(errors) > 0.75
 
 
+def test_the_same_month_a_year_ago_shows_what_changed_at_home_not_the_weather():
+    """Nothing at home changed in most years; the insulation of 2033 saves a quarter of the heating."""
+    same, raw, insulated = [], [], []
+    for day, report in reports().items():
+        year = report['month_comparison'].get('last_year', {})
+        if 'own' not in year:
+            continue
+        before = date.fromisoformat(year['span'][0])
+        if before < t.INSULATED <= day:
+            insulated.append(year['own'])
+        elif not before < t.WARMER <= day:
+            same.append(abs(year['own']))
+            raw.append(abs(year['total']))
+    assert len(same) > 100 and mean(same) < 0.03
+    assert sum(own > 0.1 for own in same) / len(same) < 0.06 < 0.3 < sum(total > 0.1 for total in raw) / len(raw)
+    assert len(insulated) >= 5 and mean(insulated) == pytest.approx(-0.23, abs=0.05)
+
+
+def test_the_month_before_is_only_shown_when_the_weather_is_told_apart():
+    shown = [
+        report['month_comparison']['last_month']
+        for report in reports().values()
+        if 'last_month' in report['month_comparison']
+    ]
+    assert len(shown) > 80
+    assert mean(abs(month['own']) for month in shown) < 0.04 < 0.15 < mean(abs(month['total']) for month in shown)
+
+
 @pytest.mark.parametrize('years', [10, 20])
 def test_long_histories_survive_the_file(years):
     stats, _heated, _used = past()

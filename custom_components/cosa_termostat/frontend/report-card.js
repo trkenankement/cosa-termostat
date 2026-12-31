@@ -86,74 +86,60 @@ export function selectedRuns(panel) {
   return (panel.report.selected?.thermal?.runs??panel.report.answer?.thermal?.runs??[]).filter(run=>Number.isFinite(run.start)&&Number.isFinite(run.end)&&run.end>run.start&&local(run.start)>=start&&local(run.end)<=end).sort((a,b)=>b.end-a.end);
 }
 
-const COMPARED_DAYS = 7; // one cold day against three months says nothing; the month-end estimate waits as long
-
+/** This month against the same month a year ago; last month only where the weather's part is known. */
 export function gasCard(panel) {
   const { t: { gas }, format, report: { answer } } = panel;
   if (!answer?.available) return null;
-  const { periods, gas: source, gas_forecast: forecast, current_comparison: attribution } = answer;
-  const heading=gas.smartComparison;
-  const card=(...body)=>h('section.surface.folded',{id:'gas'},foldable(panel,'monthlyComparison',heading,h('div.smartGasCard',null,body)));
-  if (source.status!=='ready') return card(noGas(panel,source));
-  if (source.converted===false) return card(h('p.small',null,gas.projection.reason.unit));
-  const today=panel.stats.today(), month=monthSpan(today);
-  const through=forecast?.through??new Date(Date.parse(today)-86400000).toISOString().slice(0,10);
-  const current=monthSoFar(periods,month[0],through);
-  const spans=[-1,-2,-3].map(offset=>monthSpan(today,offset));
-  const previous=spans.map(span=>recordedInterval(periods,span)).filter(Boolean);
-  const count=previous.length;
-  // Records can arrive some days late: without any, only the first week is too early.
-  if (count && (current?.days ?? spanDays([month[0],through]))<COMPARED_DAYS) {
-    return card(h('p.small',null,gas.smartComparisonEarly(current?.days ?? 0,COMPARED_DAYS)));
+  const { gas: source, month_comparison: found } = answer, words = gas.month;
+  const card = (...body) => h('section.surface.folded', { id: 'gas' },
+    foldable(panel, 'monthlyComparison', words.heading, h('div.smartGasCard', null, body)));
+  if (source.status !== 'ready') return card(noGas(panel, source));
+  if (!found?.available) {
+    const text = found?.reason === 'early' ? words.early(found.days, found.needed)
+      : { unit: gas.projection.reason.unit, last_year: words.noLastYear }[found?.reason] ?? words.missing;
+    return card(h('p.small', null, text));
   }
-  if (!current || !count) return card(h('p.small',null,gas.smartComparisonMissing));
-  const days=previous.reduce((sum,p)=>sum+p.days,0);
-  const weighted=(key,records,denom)=>records.every(p=>Number.isFinite(p[key]))?records.reduce((sum,p)=>sum+p[key]*p.days,0)/denom:null;
-  const volume=[current,...previous].every(p=>Number.isFinite(p.m3)&&p.m3>=0);
-  const field=volume?'m3':'kwh',unit=volume?'m\u00b3':'kWh';
-  const now=current[field]/current.days;
-  const baseline=previous.reduce((sum,p)=>sum+p[field],0)/days;
-  const difference=baseline>0?now/baseline-1:null;
-  const currentOutside=Number.isFinite(current.outdoor)?current.outdoor:null;
-  const priorOutside=weighted('outdoor',previous,days);
-  const outsideDiff=currentOutside!==null&&priorOutside!==null?currentOutside-priorOutside:null;
-  const daily=value=>format.number(value,unit+gas.dailySuffix,2);
-  const direction=difference===null?gas.smartComparisonMissing:Math.abs(difference)<.005?gas.use.same:
-    gas[difference<0?'smartLessShort':'smartMoreShort'];
-  const tempStatus=outsideDiff===null?gas.smartWeatherMissing:Math.abs(outsideDiff)<.05?gas.smartWeatherSame:
-    gas[outsideDiff<0?'smartColder':'smartWarmer'](format.celsius(Math.abs(outsideDiff)));
-  const costKnown=!!source.currency&&[current,...previous].every(validCost);
-  const nowCost=costKnown?current.cost/current.days:null;
-  const previousCost=costKnown?previous.reduce((sum,p)=>sum+p.cost,0)/days:null;
-  const costDifference=costKnown?nowCost-previousCost:null;
-  const signedCost=value=>(value<-.005?'\u2212':value>.005?'+':'')+format.money(Math.abs(value),source.currency)+gas.dailySuffix;
-  const tile=(label,value,note,sign='')=>h('div.forecastKpi.smartGasTile',null,h('span.small',null,label),
-    h('b.statVal.big',{class:sign},value),note&&h('span.small',null,note));
-  const sign=difference<-.005?'gasFavourable':difference>.005?'gasUnfavourable':'';
-  const consistent=Number.isFinite(attribution?.weather)&&Number.isFinite(attribution?.own)
-    &&attribution.current_days===current.days&&attribution.reference_days===days&&attribution.through===current.span[1]
-    &&Array.isArray(attribution.months)&&attribution.months.length===count
-    &&previous.every(p=>attribution.months.includes(p.span[0]));
-  const component=(label,value,cost)=>h('span',null,label+' ',
-    h('b',{class:value<0?'gasFavourable':value>0?'gasUnfavourable':''},format.change(value)),
-    Number.isFinite(cost)&&h('span.small',null,' (\u2248 '+format.money(Math.abs(cost),source.currency)+' '+(cost<0?gas.smartCostReduction:gas.smartCostIncrease)+')'));
-  const explanation=consistent
-    ? h('p.small.smartWeatherCaveat',null,gas.smartWeatherModel+' ',component(gas.weather,attribution.weather,attribution.weather_money),' \u00b7 ',component(gas.own,attribution.own,attribution.own_money))
-    : h('p.small.smartWeatherCaveat',null,gas.smartWeatherCaveat);
-  return card(
-    h('div.smartGasHead',null,h('span.smartGasBadge',{class:sign},
-      difference!==null&&Math.abs(difference)>=.005&&h('b',null,format.change(difference)),h('span.small',null,direction))),
-    h('p.small.smartGasBasis',null,gas.smartCoverage(format.span(current.span),count,days)),
-    h('div.forecastKpis.smartGasTiles.smartGasStrip',null,
-      tile(gas.smartCurrentGas,daily(now),gas.smartCurrentDay(current.days)),
-      tile(gas.smartPreviousGas,daily(baseline),gas.smartPreviousDays(days)),
-      tile(gas.smartOutdoorDifference,tempStatus,
-        outsideDiff!==null&&format.celsius(currentOutside)+' / '+format.celsius(priorOutside)),
-      tile(gas.smartCostDifference,costKnown?signedCost(costDifference):'\u2014',
-        costKnown?format.money(nowCost,source.currency)+' / '+format.money(previousCost,source.currency)+gas.dailySuffix:gas.splitCostUnavailable,
-        costDifference<-.005?'gasFavourable':costDifference>.005?'gasUnfavourable':'')),
-    explanation);
+  const { now, last_year: year, last_month: month } = found;
+  return card(year ? againstLastYear(panel, now, year) : h('p.small', null, words.noLastYear),
+    month && h('p.small.smartGasBasis', { id: 'gas-last-month' }, words.lastMonth + ' ', h('b', null, changeText(panel, month.total)),
+      ' \u00b7 ', ...parts(panel, month)));
+}
 
+const isSame = change => Math.abs(change) < .005;
+
+function changeText({ t: { gas: { month, use } }, format }, change) {
+  return isSame(change) ? use.same : month[change < 0 ? 'less' : 'more'](format.share(Math.abs(change)));
+}
+
+/** The weather's part and what is left: only that one is good or bad. */
+function parts({ t: { gas }, format, report: { answer } }, { weather, own, own_money: money }) {
+  const known = answer.gas.currency && Number.isFinite(money) && Math.abs(money) >= 1;
+  return [
+    gas.weather + ' ', h('b', null, format.change(weather)), ' \u00b7 ',
+    gas.own + ' ', h('b', { class: isSame(own) ? '' : own < 0 ? 'gasFavourable' : 'gasUnfavourable' }, format.change(own)),
+    known && ' (' + gas.month[money < 0 ? 'lessMoney' : 'moreMoney'](format.money(Math.abs(money), answer.gas.currency)) + ')',
+  ];
+}
+
+function againstLastYear(panel, now, year) {
+  const { t: { gas }, format, report: { answer: { gas: source } } } = panel, words = gas.month;
+  const tile = (label, value, before, more) => h('div.forecastKpi.smartGasTile', null, h('span.small', null, label),
+    h('b.statVal.big', null, value), before && h('span.small', null, words.lastYearValue(before), more && ' \u00b7 ' + more));
+  const daily = ({ m3 }) => format.number(m3, 'm\u00b3' + gas.dailySuffix, 2);
+  const cost = ({ cost: paid }) => source.currency && Number.isFinite(paid) ? format.money(paid, source.currency) + gas.dailySuffix : null;
+  const price = cost(now) && cost(year) && year.cost > 0 ? now.cost / now.m3 / (year.cost / year.m3) - 1 : 0;
+  const degrees = value => Number.isFinite(value) ? format.celsius(value) : null;
+  return [
+    h('div.smartGasHead', null, h('span.smartGasBadge', null, h('b', null, changeText(panel, year.total))),
+      h('span.small', null, words.lastYear(format.date(year.span[0], { month: 'long' })))),
+    h('p.small.smartGasBasis', null, words.basis(format.span(now.span), now.days)),
+    h('div.forecastKpis.smartGasTiles.smartGasStrip', null,
+      tile(words.gas, daily(now), daily(year)),
+      tile(words.cost, cost(now) ?? '\u2014', cost(year), Math.abs(price) >= .01 && words.price(format.change(price))),
+      tile(words.outdoor, degrees(now.outdoor) ?? '\u2014', degrees(year.outdoor)),
+      tile(words.room, degrees(now.room) ?? '\u2014', degrees(year.room))),
+    h('p.small.smartWeatherCaveat', null, Number.isFinite(year.weather) ? parts(panel, year) : words.noWeather),
+  ];
 }
 
 export function gasProjection(panel) {

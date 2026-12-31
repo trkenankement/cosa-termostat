@@ -366,7 +366,7 @@ async def ws_home_report(hass, connection, msg):
         if source.get('converted') is False:
             projection = result['gas_forecast']
             result['gas_forecast'] = {'available': False, 'reason': 'unit', 'month': projection['month']}
-            result.pop('current_comparison', None)
+            result['month_comparison'] = {'available': False, 'reason': 'unit'}
             if 'selected' in result:
                 result['selected']['loss'] = {'available': False}
         result['forecast'] = _forecast(runtime, stats)

@@ -62,9 +62,24 @@ Isıtma yapılmayan günlerin (ısı talebi sürenin %1'inden az) ihtiyacı sıf
 2. En az 4 kayıtlı dönem varsa gaz ile soğuk arasındaki doğrunun, soğuk sıfırken gösterdiği değer. Doğru, gazdaki değişimin en az %65'ini açıklamalıdır (R² ≥ 0,65).
 3. İkisi de yoksa sıcak su payı bilinmez. Hava 1 °C soğuyunca ek gaz ve hava etkisi hesaplanmaz, yalnız toplam günlük tüketim farkı gösterilir.
 
-## Bu ay ve önceki 3 ay
+## Bu ayın gazı
 
-Bu karşılaştırma, seçili istatistik döneminden bağımsız olarak güncel takvim ayını ve önceki üç tamamlanmış takvim ayını esas alır. Günlük ortalamalar yalnız tamamen örtüşen kayıtlardan hesaplanır; ay sınırını aşan faturalar bölünmez. Bu ayın kaydı geriden geliyorsa son kayıtlı güne kadar olan bölüm karşılaştırılır ve kaç gün olduğu yazar. Ayın ilk 7 günü kaydedilmeden karşılaştırma yapılmaz; bir iki soğuk gün üç aylık ortalamanın yanında yanıltıcı olurdu. Uygun dönemler eksikse yalnız mevcut karşılaştırılabilir dönemler kullanılır ve kapsam belirtilir. Model için uygun olan eski ayların derece-saatleri ve gaz miktarları, takvim günlerinin sayısıyla ağırlıklandırılır. Bu ay ve karşılaştırmaya giren bütün geçmiş aylar için yeterli sıcaklık kaydı gerekirdi; eksik hava kaydı olan ayı sırf hesap yapabilmek için dışarıda bırakmayız. Dış hava farkı bir nedensellik veya tasarruf kanıtı değildir; yeterli hava/ısı talebi verisi ve geçerli sıcak su payı olmadan hava etkisine ayrı bir parasal değer verilmez. Isıtma süresi gaz değildir: petek suyu sıcaklığı değişirse aynı sürede farklı gaz yanabilir.
+Kart, seçili istatistik döneminden bağımsız olarak bu ayın günlük ortalama gazını **geçen yılın aynı ayıyla** karşılaştırır. Yanında iki dönemin maliyeti, gaz fiyatındaki değişim, dış sıcaklığı ve oda sıcaklığı yazar. Geçen yılın ayı bütün olarak alınır; ay sınırını aşan faturalar bölünmez. Bu ayın kaydı geriden geliyorsa son kayıtlı güne kadar olan bölüm kullanılır. Ayın ilk 7 günü kaydedilmeden karşılaştırma yapılmaz.
+
+Fark ikiye ayrılır:
+
+- **Havanın etkisi**, geçen yılın ısınma gazının iki ayın soğuğuna oranla ne kadar değişmesi gerektiğidir.
+- **Hava dışı fark**, geriye kalandır: oda sıcaklığı, yalıtım, kombi ayarı, sıcak su ve ölçüm hatası birlikte. Yanındaki tutar bu ayın kayıtlı günleri içindir ve bu ayın gaz fiyatıyla hesaplanır.
+
+Bu ayrım şu koşulların hepsi varsa yapılır; yoksa yalnız gaz farkı yazar:
+
+1. İki ayın da en az %80'inde sıcaklık kaydı vardır ve sıcak su payı bilinir.
+2. Karşılaştırılan ayda gazın en az %60'ı ısınmaya gitmiştir.
+3. Aylardan birinin soğuğu diğerinin iki katını geçmez.
+
+**Önceki ay** yalnız bu koşullarda görünür. Bir aydan ötekine gazı en çok mevsim değiştirir; hava ayrılmadan bu fark ev hakkında bir şey söylemez. Yirmi yıllık benzetimde, evde hiçbir şey değişmediği hâlde ekim-nisan aylarında ham farkın %10'u aşma sıklığı önceki üç ayla %92, önceki ayla %80, geçen yılın aynı ayıyla %50'dir. Hava ayrılınca geçen yılla karşılaştırmada bu oran %4'e iner.
+
+Dış hava farkı bir nedensellik veya tasarruf kanıtı değildir. Isıtma süresi gaz değildir: petek suyu sıcaklığı değişirse aynı sürede farklı gaz yanabilir.
 
 ## Kaynaklar
 
