@@ -6,7 +6,7 @@ Pure arithmetic on ``LocalStatistics`` and the gas periods. Formulas and limits:
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone, tzinfo
-from math import isfinite
+from math import isfinite, sqrt
 from statistics import median
 from zoneinfo import ZoneInfo
 
@@ -14,14 +14,14 @@ from .efficiency import ASSUMED_GAINS, heated_days
 from .gas import Period
 from .gas_forecast import forecast as gas_forecast, valid_periods
 from .statistics import OUTDOOR, LocalStatistics, WARM_AT, numeric
+from .warm_up import RECENT, WARMUPS_NEEDED, pace_of, warm_up_seconds
 
-RECENT = 90 * 86400  # s; a home changes: new windows, another radiator
 COMPARED = 520 * 86400  # s: a bill and the one a year before it; an older home may have been another one
 FULL_HOUR = 3500  # s of records in an hour that is used for cooling
 COOLING_HOURS = 12  # needed with the heating off
-WARMUPS_NEEDED = 3
 COVERED = 0.8  # share of a gas period that must be recorded
 COLD_DAY = 24.0  # K h a day: with less the home hardly needs heating
+UNHEATED = 60  # s of demand a day, on average; a single short demand does not make a summer month a heated one
 SHOWN = 13  # periods: a year and the same month before
 
 
@@ -66,26 +66,6 @@ def cooling(hours: dict, now: float, gains: float = ASSUMED_GAINS, *, excluded=(
     }
 
 
-def _pace(warmups) -> tuple[float, float, float]:
-    """Hours for 1 C as ``base + slope * (outdoor - mean)``: (base, slope, mean outdoor).
-
-    Without enough different weather the slope is 0 and the middle one counts.
-    """
-    paces = [(row[5], row[1] / 3600 / (row[3] - row[2])) for row in warmups]
-    middle = median(pace for _out, pace in paces)
-    known = [(out, pace) for out, pace in paces if out is not None]
-    if not known:
-        return middle, 0.0, 0.0
-    mean = sum(out for out, _pace in known) / len(known)
-    spread = sum((out - mean) ** 2 for out, _pace in known)
-    if len(known) < 8 or spread < 4.0 * len(known):
-        return middle, 0.0, mean
-    level = sum(pace for _out, pace in known) / len(known)
-    slope = sum((out - mean) * (pace - level) for out, pace in known) / spread
-    # Warmer weather cannot slow a warm-up; such a slope is noise.
-    return (level, slope, mean) if slope < 0 else (middle, 0.0, mean)
-
-
 def warming(warmups, now: float, *, since=None) -> dict:
     """Minutes for 1 C more, from the timed warm-ups."""
     if since is None:
@@ -94,18 +74,8 @@ def warming(warmups, now: float, *, since=None) -> dict:
         rows = [row for row in warmups if since <= row[0] and row[0] + row[1] <= now]
     if len(rows) < WARMUPS_NEEDED:
         return {'available': False, 'missing': WARMUPS_NEEDED - len(rows)}
-    base, _slope, mean = _pace(rows)
+    base, _slope, mean = pace_of(rows)
     return {'available': True, 'minutes_per_degree': base * 60, 'outdoor': mean, 'count': len(rows)}
-
-
-def warm_up_seconds(warmups, now: float, rise: float, outdoor: float | None) -> float | None:
-    """Expected time for ``rise`` C more at this outdoor temperature."""
-    rows = [row for row in warmups if now - RECENT <= row[0] <= now]
-    if len(rows) < WARMUPS_NEEDED or rise <= 0:
-        return None
-    base, slope, mean = _pace(rows)
-    pace = base if outdoor is None else base + slope * (outdoor - mean)
-    return max(pace, base / 3) * rise * 3600
 
 
 def _scheduled(program, profiles, at: datetime):
@@ -234,7 +204,7 @@ def hot_water(gas: list[Period], measured, summer) -> tuple[float | None, str | 
     """
     warm = []
     for period, data in zip(gas, measured):
-        if data['recorded'] < COVERED * period.days * 86400 or data['heat_per_day'] != 0:
+        if data['recorded'] < COVERED * period.days * 86400 or data['heat_per_day'] > UNHEATED:
             continue
         days = [period.first + timedelta(days=i) for i in range(period.days)]
         if period.days >= 14 and sum(day.month in summer for day in days) >= 0.9 * len(days):
@@ -250,7 +220,11 @@ def hot_water(gas: list[Period], measured, summer) -> tuple[float | None, str | 
         return None, None
     slope = sum((x - mean_x) * (y - mean_y) for x, y in points) / spread
     rest = mean_y - slope * mean_x
-    return (rest, 'fit') if slope > 0 and 0 <= rest < min(y for _x, y in points) else (None, None)
+    scatter = sqrt(sum((y - rest - slope * x) ** 2 for x, y in points) / len(points))
+    smallest = min(y for _x, y in points)
+    if slope <= 0 or not 0 <= rest <= smallest + scatter:
+        return None, None
+    return min(rest, smallest), 'fit'
 
 
 def heat_loss(gas: list[Period], measured, base: float | None, *, with_cost=False) -> dict:

@@ -34,7 +34,7 @@ Entegrasyon `custom_components/cosa_termostat/` klasöründedir.
 | `local_control.py` | Programı Home Assistant'ın yürütmesi |
 | `flow.py`, `flow_ha.py` | Petek suyu önerisi ve kombiye yazma |
 | `statistics*.py` | İstatistiklerin toplanması ve saklanması |
-| `efficiency.py`, `combustion.py`, `home_report.py`, `gas*.py` | Verim, ısı karnesi ve faturalar |
+| `efficiency.py`, `combustion.py`, `home_report.py`, `warm_up.py`, `gas*.py` | Verim, ısı karnesi ve faturalar |
 | `panel.py`, `control_panel.py` | Panelin sunucu tarafı |
 | `frontend/` | Panel, termostat penceresi ve kart. Derleme adımı yoktur; dosyalar olduğu gibi yüklenir |
 

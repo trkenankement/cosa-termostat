@@ -1,5 +1,10 @@
 # Sürüm notları
 
+## Yayımlanmamış
+
+- Ay sonu gaz tahmini, yaz ayları da kayıtlıysa artık boş yere "hesaplanamıyor" demez. Yaz aylarının gazındaki küçük oynamalar modeli reddettiriyordu.
+- Yazın tek bir kısa ısı talebi, o ayın sıcak su ve ocak payı hesabından çıkarılmasına yol açmaz. Sınır artık günde ortalama bir dakikadır.
+
 ## 2026.11
 
 - Termostatın pil yüzdesi ve gerilimi Home Assistant'a eklendi; yüzde Cihaz sayfasında da yazar. Termostat bunları seyrek yolladığı için ilk değer birkaç saat sonra gelebilir, yeniden başlatmada son değer korunur.

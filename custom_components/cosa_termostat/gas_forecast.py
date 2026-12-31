@@ -63,9 +63,12 @@ def _fit(rows):
         return None
     slope = sum(w * (x - mx) * (y - my) for x, y, w in rows) / xx
     base = my - slope * mx
-    if slope <= 0 or base < 0 or base > min(y for _x, y, _w in rows):
+    if slope <= 0 or base < 0:
         return None
     residual = sum(w * (y - base - slope * x) ** 2 for x, y, w in rows)
+    # Months without heating lie on both sides of the line: only a base beyond its scatter is impossible.
+    if base > min(y for _x, y, _w in rows) + sqrt(residual / weight):
+        return None
     r2 = 1 - residual / yy
     if r2 < 0.65:
         return None
