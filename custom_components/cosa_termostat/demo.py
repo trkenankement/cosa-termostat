@@ -188,6 +188,8 @@ class DemoPeer:
                 'temperature': self.room,
                 'humidity': self.humidity,
                 'powerSource': 'battery',
+                'batteryChargeRatio': 58.0,
+                'batteryVoltage': 3.9,
             }
         )
         self._emit({'endpoint': self.identity.endpoint, 'childLock': False})

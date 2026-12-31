@@ -167,6 +167,39 @@ def test_click_after_a_change_at_the_thermostat(ha, browser):
     assert is_pressed(browser, 'sleep')
 
 
+def test_click_right_after_the_thermostat_came_back(ha, browser):
+    ha.device.disconnect()
+    ha.device.reconnect()
+    ha.wait_device_ready()
+    calls = browser.click('#profile-sleep')
+    assert calls[-1].result == {'result': 'confirmed'}
+    assert is_pressed(browser, 'sleep')
+    assert len([call for call in calls if call.result]) == 1
+
+
+def test_battery_is_kept_over_a_restart(ha):
+    """The thermostat leaves its battery out when it connects and reports it later."""
+
+    def batteries():
+        states = ha.states()
+        return {
+            state['attributes']['device_class']: float(state['state'])
+            for state in states.values()
+            if state['attributes'].get('device_class') in ('battery', 'voltage')
+            and 'sim' not in state['entity_id']
+            and state['state'] not in ('unavailable', 'unknown')
+        }
+
+    ha.wait_until(lambda: batteries() == {'battery': 58.0, 'voltage': 3.9}, 40)
+    ha.device.ROOM_SECONDS = 3600  # no further report
+    try:
+        ha.restart_home_assistant()
+        ha.wait_device_ready()
+        assert batteries() == {'battery': 58.0, 'voltage': 3.9}
+    finally:
+        del ha.device.ROOM_SECONDS
+
+
 # ---- the draft stays ------------------------------------------------------
 
 

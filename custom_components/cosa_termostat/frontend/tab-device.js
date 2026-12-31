@@ -123,12 +123,17 @@ function statusCard(panel, control) {
     h('div.deviceRows', null,
       row('wifi', device.connection, connectionText(panel)),
       control && [
-        row('battery', device.power, device.powerSource[control.powerSource] ?? '—'),
+        row('battery', device.power, powerText(panel, control)),
         row('signal', device.signal, signalText(panel, control.rssi)),
         row('window', device.window, known(control.window_detected, device.windowDetected, device.windowNotDetected)),
         // Read-only: the receiver ignores remote writes, so this points to the menu of the thermostat.
         row('lock', device.childLock, known(control.child_lock, device.childLocked, device.childUnlocked), device.childHint),
       ]));
+}
+
+function powerText({ format, t: { device } }, { powerSource, battery }) {
+  const source = device.powerSource[powerSource] ?? '—';
+  return Number.isFinite(battery) ? `${source} · ${format.percent(Math.round(battery))}` : source;
 }
 
 function signalText({ t: { device } }, rssi) {

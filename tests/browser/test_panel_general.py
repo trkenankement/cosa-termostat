@@ -266,6 +266,31 @@ def test_trying_again_is_offered_only_when_nothing_was_sent(page, code, offered)
         assert commands(page) == ['manual', 'manual']
 
 
+@pytest.mark.parametrize(('change', 'sent'), [('', 2), ('profiles.sleep=18;', 1), ("mode='schedule';", 1)])
+def test_a_new_connection_with_the_same_state_costs_no_second_click(page, change, sent):
+    """The thermostat was away for a moment: the page still has the state of the old connection."""
+    page.evaluate(f"rev='c'.repeat(64);{change}")
+    page.locator('#profile-sleep').click()
+    page.wait_for_function('!ui().busy')
+    assert commands(page) == ['manual'] * sent
+    if sent == 2:
+        expect(page.locator('#profile-sleep')).to_have_attribute('aria-checked', 'true')
+        expect(page.locator('#status-retry')).to_have_count(0)
+    else:  # something the user has not seen yet
+        expect(page.locator('#status-retry')).to_have_count(1)
+
+
+def test_the_battery_is_shown_only_when_known(open_panel):
+    for value, text in (('58.4', 'Pille çalışıyor · %58'), ('0', 'Pille çalışıyor · %0'), ('null', 'Pille çalışıyor')):
+        page = open_panel(
+            setup=f"""const read=fakeHass.callWS;fakeHass.callWS=async m=>{{const a=await read(m);
+          if(a.control)a.control.battery={value};return a;}};"""
+        )
+        tab(page, 'device')
+        row = page.locator('.deviceInformation .deviceRow', has_text='Güç kaynağı')
+        expect(row.locator('.deviceValue')).to_have_text(text)
+
+
 # ---- the mode and an open window
 
 

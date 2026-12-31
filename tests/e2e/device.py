@@ -546,7 +546,7 @@ class SyntheticDevice:
             if self.simulate_heating and self._step_room():
                 await self._telemetry(thermostat.heating_fields())
             if seconds % self.ROOM_SECONDS == 0:
-                await self._send_room()
+                await self._send_room(battery=True)
             if seconds % self.PING_SECONDS == 0:
                 await self._send(0xC0)
 
@@ -572,15 +572,16 @@ class SyntheticDevice:
     async def _send_temperatures(self) -> None:
         await self._publish('/telemetry/', {'action': 'deviceSetTemp', 'targetTemperatures': self.thermostat.profiles})
 
-    async def _send_room(self) -> None:
+    async def _send_room(self, battery: bool = False) -> None:
+        """The real thermostat (3.4.0) leaves the battery out when it connects."""
+        level = {'powerState': 'level3', 'batteryVoltage': 3.9, 'batteryChargeRatio': 58.0} if battery else {}
         await self._telemetry(
             {
                 'node': self.identity.node,
                 'temperature': round(self.thermostat.room, 1),
                 'humidity': self.thermostat.humidity,
                 'powerSource': 'battery',
-                'batteryVoltage': 2.9,
-                'batteryChargeRatio': 80,
+                **level,
             },
             device=False,
         )
