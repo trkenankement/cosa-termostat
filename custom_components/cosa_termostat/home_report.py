@@ -11,17 +11,13 @@ from zoneinfo import ZoneInfo
 
 from .efficiency import ASSUMED_GAINS, heated_days
 from .gas import Period
-from .gas_forecast import COLD_DAY, MIN_R2, at_home, explained, forecast as gas_forecast, valid_periods
+from .gas_forecast import COLD_DAY, MIN_R2, at_home, forecast as gas_forecast, valid_periods
 from .statistics import OUTDOOR, LocalStatistics, WARM_AT, numeric
 from .warm_up import RECENT, WARMUPS_NEEDED, pace_of, warm_up_seconds
 
 COMPARED = 520 * 86400  # s: a bill and the one a year before it; an older home may have been another one
 FULL_HOUR = 3500  # s of records in an hour that is used for cooling
 COOLING_HOURS = 12  # needed with the heating off
-LEARNED_DAYS = 400
-LEARNED_WEEKS = 5  # with heating
-MAX_GAINS = 10  # K
-CLEARLY = 0.6  # of the unexplained gas may be left before the learned gains replace the assumed ones
 COVERED = 0.8  # share of a gas period that must be recorded
 UNHEATED = 60  # s of demand a day, on average; a single short demand does not make a summer month a heated one
 SHOWN = 13  # periods: a year and the same month before
@@ -185,57 +181,6 @@ def _daily(
                 day[4] += max(0.0, warmth / valid - gains - out) * covered / 3600
             day[5] += max(0.0, room - gains - out) * covered / 3600
     return days, room
-
-
-def learned_gains(daily) -> float | None:
-    """K that sun, people and appliances keep this home warm without heating, from its own weeks.
-
-    The variable base of the degree-day method (PRISM, Fels 1986), but with the hours of heating instead
-    of the bills: of all bases the one whose degree-days explain them best. Weeks, because the walls
-    carry heat from one day to the next. None: too few weeks with heating, or it did not follow the weather.
-    """
-    days = [
-        (row[6] / row[0] - row[2] / row[3], row[1] / row[0])
-        for _day, row in sorted(daily.items())
-        if min(row[0], row[3]) >= COVERED * 86400
-    ][-LEARNED_DAYS:]
-    weeks = [
-        (sum(x for x, _y in week) / 7, sum(y for _x, y in week) / 7)
-        for week in (days[i : i + 7] for i in range(0, len(days) - 6, 7))
-    ]
-    if sum(heat > 0 for _warmer, heat in weeks) < LEARNED_WEEKS:
-        return None
-    best = None
-    for step in range(MAX_GAINS * 5 + 1):
-        gains = step / 5
-        points = [(max(0.0, warmer - gains), heat) for warmer, heat in weeks]
-        square = sum(x * x for x, _y in points)
-        if not square:
-            break
-        slope = sum(x * y for x, y in points) / square
-        error = sum((y - slope * x) ** 2 for x, y in points)
-        if best is None or error < best[0]:
-            best = error, gains
-    average = sum(heat for _warmer, heat in weeks) / len(weeks)
-    total = sum((heat - average) ** 2 for _warmer, heat in weeks)
-    # Heating that does not follow the weather tells nothing about the home.
-    return best[1] if best and total > 0 and best[0] <= (1 - MIN_R2) * total else None
-
-
-def _own_daily(stats, zone, now: float, gas, today: date) -> tuple[dict[date, list[float]], float]:
-    """(``_daily``, the gains it was made with): the home's own ones if the gas meter agrees.
-
-    A boiler does not give the same heat in every hour, so the hours of heating alone could mislead.
-    """
-    daily, _room = _daily(stats, zone, ASSUMED_GAINS, now)
-    usual = explained(daily, gas, today)
-    learned = None if usual is None else learned_gains(daily)
-    if learned is not None:
-        own, _room = _daily(stats, zone, learned, now)
-        better = explained(own, gas, today)
-        if usual is not None and better is not None and 1 - better < CLEARLY * (1 - usual):
-            return own, learned
-    return daily, ASSUMED_GAINS
 
 
 def _measured(daily, first: date, end: date) -> dict:
@@ -415,12 +360,12 @@ def _selected(stats, zone, now, start, end, gas, summer, simulated_base_kwh):
     if in_range:
         # Learn the non-heating allowance only from observations available by
         # the selected end. No future bill is used to explain historical heat.
-        training, gains = _own_daily(stats, zone, until, closed, after_day)
+        training, _ = _daily(stats, zone, ASSUMED_GAINS, until)
         if simulated_base_kwh is None:
             base, _source = hot_water(closed, [_measured(training, p.first, p.end) for p in closed], summer)
         else:
             base = simulated_base_kwh
-        daily, _ = _daily(stats, zone, gains, until, since=first_stamp)
+        daily, _ = _daily(stats, zone, ASSUMED_GAINS, until, since=first_stamp)
         loss = heat_loss(in_range, [_measured(daily, p.first, p.end) for p in in_range], base, with_cost=True)
     return {
         'available': True,
@@ -457,7 +402,7 @@ def report(
         zone = timezone.utc
     today = datetime.fromtimestamp(now, zone).date()
     readings, gas = gas, valid_periods(gas, today)
-    daily, gains = _own_daily(stats, zone, now, gas, today)
+    daily, _room = _daily(stats, zone, ASSUMED_GAINS, now)
     if gas:
         measured = [_measured(daily, period.first, period.end) for period in gas]
         # The demo generates winter records only. Its known daily allowance
@@ -488,7 +433,7 @@ def report(
         'loss': loss,
         'hot_water': {'kwh_per_day': base, 'source': source},
         'periods': rows,
-        'gas_forecast': gas_forecast(daily, readings, today, ahead, gains),
+        'gas_forecast': gas_forecast(daily, readings, today, ahead),
         'month_comparison': month_comparison(gas, daily, today, base),
     }
     if start is not None or end is not None:

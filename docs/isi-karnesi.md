@@ -56,7 +56,7 @@ bedel = (gaz − sıcak su payı) / Σ max(0, Ti − 2,8 − To) × 24          
 
 Isıtma yapılmayan günlerin (ısı talebi sürenin %1'inden az) ihtiyacı sıfır sayılır. Yalnız seçili takvim aralığının bütünüyle içindeki tamamlanmış gaz dönemleri, bu dönemlerin en az %80'inde dış sıcaklık kaydı varsa ve ısıtma gerekiyorsa sayılır. Ayı kapsayan fatura bir güne/haftaya orantısal olarak bölünmez. Soğuğun parasal bedeli gösteriliyorsa oran yalnız bu uygun dönemlerin tamamında geçerli maliyet kaydı varken toplam tutarın toplam kWh'ye bölünmesiyle elde edilir; güncel ay fiyatı geçmiş döneme uygulanmaz. Sıcak su payının belirlenmesinde seçili dönemin bitiminden sonraki kayıtlar kullanılmaz. 2,8 K, güneş, insan ve cihazların ısısıdır ([kaynağı](verim-ve-tasarruf.md#bedava-ısı)).
 
-**Evin kendi bedava ısısı.** Bu pay evden eve değişir. En az 5 haftasında ısıtma yapılmış kayıt varsa 0-10 K arasındaki değerler denenir ve haftalık ısıtma süresini en iyi açıklayan seçilir. Fatura analizinde kullanılan PRISM yönteminin (değişken tabanlı derece-gün) termostat kaydına uygulanmış hâlidir. Bulunan değer 2,8 K'nin yerine ancak evin gerçek gaz dönemlerini belirgin biçimde daha iyi açıklıyorsa (açıklanamayan kısım en az %40 azalıyorsa) geçer; bunun için en az 4 uygun gaz dönemi gerekir. Kombi her saatte aynı ısıyı vermediğinden ısıtma süresi tek başına yanıltabilir. Ek gaz, sıcak su payı, aylık karşılaştırma ve ay sonu tahmini aynı değeri kullanır.
+Bu pay evden eve değişir: az güneş alan yalıtımsız evde değer yaklaşık %15 fazla, çok güneş alan yalıtımlı evde %15 az çıkabilir. Isıtma kayıtlarından öğrenmek denendi, ama güneş mevsimle değiştiği için sıradan evde sonucu bozdu.
 
 **Sıcak su ve ocak payı** sırayla şuradan bulunur:
 
@@ -89,7 +89,6 @@ Dış hava farkı bir nedensellik veya tasarruf kanıtı değildir. Isıtma sür
 - Sıcak su payında tatil aylarının çıkarılması: Statistics Netherlands (CBS), *Updated method for disaggregating domestic natural gas consumption by end use using smart meter data*, 2025. https://www.cbs.nl/-/media/_pdf/2025/29/updated_method_for_disaggregating_domestic_natural_gas_consumption_by_end_use_using_smart_meter_data.pdf
 - Kalan günlerde olağan havanın esas alınması: [ha-gaszaehler](https://github.com/parei002/ha-gaszaehler). O proje geçmiş yılların aynı günlerine bakar. Yıllık eğri; İstanbul, Ankara, Erzurum, İzmir ve Amsterdam'ın yirmişer yıllık gerçek sıcaklıklarıyla karşılaştırıldı: geçmiş yıllar kadar iyi ve ilk yılda da çalışıyor.
 - Yakın günler için hava tahmini: [heating_analytics](https://github.com/thuemah/heating_analytics). Tahminlerin sapması: [Open-Meteo Previous Runs](https://open-meteo.com/en/docs/previous-runs-api).
-- Evin kendi taban sıcaklığı: M. F. Fels, *PRISM: An Introduction*, Energy and Buildings 9, 1986.
 - Derece-gün ve enerji imzası yöntemi: [verim ve tasarruf tahmini](verim-ve-tasarruf.md#kaynaklar).
 
 ### Aynı gaz için iki ayrı kayıt

@@ -127,7 +127,7 @@ def test_without_the_course_of_the_year_the_weather_stays_as_it_is():
     short = {day: row for day, row in daily.items() if (today - day).days < 89}
     assert _usual_need(daily, today, 20, 17.2) and not _usual_need(short, today, 20, 17.2)
     never_heated = {day: [*row[:4], 0, *row[5:]] for day, row in daily.items()}
-    assert _enough(daily, today, 2.8) == pytest.approx(17.2) and _enough(never_heated, today, 2.8) is None
+    assert _enough(daily, today) == pytest.approx(17.2) and _enough(never_heated, today) is None
     no_seasons, _periods, _need = seasons(date(2026, 11, 1), today, swing=0.5)
     assert not _usual_need(no_seasons, today, 20, 17.2)
     later = {**daily, today + timedelta(days=1): [86400, 0, 50 * 86400, 86400, 0, 0, 20 * 86400]}
