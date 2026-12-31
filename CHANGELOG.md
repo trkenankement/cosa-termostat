@@ -3,7 +3,7 @@
 ## 2027.01
 
 - Depo katkı ve yayın süreçleri ortak standarda uyumlu hale getirildi.
-- Sürüm etiketleri iki basamaklı yıl/sıra biçimine geçti; eski sürümlere dönüş desteği korundu.
+- Sürüm etiketleri dört basamaklı yıl ve en az iki basamaklı sıra biçimine geçti; eski sürümlere dönüş desteği korundu.
 
 ## 2026.15
 

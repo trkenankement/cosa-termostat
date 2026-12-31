@@ -94,7 +94,7 @@ Türkçe metin "siz" der ve teknik sözcük kullanmaz. Eksik çeviriyi testler y
 
 1. Bu depoda yalnız `main` ve `dev` uzun ömürlü dallardır. Geçici `fix/`, `feature/` veya `chore/` dallarından `dev` dalına çekme isteği açın; tamamlanınca geçici dal silinebilir.
 2. Yeni sürüm için `CHANGELOG.md` başına `## Yayımlanmamış` bölümü ekleyip değişiklikleri madde madde yazın. Bu bölümde en az bir madde bulunmalıdır.
-3. Yayın hazırlığı için güncel `dev` tabanlı geçici dalda `gh api --paginate "repos/trkenankement/cosa-termostat/releases?per_page=100" --jq ' .[] | select(.draft == false and .prerelease == false) | .tag_name ' | bash tools/prepare_version.sh` komutunu çalıştırın. Istanbul yılına göre `2027.01`, `2027.02` vb. hazırlanır, changelog ve manifest birlikte güncellenir. Eski kararlı etiketler de sıra hesabına katılır.
+3. Yayın hazırlığı için güncel `dev` tabanlı geçici dalda `gh api --paginate "repos/trkenankement/cosa-termostat/releases?per_page=100" --jq ' .[] | select(.draft == false and .prerelease == false) | .tag_name ' | bash tools/prepare_version.sh` komutunu çalıştırın. İstanbul saat dilimine göre `2027.01`, `2027.02` vb. hazırlanır, changelog ve manifest birlikte güncellenir. Eski kararlı etiketler de sıra hesabına katılır.
 4. Hazırlanan iki dosyayı test edip `dev` dalına ayrı PR ile birleştirin; korumaları atlayan otomatik push yoktur. Yayımdan önce eklenen değişiklikleri hazır başlığa yazın. `dev` dalından `main` dalına PR açıp tüm gerekli kontrolleri ve depo sahibi onayını bekleyin.
 
 ## Testler ve bağımlılıklar
@@ -118,7 +118,7 @@ Yayın notlarına yalnız `CHANGELOG.md` dosyasındaki ilgili sürümün maddele
 ## Önceki sürüme dönüş
 
 1. Güncellemeden önce Home Assistant'ın tam yedeğini alın. Döneceğiniz sürümün kayıt biçimiyle uyumluluğunu kontrol edin.
-2. **Actions → Rollback package → Run workflow** ekranında `main` dalını ve istediğiniz kararlı etiketi seçin. Örneğin `2027.01 veya eski v2026.15`. Alanı boş bırakırsanız en son kararlı sürüm gelir. Sorunlu sürüm en yenisiyse önceki etiketi açıkça girin.
+2. **Actions → Rollback package → Run workflow** ekranında `main` dalını ve istediğiniz kararlı etiketi seçin. Örneğin `2027.01` veya eski `v2026.15`. Alanı boş bırakırsanız en son kararlı sürüm gelir. Sorunlu sürüm en yenisiyse önceki etiketi açıkça girin.
 3. `cosa-rollback` çıktısını indirip dış arşivi açın. İçindeki ZIP dosyasını aynı dizinde `sha256sum -c cosa-2027.01.zip.sha256` ile kontrol edin. Dosya adını etikete göre değiştirin.
 4. Home Assistant'ı durdurun. Mevcut `custom_components/cosa_termostat` klasörünü yapılandırma dizini dışına yedekleyin. İç ZIP'i yapılandırma dizinine açın. Eski ve yeni dosyaları üst üste kopyalamayın.
 5. Home Assistant'ı başlatıp entegrasyon sürümünü ve bağlantıyı kontrol edin. Veriler uyumsuzsa güncelleme öncesi tam yedeğe dönün. İş akışı yalnız paket üretir. Cihazı, kayıtları ve Git geçmişini değiştirmez.
