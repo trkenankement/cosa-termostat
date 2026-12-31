@@ -64,11 +64,11 @@ class EntryRuntime(SharedState):
         return None if self.snapshot() is None else self.controller.live.sensors.get(key)
 
     def battery(self, key):
-        """Last reported battery value, or None while the thermostat runs on mains power."""
-        sensors = self.controller.live.sensors
-        if self.closed or sensors.get('powerSource', 'battery') not in ON_BATTERY:
-            return None
-        return sensors.get(key, self._battery.get(key))
+        """Last reported battery value, or None while the thermostat runs on mains power.
+
+        Also after closing: Home Assistant stores the value of the sensor while it stops.
+        """
+        return self._battery.get(key)
 
     def restore_battery(self, key, value):
         """From before a restart; a report of the thermostat comes first."""
@@ -333,7 +333,10 @@ class EntryRuntime(SharedState):
             self.backend.tick()
         self.backend.expire_pairing()
         sensors = self.controller.live.sensors
-        self._battery.update({key: sensors[key] for key in BATTERY if key in sensors})
+        if sensors.get('powerSource', 'battery') in ON_BATTERY:
+            self._battery.update({key: sensors[key] for key in BATTERY if key in sensors})
+        else:
+            self._battery.clear()
         snap = self.snapshot()
         data = (
             snap,

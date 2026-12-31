@@ -229,12 +229,15 @@ async def test_battery_stays_known_until_the_next_report(hass, simulation):
     assert await states() == ('58.0', '3.9')
     sensors['powerSource'] = 'usb'
     assert await states() == ('unavailable', 'unavailable')
-    sensors.update(powerSource='battery', batteryChargeRatio=100.0)
-    assert await states() == ('100.0', '3.9')
+    sensors.update(powerSource='battery', batteryChargeRatio=100.0, batteryVoltage=4.1)
+    assert await states() == ('100.0', '4.1')
 
 
 async def test_battery_is_restored_after_a_restart(hass, simulation):
     runtime = simulation.runtime_data
+    runtime.refresh()
+    await hass.config_entries.async_unload(simulation.entry_id)
+    assert runtime.closed and runtime.battery('batteryChargeRatio') == 58.0  # stored while stopping
     runtime._battery.clear()
     for value, known in ((101, None), ('58', None), (None, None), (57.0, 57.0), (12.0, 57.0)):
         runtime.restore_battery('batteryChargeRatio', value)

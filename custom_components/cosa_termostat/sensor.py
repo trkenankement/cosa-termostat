@@ -120,7 +120,7 @@ class BatterySensor(CosaEntity, RestoreSensor):
 
     @property
     def available(self):
-        return self.native_value is not None
+        return not self.runtime.closed and self.native_value is not None
 
 
 class DeviceClockSensor(CosaEntity, SensorEntity):

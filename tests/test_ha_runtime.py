@@ -47,6 +47,7 @@ class EntryRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(r.simulation)
         self.assertEqual(r.snapshot().open_window_duration, 15)
         self.assertEqual(r.sensor('temperature'), 23.8)
+        r.refresh()
         self.assertEqual(r.battery('batteryChargeRatio'), 58)
         self.assertTrue(r.controller.pending)
         with self.assertRaises(Unavailable):
