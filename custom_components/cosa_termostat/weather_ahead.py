@@ -87,10 +87,10 @@ async def _read(hass: HomeAssistant, wanted: str | None) -> dict[date, Day]:
     return daily_values(given.get('forecast') or [], kind, unit, ha_unit)
 
 
-async def _told(hass: HomeAssistant, runtime) -> dict[date, Day]:
+async def _told(hass: HomeAssistant, runtime, wanted: str | None) -> dict[date, Day]:
     if runtime.simulation:
         return {}
-    wanted, now = runtime.statistics_entry.options.get(OPTION), monotonic()
+    now = monotonic()
     kept = runtime.weather_ahead
     if kept is None or kept[0] != wanted or now - kept[1] > KEPT:
         try:
@@ -104,12 +104,13 @@ async def _told(hass: HomeAssistant, runtime) -> dict[date, Day]:
 
 async def coming_days(hass: HomeAssistant, runtime) -> dict[date, float]:
     """{day: mean outdoor temperature in C}; empty when nothing tells it."""
-    return {day: told.mean for day, told in (await _told(hass, runtime)).items()}
+    wanted = runtime.statistics_entry.options.get(OPTION)
+    return {day: told.mean for day, told in (await _told(hass, runtime, wanted)).items()}
 
 
-async def coldest_ahead(hass: HomeAssistant, runtime) -> float | None:
+async def coldest_ahead(hass: HomeAssistant, runtime, wanted: str | None) -> float | None:
     """The lowest temperature of the coming week in C, or None when too few days are told."""
-    told, wanted = await _told(hass, runtime), runtime.statistics_entry.options.get(OPTION)
+    told = await _told(hass, runtime, wanted)
     if told:
         runtime.week_ahead = (wanted, told)
     kept = runtime.week_ahead  # a service that does not answer today said enough yesterday

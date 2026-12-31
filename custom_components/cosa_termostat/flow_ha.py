@@ -733,5 +733,5 @@ async def attach(hass, entry, runtime):
     # No additional SD writes. A fresh process cannot know the last send time.
     advisor.written_at = monotonic()
     advisor.registry = entity_registry.async_get(hass)
-    advisor.coldest_ahead = lambda: weather_ahead.coldest_ahead(hass, runtime)
+    advisor.coldest_ahead = lambda: weather_ahead.coldest_ahead(hass, runtime, entry.options.get('outdoor_entity'))
     return advisor

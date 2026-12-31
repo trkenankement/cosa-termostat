@@ -164,28 +164,23 @@ async def test_the_report_gets_the_forecast_and_does_not_need_it(hass, add, monk
 
 
 async def test_the_coldest_night_of_the_week(hass, add, monkeypatch):
-    options = {}
-    runtime = SimpleNamespace(
-        simulation=False, statistics_entry=SimpleNamespace(options=options), weather_ahead=None, week_ahead=None
-    )
+    runtime = SimpleNamespace(simulation=False, weather_ahead=None, week_ahead=None)
     monkeypatch.setattr(weather_ahead, 'KEPT', -1)
     days = highs(days=9)
     days[2]['native_templow'], days[8]['native_templow'] = -4.0, -20.0  # the last one is beyond the week
     source = Weather('home', daily=days)
     await add(source)
-    assert await weather_ahead.coldest_ahead(hass, runtime) == -4.0
+    assert await weather_ahead.coldest_ahead(hass, runtime, None) == -4.0
     source.forecasts['daily'] = HomeAssistantError('no connection')
-    assert await weather_ahead.coldest_ahead(hass, runtime) == -4.0  # told yesterday
+    assert await weather_ahead.coldest_ahead(hass, runtime, None) == -4.0  # told yesterday
     now = dt_util.now()
     monkeypatch.setattr(weather_ahead.dt_util, 'now', lambda: now + timedelta(days=20))
-    assert await weather_ahead.coldest_ahead(hass, runtime) is None  # too old
+    assert await weather_ahead.coldest_ahead(hass, runtime, None) is None  # too old
     monkeypatch.setattr(weather_ahead.dt_util, 'now', lambda: now)
-    options['outdoor_entity'] = 'weather.gone'
-    assert await weather_ahead.coldest_ahead(hass, runtime) is None  # another source
-    options.clear()
+    assert await weather_ahead.coldest_ahead(hass, runtime, 'weather.gone') is None  # another source
     runtime.week_ahead = None
     source.forecasts['daily'] = highs(days=3)
-    assert await weather_ahead.coldest_ahead(hass, runtime) is None  # says too little about a week
+    assert await weather_ahead.coldest_ahead(hass, runtime, None) is None  # says too little about a week
 
 
 async def test_the_panel_hands_the_forecast_to_the_estimate(hass, add, simulation, hass_ws_client, monkeypatch):
