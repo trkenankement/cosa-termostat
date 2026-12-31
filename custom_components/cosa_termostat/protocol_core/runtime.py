@@ -216,6 +216,9 @@ class LiveState:
             for key in ('temperature', 'humidity', *p.BATTERY):
                 projected.pop(key, None)
         self.sensors.update(projected)
+        if projected.get('powerSource', 'battery') not in p.ON_BATTERY:
+            for key in p.BATTERY:  # another battery may be in it afterwards
+                self.sensors.pop(key, None)
         if 'childLock' in d and type(d['childLock']) is not bool:
             self.sensors.pop('childLock', None)
         if is_node:

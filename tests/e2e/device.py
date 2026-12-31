@@ -219,6 +219,8 @@ class SyntheticDevice:
         self.temperatures_on_request = False
         self.obeys_config = False
         self.retry_seconds = 1.0
+        self.battery: dict[str, Any] = {'powerState': 'level3', 'batteryVoltage': 3.9, 'batteryChargeRatio': 58.0}
+        self.power_source = 'battery'
         self.clock_offset = 26.0  # device clock minus real time, reported on connect
         self.clock_source = 'boot'  # 'na': the device has no clock
         self.simulate_heating = True  # False: only set_heating() switches the boiler
@@ -335,6 +337,13 @@ class SyntheticDevice:
                 thermostat.end_ventilation()
 
         self._change(change, Thermostat.control_fields)
+
+    def report_battery(self, ratio: Any = None, voltage: Any = None, source: str = 'battery') -> None:
+        """Report these battery values now and from now on; None leaves the field out."""
+        fields = {'batteryChargeRatio': ratio, 'batteryVoltage': voltage}
+        self.battery = {key: value for key, value in fields.items() if value is not None}
+        self.power_source = source
+        self._run(self._send_room(battery=True))
 
     def set_heating(self, on: bool | None) -> None:
         """Force the heat demand on or off; ``None`` returns to the simulated room."""
@@ -574,14 +583,13 @@ class SyntheticDevice:
 
     async def _send_room(self, battery: bool = False) -> None:
         """The real thermostat (3.4.0) leaves the battery out when it connects."""
-        level = {'powerState': 'level3', 'batteryVoltage': 3.9, 'batteryChargeRatio': 58.0} if battery else {}
         await self._telemetry(
             {
                 'node': self.identity.node,
                 'temperature': round(self.thermostat.room, 1),
                 'humidity': self.thermostat.humidity,
-                'powerSource': 'battery',
-                **level,
+                'powerSource': self.power_source,
+                **(self.battery if battery else {}),
             },
             device=False,
         )

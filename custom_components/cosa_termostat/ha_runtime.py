@@ -17,7 +17,7 @@ from .demo import DemoPeer
 from .device_store import DeviceStore
 from .private import EntryStoreError, entry_directory
 from .protocol_core.pending_file import FilePendingStore
-from .protocol_core.protocol import BATTERY, DeviceIdentity, number, parse_timestamp
+from .protocol_core.protocol import BATTERY, ON_BATTERY, DeviceIdentity, number, parse_timestamp
 from .protocol_core.runtime import Unavailable
 from .protocol_core.transport import LocalMQTT
 from .protocol_core.startup import AutoStartup, DeviceState
@@ -26,7 +26,6 @@ from .protocol_core import esptouch, native_config
 from .shared_state import SharedState
 
 _LOGGER = logging.getLogger(__name__)
-ON_BATTERY = ('battery', 'unplugged', 'discharging')
 _VERSION = re.compile(r'[0-9A-Za-z][0-9A-Za-z._+-]{0,31}')
 
 
