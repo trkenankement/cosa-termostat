@@ -1,6 +1,6 @@
 # Sürüm notları
 
-## Yayımlanmamış
+## 2026.10
 
 - "Bu ay ve önceki 3 ay" karşılaştırması ayın ilk 7 günü kaydedilene kadar bekler; tek günlük gaz büyük ve yanıltıcı bir yüzde gösterebiliyordu.
 
