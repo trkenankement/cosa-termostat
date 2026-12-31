@@ -102,6 +102,10 @@ Altı saatlik kesintisiz bir pencerede hedef değişmediyse eğri en fazla bir a
 
 Açık pencere, havalandırma ve bağlantı boşluğu pencereyi sıfırlar. Kaydırma yalnız **Kombinin su sıcaklığı varlığı** seçiliyken uygulanır ve yalnız o varlık son yazılan değeri tutarken öğrenir: değer kombiye gitmiyorsa ya da elle değiştirildiyse odanın tepkisi kaydırmayla ilgili değildir. Sonuç pencerenin en az yarısında COSA Termostat’ın ya da kombi varlığının üst sınırındaysa kaydırma yükseltilmez, alt sınırındaysa düşürülmez (birikme önlenir). Sensörün `limit` özniteliği o anki sınırı (`high`/`low`) gösterir.
 
+## Ne sıklıkta hesaplanır
+
+Öneri yavaş değişen değerlere dayanır, bu yüzden elle ayarlanan kombide 30 dakikada bir, COSA Termostat'ın ayarladığı kombide 10 dakikada bir hesaplanır. Hedef, kombideki değer, seçenekler ya da öğrenilen kaydırma değişirse hemen yeniden hesaplanır. Dakikada bir yapılan yalnız ölçümdür: oda sıcaklığı, dış sıcaklık ve ısı talebi bellekte not edilir; öğrenme bu ölçümlere dayanır.
+
 ## Elle ayarlı kombi (röle ile çalışan)
 
 Cosa kombiyi yalnız röleyle açıp kapatır; petek suyunu kombinin panelinden siz ayarlarsınız. Bu durumda:

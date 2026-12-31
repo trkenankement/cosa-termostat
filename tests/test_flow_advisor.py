@@ -92,6 +92,35 @@ class FlowAdvisorTests(unittest.TestCase):
     def tick(self, adv, now):
         asyncio.run(adv.tick(now))
 
+    def counted(self, adv, minutes, start=1000.0):
+        """Minutes in which the advice was worked out again."""
+        with mock.patch.object(flow_ha.flow, 'calculate', wraps=flow_ha.flow.calculate) as calculate:
+            out = []
+            for minute in range(minutes):
+                before = calculate.call_count
+                self.tick(adv, start + 60 * minute)
+                if calculate.call_count > before:
+                    out.append(minute)
+        return out
+
+    def test_advice_is_not_worked_out_every_minute(self):
+        adv, _, runtime = advisor({})
+        runtime.boiler_set = 50
+        self.assertEqual(self.counted(adv, 91), [0, 30, 60, 90])
+        self.assertEqual(len(adv.evidence), 90)  # the room and the heat demand still are noted
+        adv, _, _ = advisor({'flow_output_entity': 'number.boiler'}, boiler=(40, 30, 80))
+        self.assertEqual(self.counted(adv, 31), [0, 10, 20, 30])
+
+    def test_a_change_is_not_kept_waiting(self):
+        adv, _, runtime = advisor({})
+        self.assertEqual(self.counted(adv, 3), [0])
+        runtime.boiler_set = 60  # set in the panel
+        self.assertEqual(self.counted(adv, 3, 1180.0), [0])
+        self.assertEqual(runtime.flow_report['boiler_set'], 60)
+        warmer = FakeSnapshot(target=23.0)
+        runtime.snapshot = lambda: warmer
+        self.assertEqual(self.counted(adv, 3, 1360.0), [0])
+
     def test_stored_trim_unused_without_output_entity(self):
         adv, _, runtime = advisor({})
         self.tick(adv, 1000.0)

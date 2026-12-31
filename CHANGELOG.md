@@ -4,6 +4,7 @@
 
 - "Sık açılıp kapanma kaybı" artık eksi işaretiyle yazılmaz: −%0,1 yerine %0,1.
 - Önerilen petek suyu sıcaklığı, Home Assistant açıldıktan sonra bir dakika beklemeden, termostat bağlanıp hava durumu gelince görünür.
+- Petek suyu önerisi artık her dakika yeniden hesaplanmaz. Elle ayarlanan kombide yarım saatte bir, Home Assistant'ın ayarladığı kombide 10 dakikada bir hesaplanır; hedef, kombi ayarı ya da öğrenilen değer değişince beklemez. Sensör geçmişine de her dakika kayıt yazılmaz.
 - Termostat bağlıyken gösterilecek değeri olmayan sensörler artık "Kullanılamıyor" değil "Bilinmiyor" gösterir. Örnekler: program çalışmıyorken sıradaki program değişimi, ısıtma olmayan günde ortalama çevrim süresi, bildirilmeyen çocuk kilidi. "Kullanılamıyor" yalnız termostata ulaşılamadığında görünür.
 - Cihaz saat farkı ve cihaz saat kaynağı sensörleri yeni kurulumlarda kapalı gelir. Saat sorunları zaten Onarımlar'da bildirilir. Var olan kurulumlarda değişmez.
 

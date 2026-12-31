@@ -18,7 +18,11 @@ from .verified_storage import blocked, report, save_checked
 
 _LOGGER = logging.getLogger(__name__)
 WRITE_INTERVAL = 600
-TICK = 60  # s between two ticks (__init__.py)
+TICK = 60  # s between two samples of the room and the heat demand (__init__.py)
+# The advice itself is slow: it follows a 3 h outdoor average, and by hand the coldest
+# hour of a week. It is worked out again after this long, or once what it rests on changed.
+OUTPUT_PERIOD = WRITE_INTERVAL  # a boiler entity is not written more often anyway
+HAND_PERIOD = 1800
 RETRY = 5  # s between two attempts while there is no advice yet
 WRITE_STEP = 1.0
 COLD_SPAN = 7 * 24 * 3600  # hand setting covers the coldest hour of a week
@@ -173,6 +177,7 @@ class FlowAdvisor:
         self.evidence_target = self.evidence_water = None
         self.written_at = None
         self.ticked_at = self.tried_at = None
+        self._basis = self._calculated_at = None  # what the last advice rests on, and when
         last_sample = stored.get('advice_checked')
         self._last_advice_sample = last_sample if flow.stored_number(last_sample) else None
         self.limit = None
@@ -276,6 +281,36 @@ class FlowAdvisor:
         m = self._measure(now, snap, self._record_weather(now, sample, snap.target), learn)
         adequacy = self._adequacy(now, m.target, m.room, m.heating, m.disturbed, learn, m.water)
         offset = self._learn(m)
+        report = self._standing(m, offset, adequacy) or self._calculate(m, offset, adequacy)
+        runtime.flow_report = report
+        self.last_report = (now, report)
+        if write and not m.disturbed and not m.fixed:
+            await self._write(report['flow'])
+
+    def _standing(self, m, offset, adequacy) -> dict | None:
+        """The last advice while it still stands; else notes what the next one rests on."""
+        basis = (
+            m.cfg,
+            m.target,
+            offset,
+            adequacy,
+            m.applied,
+            m.automatic,
+            m.fixed,
+            m.out and m.out[1:],
+            self.mode_uncertain,
+        )
+        period = OUTPUT_PERIOD if m.automatic else HAND_PERIOD
+        if (
+            self.last_report is not None
+            and basis == self._basis
+            and 0 <= m.now - self._calculated_at < period - TICK / 2  # a tick can come a little early
+        ):
+            return self.last_report[1]
+        self._basis, self._calculated_at = basis, m.now
+        return None
+
+    def _calculate(self, m, offset, adequacy) -> dict:
         report = flow.calculate(m.cfg, m.target, m.outdoor, m.room, offset)
         if not m.automatic:
             report.update(self._by_hand(m, offset))
@@ -290,16 +325,13 @@ class FlowAdvisor:
         # The one value to show: by hand it must do for days, so it is not the one of this moment.
         by_hand = report.get('manual')
         report['recommended'] = report['flow'] if by_hand is None else by_hand
-        runtime.flow_report = report
-        self.last_report = (now, report)
         self.last_flow = report['flow']
         # The boiler entity may have a narrower range than the curve limits.
         bounded = report['flow'] if m.out is None else self._bounded(report['flow'], m.out)
         self.limit = report['limit'] or (
             'high' if bounded < report['flow'] else 'low' if bounded > report['flow'] else None
         )
-        if write and not m.disturbed and not m.fixed:
-            await self._write(report['flow'])
+        return report
 
     def _begin(self, now) -> bool:
         """Periodic save and a clock set back; True when this minute may teach."""
