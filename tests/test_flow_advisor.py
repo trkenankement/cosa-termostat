@@ -103,23 +103,36 @@ class FlowAdvisorTests(unittest.TestCase):
                     out.append(minute)
         return out
 
-    def test_advice_is_not_worked_out_every_minute(self):
+    def test_hand_value_is_worked_out_once_a_day(self):
         adv, _, runtime = advisor({})
         runtime.boiler_set = 50
-        self.assertEqual(self.counted(adv, 91), [0, 30, 60, 90])
-        self.assertEqual(len(adv.evidence), 90)  # the room and the heat demand still are noted
+        first = self.counted(adv, 24 * 60, 0.0)
+        self.assertLessEqual(len(first), 24)  # hourly until the first night has been seen
+        self.assertEqual(len(self.counted(adv, 3 * 24 * 60, 86400.0)), 3)
+        self.assertGreater(len(adv.evidence), 170)  # the room and the heat demand are still noted every minute
+
+    def test_boiler_entity_follows_every_ten_minutes(self):
         adv, _, _ = advisor({'flow_output_entity': 'number.boiler'}, boiler=(40, 30, 80))
         self.assertEqual(self.counted(adv, 31), [0, 10, 20, 30])
 
-    def test_a_change_is_not_kept_waiting(self):
+    def test_program_does_not_move_the_hand_value_but_the_owner_does(self):
         adv, _, runtime = advisor({})
-        self.assertEqual(self.counted(adv, 3), [0])
+        self.counted(adv, 25 * 60, 0.0)
+        now = 25 * 3600.0
+        night = FakeSnapshot(target=18.0)
+        runtime.snapshot = lambda: night
+        self.assertEqual(self.counted(adv, 60, now), [])
+        self.assertEqual(
+            adv.latest()['flow'], flow_ha.flow.calculate(flow_ha.flow.settings({}), 18.0, 5.0, 20.0)['flow']
+        )
         runtime.boiler_set = 60  # set in the panel
-        self.assertEqual(self.counted(adv, 3, 1180.0), [0])
+        self.assertEqual(self.counted(adv, 3, now + 3600), [0])
         self.assertEqual(runtime.flow_report['boiler_set'], 60)
         warmer = FakeSnapshot(target=23.0)
         runtime.snapshot = lambda: warmer
-        self.assertEqual(self.counted(adv, 3, 1360.0), [0])
+        self.assertEqual(self.counted(adv, 40, now + 3780), [30])  # kept half an hour: the new comfort target
+        adv.entry.options['flow_max_flow'] = 50
+        self.assertEqual(self.counted(adv, 3, now + 6180), [0])
 
     def test_stored_trim_unused_without_output_entity(self):
         adv, _, runtime = advisor({})

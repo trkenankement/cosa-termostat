@@ -104,7 +104,7 @@ Açık pencere, havalandırma ve bağlantı boşluğu pencereyi sıfırlar. Kayd
 
 ## Ne sıklıkta hesaplanır
 
-Öneri yavaş değişen değerlere dayanır, bu yüzden elle ayarlanan kombide 30 dakikada bir, COSA Termostat'ın ayarladığı kombide 10 dakikada bir hesaplanır. Hedef, kombideki değer, seçenekler ya da öğrenilen kaydırma değişirse hemen yeniden hesaplanır. Dakikada bir yapılan yalnız ölçümdür: oda sıcaklığı, dış sıcaklık ve ısı talebi bellekte not edilir; öğrenme bu ölçümlere dayanır.
+Elle ayarlanan kombide öneri **günde bir** hesaplanır, çünkü haftanın en soğuk saatine ve konfor hedefine dayanır. Kombide ayarlı değer, konfor hedefi, seçenekler ya da öğrenilen kaydırma değişirse beklemez; ilk gece görülene kadar saatte bir hesaplanır. COSA Termostat'ın ayarladığı kombide 10 dakikada bir hesaplanır. Dakikada bir yapılan yalnız ölçümdür: oda sıcaklığı, dış sıcaklık ve ısı talebi bellekte not edilir; öğrenme ve "bu değer yetiyor mu" değerlendirmesi bunlara dayanır. Panelin teknik ayrıntılarındaki anlık değerler panel açıkken hesaplanır.
 
 ## Elle ayarlı kombi (röle ile çalışan)
 

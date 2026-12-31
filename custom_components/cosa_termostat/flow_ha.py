@@ -19,10 +19,10 @@ from .verified_storage import blocked, report, save_checked
 _LOGGER = logging.getLogger(__name__)
 WRITE_INTERVAL = 600
 TICK = 60  # s between two samples of the room and the heat demand (__init__.py)
-# The advice itself is slow: it follows a 3 h outdoor average, and by hand the coldest
-# hour of a week. It is worked out again after this long, or once what it rests on changed.
+# The recommended value is worked out again after this long, or once what it rests on changed.
 OUTPUT_PERIOD = WRITE_INTERVAL  # a boiler entity is not written more often anyway
-HAND_PERIOD = 1800
+HAND_PERIOD = 24 * 3600  # it rests on the coldest hour and the comfort target of a week
+FIRST_DAY_PERIOD = 3600  # until the first night has been seen
 RETRY = 5  # s between two attempts while there is no advice yet
 WRITE_STEP = 1.0
 COLD_SPAN = 7 * 24 * 3600  # hand setting covers the coldest hour of a week
@@ -177,7 +177,8 @@ class FlowAdvisor:
         self.evidence_target = self.evidence_water = None
         self.written_at = None
         self.ticked_at = self.tried_at = None
-        self._basis = self._calculated_at = None  # what the last advice rests on, and when
+        self._result = self._basis = self._calculated_at = None  # the value, what it rests on, and when
+        self._latest = None  # (moment, offset) of a boiler set by hand
         last_sample = stored.get('advice_checked')
         self._last_advice_sample = last_sample if flow.stored_number(last_sample) else None
         self.limit = None
@@ -200,7 +201,7 @@ class FlowAdvisor:
             previous.get(k) != options.get(k) for k in set(previous) | set(options) if k.startswith('flow_')
         ):
             return
-        self.last_report = self.last_flow = self.written_value = self.limit = None
+        self.last_report = self.last_flow = self.written_value = self.limit = self._result = None
         self.evidence.clear()
         self.trim, self.bound, self.steady = flow.Trim(), flow.BoundTrim(), flow.Steady()
         self.advice_sign, self.advice_since = 0, None
@@ -281,40 +282,53 @@ class FlowAdvisor:
         m = self._measure(now, snap, self._record_weather(now, sample, snap.target), learn)
         adequacy = self._adequacy(now, m.target, m.room, m.heating, m.disturbed, learn, m.water)
         offset = self._learn(m)
-        report = self._standing(m, offset, adequacy) or self._calculate(m, offset, adequacy)
+        report = self._report(m, self._standing(m, offset) or self._calculate(m, offset), adequacy)
         runtime.flow_report = report
         self.last_report = (now, report)
+        self._latest = None if m.automatic else (m, offset)
         if write and not m.disturbed and not m.fixed:
             await self._write(report['flow'])
 
-    def _standing(self, m, offset, adequacy) -> dict | None:
-        """The last advice while it still stands; else notes what the next one rests on."""
-        basis = (
-            m.cfg,
-            m.target,
-            offset,
-            adequacy,
-            m.applied,
-            m.automatic,
-            m.fixed,
-            m.out and m.out[1:],
-            self.mode_uncertain,
-        )
-        period = OUTPUT_PERIOD if m.automatic else HAND_PERIOD
+    def _standing(self, m, offset) -> dict | None:
+        """The last result while it still stands; else notes what the next one rests on."""
+        basis: tuple
+        if m.automatic:
+            period, basis = OUTPUT_PERIOD, (m.cfg, offset, m.target, m.out and m.out[1:])
+        else:
+            # Not the target of this moment: the program changes it several times a day.
+            period = HAND_PERIOD if len(self.cold) >= 24 else FIRST_DAY_PERIOD
+            basis = (m.cfg, offset, m.applied, max(g for _t, _x, g in self.cold))
         if (
-            self.last_report is not None
+            self._result is not None
             and basis == self._basis
             and 0 <= m.now - self._calculated_at < period - TICK / 2  # a tick can come a little early
         ):
-            return self.last_report[1]
+            return self._result
         self._basis, self._calculated_at = basis, m.now
         return None
 
-    def _calculate(self, m, offset, adequacy) -> dict:
-        report = flow.calculate(m.cfg, m.target, m.outdoor, m.room, offset)
+    def _calculate(self, m, offset) -> dict:
+        """The slow part: the value itself."""
+        result = flow.calculate(m.cfg, m.target, m.outdoor, m.room, offset)
         if not m.automatic:
-            report.update(self._by_hand(m, offset))
-        report.update({'boiler_mode': 'fixed' if m.fixed else 'follow', 'adequacy': adequacy})
+            result.update(self._by_hand(m, offset))
+        self.last_flow = result['flow']
+        # The boiler entity may have a narrower range than the curve limits.
+        bounded = result['flow'] if m.out is None else self._bounded(result['flow'], m.out)
+        self.limit = result['limit'] or (
+            'high' if bounded < result['flow'] else 'low' if bounded > result['flow'] else None
+        )
+        # The one value to show: by hand it must do for days, so it is not the one of this moment.
+        by_hand = result.get('manual')
+        result['recommended'] = result['flow'] if by_hand is None else by_hand
+        self._result = result
+        return result
+
+    def _report(self, m, result, adequacy) -> dict:
+        """The result and what the measurements say about it now."""
+        report = {**result, 'boiler_mode': 'fixed' if m.fixed else 'follow', 'adequacy': adequacy}
+        if not m.automatic:
+            report['advice'] = self._hand_advice(m, result['manual_delta'])
         # Fixed: only measured evidence speaks, never the curve.
         if m.fixed and adequacy == 'short' and not report.get('hand_blocked'):
             self._ask_for_more(m, report)
@@ -322,16 +336,15 @@ class FlowAdvisor:
             report['mode_uncertain'] = True
         if m.automatic and m.out is None:
             report['output_blocked'] = True
-        # The one value to show: by hand it must do for days, so it is not the one of this moment.
-        by_hand = report.get('manual')
-        report['recommended'] = report['flow'] if by_hand is None else by_hand
-        self.last_flow = report['flow']
-        # The boiler entity may have a narrower range than the curve limits.
-        bounded = report['flow'] if m.out is None else self._bounded(report['flow'], m.out)
-        self.limit = report['limit'] or (
-            'high' if bounded < report['flow'] else 'low' if bounded > report['flow'] else None
-        )
         return report
+
+    def latest(self) -> dict:
+        """Set by hand, the advice is a day's; these are the figures of now, for whoever looks."""
+        report = self.runtime.flow_report
+        if self._latest is None or report is None or report.get('stale'):
+            return {}
+        m, offset = self._latest
+        return flow.calculate(m.cfg, m.target, m.outdoor, m.room, offset)
 
     def _begin(self, now) -> bool:
         """Periodic save and a clock set back; True when this minute may teach."""
@@ -471,20 +484,20 @@ class FlowAdvisor:
         need = self.steady.update(flow.manual_setting(m.cfg, comfort, cold, offset))
         manual = _hand_value(m.cfg, need, m.applied)
         delta = None if m.applied is None or manual is None else round(manual - m.applied, 1)
-        advice = None
-        if m.fixed:
-            self.advice_since, self.advice_sign = None, 0
-        else:
-            advice = self._advice(m.now, delta)
         report = {
             'manual': manual,
             'need': need,
             'boiler_set': m.applied,
             'manual_delta': delta,
-            'advice': advice,
             'cold_outdoor': round(cold, 1),
         }
         return {'hand_blocked': True, **report} if manual is None else report
+
+    def _hand_advice(self, m, delta):
+        if m.fixed:
+            self.advice_since, self.advice_sign = None, 0
+            return None
+        return self._advice(m.now, delta)
 
     def _ask_for_more(self, m, report) -> None:
         """The kept value measurably does not warm the room: name a higher one."""

@@ -203,6 +203,18 @@ class SummarySensor(CosaEntity, SensorEntity):
         return not self.runtime.closed
 
 
+OF_THE_MOMENT = (
+    'flow',
+    'recommended',
+    'curve',
+    'room_correction',
+    'outdoor',
+    'return_estimate',
+    'condensing',
+    'limit',
+)
+
+
 class FlowSensor(CosaEntity, SensorEntity):
     """Recommended boiler flow temperature; attributes show how it was built."""
 
@@ -249,6 +261,9 @@ class FlowSensor(CosaEntity, SensorEntity):
     def extra_state_attributes(self):
         if self._report is None:
             return None
+        if 'manual' in self._report:
+            # Worked out once a day: the figures of one moment would be hours old.
+            return {k: v for k, v in self._report.items() if k not in OF_THE_MOMENT}
         attributes = {k: v for k, v in self._report.items() if k not in ('flow', 'recommended')}
-        # The value of this moment; the state is what the panel recommends to set.
+        # The value of this moment, although the boiler may not reach it.
         return {**attributes, 'calculated': self._report['flow']}
