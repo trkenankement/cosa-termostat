@@ -71,14 +71,22 @@ async def add_bills(hass, statistic, unit, unit_class, amounts, *, name=None):
     return days
 
 
+def energy_sources_key():
+    from homeassistant.components.energy.data import EnergyManager
+
+    return 'sources' if 'sources' in EnergyManager.default_preferences() else 'energy_sources'
+
+
 async def use_in_energy(hass, *sources):
     from homeassistant.components.energy.data import async_get_manager
 
+    key = energy_sources_key()
+    kind = {'resource': 'gas', 'type': 'meter'} if key == 'sources' else {'type': 'gas'}
     await (await async_get_manager(hass)).async_update(
         {
-            'energy_sources': [
+            key: [
                 {
-                    'type': 'gas',
+                    **kind,
                     'stat_energy_from': statistic,
                     'stat_cost': cost,
                     'entity_energy_price': None,
@@ -190,8 +198,26 @@ async def test_source_name_comes_from_recorder_metadata_and_keeps_its_id(energy,
     from homeassistant.components.energy.data import async_get_manager
 
     manager = await async_get_manager(hass)
-    await manager.async_update({'energy_sources': [{**manager.data['energy_sources'][0], 'name': 'Benim gaz sayacım'}]})
+    key = energy_sources_key()
+    await manager.async_update({key: [{**manager.data[key][0], 'name': 'Benim gaz sayacım'}]})
     assert (await gas_ha.sources(hass))[0].name == 'Benim gaz sayacım'
+
+
+async def test_new_energy_format_keeps_gas_separate_from_heat_and_other_meters(energy, hass):
+    if energy_sources_key() != 'sources':
+        pytest.skip('Resource-tagged preferences require Home Assistant 2027.1')
+    from homeassistant.components.energy.data import async_get_manager
+
+    await use_in_energy(hass, ('bills:gas', 'bills:cost'))
+    manager = await async_get_manager(hass)
+    meter = manager.data['sources'][0]
+    heat = {**meter, 'resource': 'heat', 'stat_energy_from': 'bills:heat'}
+    water = {**meter, 'resource': 'water', 'stat_energy_from': 'bills:water'}
+    tagged = [heat, water, {**meter, 'name': 'Gaz sayacı'}]
+    await manager.async_update({'sources': tagged})
+    assert await gas_ha.sources(hass) == [gas_ha.Source('bills:gas', 'bills:cost', 'Gaz sayacı')]
+    assert manager.data['sources'] == tagged  # Cosa reads, never rewrites Energy.
+    assert gas_ha.pick({gas_ha.SOURCE: 'bills:heat'}, await gas_ha.sources(hass)) is None
 
 
 async def test_without_the_energy_page(hass):

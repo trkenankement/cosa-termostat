@@ -60,3 +60,12 @@ class _LoggerFinder(importlib.abc.MetaPathFinder):
 
 if homeassistant is not None and _LOGGER_PACKAGE not in sys.modules:
     sys.meta_path.insert(0, _LoggerFinder())
+
+# habluetooth 10 removed the target of a global mock in the older harness.
+# Supply it only during tests, without changing any HA runtime behavior.
+if homeassistant is not None:
+    import bluetooth_auto_recovery
+    from habluetooth import util as bluetooth_util
+
+    if not hasattr(bluetooth_util, 'recover_adapter'):
+        bluetooth_util.recover_adapter = bluetooth_auto_recovery.recover_adapter
