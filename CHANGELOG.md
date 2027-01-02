@@ -1,5 +1,9 @@
 # Sürüm notları
 
+## Unreleased
+
+- Home Assistant 2027.1 Enerji panosunun yeni kaynak biçiminden doğal gaz verilerini okuma; mevcut sürümler ve kaynak tercihleri korunur.
+
 ## 2027.01
 
 - Depo katkı ve yayın süreçleri ortak standarda uyumlu hale getirildi.

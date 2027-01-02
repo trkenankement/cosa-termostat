@@ -51,9 +51,15 @@ async def sources(hass: HomeAssistant) -> list[Source]:
     data = (await async_get_manager(hass)).data or {}
     calculated = hass.data.get('energy', {}).get('cost_sensors', {})
     found = []
-    for item in data.get('energy_sources', []):
+    # Core 2027.1 stores resource-tagged sources. The old WebSocket format
+    # remains temporarily supported but is no longer the internal format.
+    tagged = 'sources' in data
+    for item in data.get('sources' if tagged else 'energy_sources', []):
         statistic = item.get('stat_energy_from')
-        if item.get('type') != 'gas' or not statistic:
+        is_gas = (
+            (item.get('resource') == 'gas' and item.get('type') == 'meter') if tagged else item.get('type') == 'gas'
+        )
+        if not is_gas or not statistic:
             continue
         state = hass.states.get(statistic)
         name = item.get('name') or (state.name if state is not None else statistic)
